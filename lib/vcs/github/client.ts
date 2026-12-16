@@ -1,3 +1,4 @@
+import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
@@ -96,9 +97,7 @@ export function createGithubClient(token: string): VcsClient {
       }));
     },
 
-    async readDocs() {
-      throw new Error("readDocs not implemented");
-    },
+    readDocs: (repo, branch) => readDocs(token, repo, branch),
 
     async tagExists(repo, tag) {
       const encoded = tag.split("/").map(seg).join("/");
