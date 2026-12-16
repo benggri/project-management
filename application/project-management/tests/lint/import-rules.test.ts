@@ -7,7 +7,7 @@ describe("import rules", { timeout: 30_000 }, () => {
   it("blocks direct shadcn import outside facade", async () => {
     const [r] = await eslint.lintText(
       `import { Button } from "@/components/ui/button";\nexport const X = Button;\n`,
-      { filePath: "app/x.tsx" },
+      { filePath: "src/app/x.tsx" },
     );
     expect(r.messages.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
   });
@@ -15,7 +15,7 @@ describe("import rules", { timeout: 30_000 }, () => {
   it("allows shadcn import inside facade", async () => {
     const [r] = await eslint.lintText(
       `export { Button } from "@/components/ui/button";\n`,
-      { filePath: "components/shared/ui/index.ts" },
+      { filePath: "src/components/shared/ui/index.ts" },
     );
     expect(r.messages.filter((m) => m.ruleId === "no-restricted-imports")).toHaveLength(0);
   });
@@ -23,7 +23,7 @@ describe("import rules", { timeout: 30_000 }, () => {
   it("blocks lib/vcs/github import outside lib/vcs", async () => {
     const [r] = await eslint.lintText(
       `import { x } from "@/lib/vcs/github/client";\nexport const y = x;\n`,
-      { filePath: "lib/pm/graph.ts" },
+      { filePath: "src/lib/pm/graph.ts" },
     );
     expect(r.messages.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
   });
@@ -31,7 +31,7 @@ describe("import rules", { timeout: 30_000 }, () => {
   it("allows lib/vcs/github import inside lib/vcs", async () => {
     const [r] = await eslint.lintText(
       `import { x } from "@/lib/vcs/github/client";\nexport const y = x;\n`,
-      { filePath: "lib/vcs/index.ts" },
+      { filePath: "src/lib/vcs/index.ts" },
     );
     expect(r.messages.filter((m) => m.ruleId === "no-restricted-imports")).toHaveLength(0);
   });

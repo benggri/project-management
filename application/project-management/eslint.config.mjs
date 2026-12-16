@@ -20,11 +20,11 @@ const eslintConfig = defineConfig([
   ...nextTs,
   { rules: restrict(uiPattern, vcsGithubPattern) },
   {
-    files: ["components/shared/ui/**", "components/ui/**"],
+    files: ["src/components/shared/ui/**", "src/components/ui/**"],
     rules: restrict(vcsGithubPattern),
   },
   {
-    files: ["lib/vcs/**"],
+    files: ["src/lib/vcs/**"],
     rules: restrict(uiPattern),
   },
   {
@@ -38,9 +38,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    ".superpowers/**",
-    ".worktrees/**",
-    "docs/**",
   ]),
 ]);
 

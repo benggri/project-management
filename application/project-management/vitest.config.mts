@@ -3,7 +3,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+    alias: [
+      { find: /^@\/tests\//, replacement: fileURLToPath(new URL("./tests/", import.meta.url)) },
+      { find: /^@\//, replacement: fileURLToPath(new URL("./src/", import.meta.url)) },
+    ],
   },
   test: {
     environment: "node",
