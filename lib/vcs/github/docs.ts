@@ -54,18 +54,23 @@ export async function readDocs(
     .map((e) => e.path);
 
   const docs: RawDoc[] = [];
+  let complete = true;
   for (let i = 0; i < paths.length; i += CHUNK_SIZE) {
     const chunk = paths.slice(i, i + CHUNK_SIZE);
     const result = await githubGraphql<{
       repository: Record<string, { text: string | null } | null> | null;
     }>(token, buildQuery(repo, sha, chunk));
+    if (!result.repository) throw new Error("incomplete docs response");
+    const repository = result.repository;
     chunk.forEach((path, idx) => {
-      const text = result.repository?.[`f${idx}`]?.text;
+      const entry = repository[`f${idx}`];
+      if (entry === undefined) complete = false;
+      const text = entry?.text;
       if (typeof text === "string") docs.push({ path, content: text });
     });
   }
 
   const snapshot: DocsSnapshot = { commitSha: sha, docs, truncated: tree.data.truncated };
-  remember(key, snapshot);
+  if (complete) remember(key, snapshot);
   return snapshot;
 }
