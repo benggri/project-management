@@ -54,6 +54,7 @@ export async function githubFetch<T>(
   });
 
   if (res.status === 304 && cached) {
+    remember(key, cached);
     return { status: 200, data: cached.data as T, link: cached.link };
   }
   if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
@@ -64,7 +65,10 @@ export async function githubFetch<T>(
   const data = (await res.json()) as T;
   const link = res.headers.get("link");
   const etag = res.headers.get("etag");
-  if (isGet && etag) remember(key, { etag, data, link });
+  if (isGet) {
+    if (etag) remember(key, { etag, data, link });
+    else cache.delete(key);
+  }
   return { status: res.status, data, link };
 }
 

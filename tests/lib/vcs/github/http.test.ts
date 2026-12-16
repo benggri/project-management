@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
@@ -28,6 +28,60 @@ describe("githubFetch", () => {
     expect(first.data).toEqual({ n: 1 });
     expect(seen).toBe('"abc"');
     expect(second).toEqual({ status: 200, data: { n: 1 }, link: '<x>; rel="next"' });
+  });
+
+  it("does not share ETags between tokens", async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/iso`, ({ request }) => {
+        seen.push(request.headers.get("if-none-match"));
+        return HttpResponse.json({}, { headers: { ETag: '"iso"' } });
+      }),
+    );
+    await githubFetch("tok-iso-a", "/iso");
+    await githubFetch("tok-iso-b", "/iso");
+    expect(seen).toEqual([null, null]);
+  });
+
+  it("drops the cached entry when a 200 arrives without an ETag", async () => {
+    const seen: (string | null)[] = [];
+    let call = 0;
+    server.use(
+      http.get(`${API}/stale`, ({ request }) => {
+        call += 1;
+        seen.push(request.headers.get("if-none-match"));
+        return call === 2
+          ? HttpResponse.json({})
+          : HttpResponse.json({}, { headers: { ETag: '"s"' } });
+      }),
+    );
+    await githubFetch("tok-stale", "/stale");
+    await githubFetch("tok-stale", "/stale");
+    await githubFetch("tok-stale", "/stale");
+    expect(seen).toEqual([null, '"s"', null]);
+  });
+
+  it("evicts the least recently used entry, keeping entries refreshed by a 304", async () => {
+    const seen = new Map<string, string | null>();
+    const stub = vi.fn(async (url: string, init: RequestInit) => {
+      const inm = (init.headers as Record<string, string>)["If-None-Match"] ?? null;
+      seen.set(url.split("/").pop() as string, inm);
+      return inm
+        ? new Response(null, { status: 304 })
+        : Response.json({}, { headers: { ETag: '"l"' } });
+    });
+    vi.stubGlobal("fetch", stub);
+    try {
+      for (let i = 0; i < 500; i++) await githubFetch("tok-lru", `/lru/${i}`);
+      await githubFetch("tok-lru", "/lru/0");
+      await githubFetch("tok-lru", "/lru/500");
+      await githubFetch("tok-lru", "/lru/0");
+      expect(seen.get("0")).toBe('"l"');
+      await githubFetch("tok-lru", "/lru/1");
+      expect(seen.get("1")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("sends auth and API headers", async () => {
