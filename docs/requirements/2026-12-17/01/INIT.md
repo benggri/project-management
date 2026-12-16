@@ -61,7 +61,7 @@
 | RELEASE 작성 | | | | ✅ | ✅ | | |
 | 역할 파일 수정 | | | | ✅ | ✅ | | |
 
-- **[제안]** 앱은 **GitHub 권한을 넘어서지 않는다.** 예외는 쓰기 권한 없는 사용자의 REQ 등록 하나뿐이다. 역할은 있는데 GitHub 권한이 부족하면(예: owner인데 read 권한) 그 기능을 비활성화하고 이유를 표시한다.
+- **[결정]** 앱은 **GitHub 권한을 넘어서지 않는다.** 예외는 쓰기 권한 없는 사용자의 REQ 등록 하나뿐이다. 역할은 있는데 GitHub 권한이 부족하면(예: owner인데 read 권한) 그 기능을 비활성화하고 이유를 표시한다.
 - 권한은 앱에서 강제한다. git으로 직접 커밋하면 우회할 수 있다는 점은 감수한다(PR 리뷰·브랜치 보호로 보완).
 
 ## 3. 업무 흐름
@@ -135,7 +135,7 @@ type: task
 title: OAuth 로그인 API 구현
 x-pm-layer: backend            # frontend | bff | backend | db | infra
 x-pm-status: in-progress       # todo | in-progress | review | testing | done
-x-pm-assignee: hong            # GitHub login
+x-pm-assignee: hong            # 저장소 호스팅 서비스의 login (GitHub login 등)
 x-pm-requirements: [/requirements/functional/FR-001-social-login.md, /requirements/non-functional/NFR-001-response-time.md]
 x-pm-tests: [/test/TEST-001-kakao-login-success.md]
 ---
@@ -199,16 +199,16 @@ verified:                      # OKF 검증 이벤트 = 관리자 승인 기록
 - **[결정]** **Git Trees API**(recursive)로 `docs/` 목록을 한 번에 받고, **GraphQL**로 본문을 묶어서 가져온다.
 - **[결정]** 브랜치의 최신 커밋 SHA를 조건부 요청(ETag)으로 확인한다. 변경이 없으면 304 응답을 받으며, 이 응답은 rate limit에 포함되지 않는다.
 - front-matter를 파싱해 문서 그래프(계층 + 링크)를 만든다.
-- **[제안]** `pm:` 라벨이 붙은 열린 PR의 변경 문서도 같은 GraphQL 요청 안에서 읽어 "검토 중"으로 표시한다.
+- **[결정]** `pm:` 라벨이 붙은 열린 PR의 변경 문서도 같은 GraphQL 요청 안에서 읽어 "검토 중"으로 표시한다.
 
 ### 5.4 문서 쓰기
 
 - **[결정]** 변경 종류에 따라 반영 방식을 다르게 한다.
   - **PR 생성**: REQ 추가·수정, FR/NFR 분리, 역할 파일 수정 **[제안: 역할 파일 포함]**
-  - **[제안]** FR/NFR은 문서 하나마다 PR 하나를 만들어 개별로 승인·반려한다. 반려된 PR은 닫지 않고 수정을 기다린다. 앱이 만든 PR에는 `pm:` 라벨을 붙인다.
+  - **[결정]** FR/NFR은 문서 하나마다 PR 하나를 만들어 개별로 승인·반려한다. 반려된 PR은 닫지 않고 수정을 기다린다. 앱이 만든 PR에는 `pm:` 라벨을 붙인다.
   - **기본 브랜치에 직접 커밋**: 상태 변경, 할당, Epic·Story·Task·OPS 생성 **[제안: 생성 포함]**, TEST 결과 기록, BUG 등록, RELEASE 작성
 - **승인**: 관리자가 앱에서 승인하면 해당 PR에 승인 기록(`verified`)을 커밋하고 PR을 병합한다. 반려하면 PR에 리뷰 의견을 남기고 상태를 `changes-requested`로 바꾼다.
-- **[제안]** 기본 브랜치가 보호되어 직접 커밋할 수 없으면 자동으로 PR을 만들어 반영하고, 대시보드에 "브랜치 보호로 PR 경유 중" 경고를 표시한다.
+- **[결정]** 기본 브랜치가 보호되어 직접 커밋할 수 없으면 자동으로 PR을 만들어 반영하고, 대시보드에 "브랜치 보호로 PR 경유 중" 경고를 표시한다.
 - **동시 수정 충돌**: 파일을 수정할 때 기준 blob SHA를 함께 보낸다. 그사이 다른 사람이 수정했다면 저장하지 않고 다시 불러오도록 안내한다.
 - **커밋 주체** **[결정]**: 쓰기 권한이 있는 사용자는 사용자 토큰으로 커밋한다. 쓰기 권한이 없는 client·business-unit의 REQ 등록은 App 설치 토큰으로 PR을 만들고, 실제 요청자를 front-matter와 `Co-authored-by`에 기록한다.
   - **[결정]** 초기 OAuth App 단계에서는 설치 토큰이 없으므로, client·business-unit에게 저장소 write 권한을 주고 본인 토큰으로 PR을 만든다.
@@ -229,7 +229,7 @@ verified:                      # OKF 검증 이벤트 = 관리자 승인 기록
 - **FR-T2** TEST가 실패하면 BUG를 만들고, TEST·관련 Story와 연결한다.
 - **FR-T3** QA만 Task를 `done`으로, BUG를 `closed`로 바꿀 수 있다.
 - **[결정]** 배포: `docs/release/RELEASE-*.md`가 배포 범위(FR·Task 목록)의 기준이고, `x-pm-tag`로 GitHub Release/태그를 연결한다. 대시보드는 그 태그가 실제로 존재하는지 함께 표시한다.
-- **[제안]** 태그는 기본적으로 같은 저장소에서 확인한다. 코드가 다른 저장소에 있으면 RELEASE 문서의 `x-pm-repo`로 지정한다.
+- **[결정]** 태그는 기본적으로 같은 저장소에서 확인한다. 코드가 다른 저장소에 있으면 RELEASE 문서의 `x-pm-repo`로 지정한다.
 
 ### 5.7 대시보드
 
@@ -254,15 +254,34 @@ NFR-001 응답시간     ✅승인  TASK-002               1/1        TEST 0/1 �
 - **NFR-3 보안**: 토큰은 서버에서만 다루고 암호화된 httpOnly 쿠키 세션에 저장한다. 브라우저에 토큰을 노출하지 않는다. App에는 최소 권한만 요청한다(Contents·Issues·Pull requests·Metadata, 필요 시 Administration).
 - **NFR-4 관용성**: 형식이 잘못된 문서나 끊어진 링크가 있어도 화면이 깨지지 않는다(OKF 소비자 규칙).
 - **NFR-5 제품화 대비**: 저장소·조직이 여러 개여도 동작하고, 특정 저장소나 조직 이름을 코드에 하드코딩하지 않는다.
-  - **[제안]** 처음에는 배포처마다 App을 하나씩 등록하는 **self-hosted** 형태로 시작한다. App 설정(ID, 비밀키)은 환경변수로 주입해, 나중에 하나의 공개 App을 쓰는 멀티테넌트로 전환할 수 있게 한다.
+  - **[결정]** 처음에는 배포처마다 App을 하나씩 등록하는 **self-hosted** 형태로 시작한다. App 설정(ID, 비밀키)은 환경변수로 주입해, 나중에 하나의 공개 App을 쓰는 멀티테넌트로 전환할 수 있게 한다.
+- **NFR-6 저장소 호스팅 서비스 독립성** **[결정]**: 제품화가 결정되면 GitHub 외 서비스(GitLab, Bitbucket, Gitea 등)도 지원할 수 있어야 한다. 지금은 GitHub만 구현하되, 다른 서비스를 **구현체 추가만으로** 붙일 수 있게 설계한다.
+  - **[제안]** 앱 코드는 서비스 중립 인터페이스(`lib/vcs`)만 사용하고, GitHub 구현은 `lib/vcs/github` 한 곳에 둔다. 화면·도메인 코드에서 GitHub SDK나 GitHub 전용 타입을 직접 import하지 않는다(ESLint로 강제).
+  - **[제안]** 인터페이스는 이 앱이 쓰는 개념 단위로 정의한다.
+
+    | 중립 개념 | GitHub | GitLab (참고) |
+    |---|---|---|
+    | 로그인 / 사용자 토큰 | OAuth App · GitHub App UAT | OAuth application |
+    | 대리 작성용 서비스 토큰 | GitHub App 설치 토큰 | Project/Group access token |
+    | 저장소 목록·생성 | repos, installations | projects |
+    | 멤버·내 권한 | collaborators, `permissions` | project members, access level |
+    | 문서 일괄 읽기 | Git Trees + GraphQL | repository tree + GraphQL |
+    | 파일 커밋, 브랜치 | contents, git refs | commits API, branches |
+    | 변경 요청 (승인 단위) | Pull Request | Merge Request |
+    | 대화 | Issue, 댓글, 라벨 | Issue, note, label |
+    | 배포 태그 | tags / Releases | tags / Releases |
+
+  - **[제안]** 권한은 서비스별 등급(GitHub `read/write/maintain/admin`, GitLab `Reporter/Developer/Maintainer/Owner` 등)을 중립 등급 `read | write | admin`으로 바꿔서 판단한다.
+  - **[제안]** `docs/` 문서 형식은 서비스 중립으로 유지한다. 외부 링크는 URL 전체(`x-pm-issue: https://...`)로 적고, "PR 번호"처럼 특정 서비스 용어를 필드 이름에 쓰지 않는다(`x-pm-change-request`). 사용자 식별자는 저장소가 있는 서비스의 login을 그대로 쓴다(문서는 한 서비스의 한 저장소에 있으므로 접두어가 필요 없다).
+  - **[제안]** 서비스 종류와 주소(예: 자체 설치 GitLab URL)는 환경변수로 주입한다.
 
 ## 7. 기술 스택
 
-- Next.js 최신 버전 (App Router). GitHub API 호출은 서버(Route Handler / Server Action)에서만 한다.
+- Next.js 최신 버전 (App Router). 저장소 호스팅 서비스(GitHub 등) API 호출은 서버(Route Handler / Server Action)에서만 한다.
 - UI 라이브러리 shadcn
 - **Facade Layer**: shadcn 컴포넌트는 `components/shared/ui`에서 re-export한다. `app`, `components`에서는 이 Facade만 import하고, shadcn 컴포넌트를 직접 import하는 것은 절대 금지한다.
   - **[결정]** ESLint `no-restricted-imports`로 직접 import를 막는다.
-  - **[결정]** GitHub API 접근도 같은 원칙으로 `lib/github`에 감싸서, 화면 코드가 API 세부사항에 의존하지 않게 한다.
+  - **[결정]** GitHub API 접근도 같은 원칙으로 감싸서, 화면 코드가 API 세부사항에 의존하지 않게 한다. **[제안]** NFR-6에 따라 위치는 `lib/vcs`(중립 인터페이스) + `lib/vcs/github`(구현)로 한다.
 - **[구현자]** 인증 라이브러리, front-matter 파서, 마크다운 렌더러는 위 원칙 안에서 고른다.
 
 ## 8. 범위 외 (Out of Scope)
@@ -270,7 +289,7 @@ NFR-001 응답시간     ✅승인  TASK-002               1/1        TEST 0/1 �
 - 앱 전용 DB, 별도 Backend 애플리케이션 (Next.js 서버 런타임은 포함)
 - 캐시 서버 (Redis 등)
 - CI/CD 실행, 실제 배포 수행 (태그 존재 여부만 확인)
-- GitHub 외 저장소 (GitLab, Bitbucket 등)
+- GitHub 외 저장소 서비스(GitLab, Bitbucket 등)의 **구현** — 단, 나중에 붙일 수 있게 설계한다(NFR-6)
 - 실시간 동시 편집
 
 ## 9. 검토한 접근 방식
@@ -283,6 +302,7 @@ NFR-001 응답시간     ✅승인  TASK-002               1/1        TEST 0/1 �
 | 배포 판단 | A. RELEASE 문서 / B. GitHub Releases API / C. 문서 + 태그 확인 | **C** | 문서를 기준으로 하면서 실제 배포와 어긋나는 것을 막는다 |
 | 테스트 | A. 상태값만 / B. TEST 문서 / C. B + QA 역할 | **B + C** | 요구사항부터 테스트·배포까지 하나로 추적하고, 완료 판정을 분리한다 |
 | 문서 수집 | A. 파일별 Contents API / B. Trees + GraphQL / C. tarball | **B** | DB 없이 "매번 읽기"를 지키면서 API 한도를 거의 쓰지 않는다 |
+| 호스팅 서비스 | GitHub 전용 / 중립 인터페이스 + GitHub 구현 | **중립 인터페이스 + GitHub 구현** [결정·제안] | 제품화 시 GitHub 외 서비스 지원 가능성. 지금 비용은 인터페이스 한 겹뿐이다 |
 | 인증 방식 | OAuth App / GitHub App | 초기 **OAuth App** → 제품화 시 **GitHub App** [결정] | 초기에는 빠른 개발·피드백. 이후 저장소 단위 최소 권한, 조직 설치, client·business-unit 대신 커밋할 설치 토큰 |
 
 ## 10. 구현자에게 남긴 사항
@@ -292,3 +312,4 @@ NFR-001 응답시간     ✅승인  TASK-002               1/1        TEST 0/1 �
 - 문서 ID 채번 방식 (동시 생성 시 번호 충돌 처리)
 - 라이브러리 선정 (7장 원칙 안에서)
 - 화면 상세 디자인 (shadcn 기반)
+- `lib/vcs` 인터페이스의 세부 메서드 시그니처 (NFR-6 표의 개념 범위 안에서)
