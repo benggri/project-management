@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto";
+import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
+
+const BASE = "https://api.github.com";
+const MAX_CACHE = 500;
+
+interface CacheEntry {
+  etag: string;
+  data: unknown;
+  link: string | null;
+}
+
+// Map은 삽입 순서를 유지하므로 첫 키가 가장 오래된 항목이다.
+const cache = new Map<string, CacheEntry>();
+
+const cacheKey = (token: string, path: string) =>
+  createHash("sha256").update(token).digest("hex") + path;
+
+function headers(token: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+}
+
+function remember(key: string, entry: CacheEntry) {
+  cache.delete(key);
+  cache.set(key, entry);
+  while (cache.size > MAX_CACHE) {
+    cache.delete(cache.keys().next().value as string);
+  }
+}
+
+export async function githubFetch<T>(
+  token: string,
+  path: string,
+  init?: { method?: string; body?: unknown },
+): Promise<{ status: number; data: T | null; link: string | null }> {
+  const method = init?.method ?? "GET";
+  const isGet = method === "GET";
+  const key = cacheKey(token, path);
+  const cached = isGet ? cache.get(key) : undefined;
+
+  const reqHeaders = headers(token);
+  if (cached) reqHeaders["If-None-Match"] = cached.etag;
+  if (init?.body !== undefined) reqHeaders["Content-Type"] = "application/json";
+
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: reqHeaders,
+    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+
+  if (res.status === 304 && cached) {
+    return { status: 200, data: cached.data as T, link: cached.link };
+  }
+  if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
+  if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
+  if (res.status === 404) return { status: 404, data: null, link: null };
+  if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
+
+  const data = (await res.json()) as T;
+  const link = res.headers.get("link");
+  const etag = res.headers.get("etag");
+  if (isGet && etag) remember(key, { etag, data, link });
+  return { status: res.status, data, link };
+}
+
+export async function githubGraphql<T>(token: string, query: string): Promise<T> {
+  const { data } = await githubFetch<{ data?: T; errors?: { message: string }[] }>(
+    token,
+    "/graphql",
+    { method: "POST", body: { query } },
+  );
+  if (!data) throw new Error("GitHub GraphQL returned no response");
+  if (data.errors?.length) {
+    throw new Error(`GitHub GraphQL error: ${data.errors.map((e) => e.message).join("; ")}`);
+  }
+  return data.data as T;
+}
