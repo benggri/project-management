@@ -15,7 +15,7 @@ import { GET as login } from "@/app/api/auth/login/route";
 import { GET as callback } from "@/app/api/auth/callback/github/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { env } from "@/lib/env";
-import { getSession } from "@/lib/session";
+import { getSession, sessionOptions } from "@/lib/session";
 
 const BASE = "http://localhost:3000";
 
@@ -43,6 +43,28 @@ describe("env", () => {
   it("rejects unknown VCS_PROVIDER", () => {
     process.env.VCS_PROVIDER = "gitlab";
     expect(() => env()).toThrow(/VCS_PROVIDER/);
+  });
+  it("rejects APP_BASE_URL that is not an http(s) URL", () => {
+    for (const bad of ["not a url", "ftp://example.com", "localhost:3000"]) {
+      process.env.APP_BASE_URL = bad;
+      expect(() => env()).toThrow(/APP_BASE_URL/);
+    }
+  });
+  it("strips trailing slash from APP_BASE_URL", () => {
+    process.env.APP_BASE_URL = "https://pm.example.com//";
+    expect(env().appBaseUrl).toBe("https://pm.example.com");
+  });
+});
+
+describe("session options", () => {
+  it("sets hardened cookie options, secure only in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const prod = sessionOptions();
+    expect(prod.cookieName).toBe("pm_session");
+    expect(prod.cookieOptions).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", secure: true });
+    vi.stubEnv("NODE_ENV", "test");
+    expect(sessionOptions().cookieOptions?.secure).toBe(false);
+    vi.unstubAllEnvs();
   });
 });
 
@@ -86,6 +108,25 @@ describe("auth routes", () => {
     expect(res.headers.get("location")).toBe(`${BASE}/login?error=auth`);
   });
 
+  it.each([
+    ["token endpoint", "https://github.com/login/oauth/access_token", "post"],
+    ["user endpoint", "https://api.github.com/user", "get"],
+  ] as const)("callback redirects to error=auth and clears state on %s 500", async (_n, url, method) => {
+    await login();
+    const state = (await getSession()).oauthState!;
+    server.use(
+      http.post("https://github.com/login/oauth/access_token", () =>
+        HttpResponse.json({ access_token: "tok" }),
+      ),
+      http[method](url, () => new HttpResponse("boom", { status: 500 })),
+    );
+    const res = await cb(`state=${state}&code=c`);
+    expect(res.headers.get("location")).toBe(`${BASE}/login?error=auth`);
+    const session = await getSession();
+    expect(session.oauthState).toBeUndefined();
+    expect(session.tokens).toBeUndefined();
+  });
+
   it("callback stores tokens and redirects to /repos", async () => {
     await login();
     const state = (await getSession()).oauthState!;
@@ -111,6 +152,9 @@ describe("auth routes", () => {
     const res = await logout();
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`${BASE}/login`);
-    expect((await getSession()).oauthState).toBeUndefined();
+    const session = await getSession();
+    expect(session.oauthState).toBeUndefined();
+    expect(session.tokens).toBeUndefined();
+    expect(session.login).toBeUndefined();
   });
 });

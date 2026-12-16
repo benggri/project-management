@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 import { getSession } from "@/lib/session";
-import { createVcsClient, getOAuthProvider, VcsAuthError } from "@/lib/vcs";
+import { createVcsClient, getOAuthProvider } from "@/lib/vcs";
 
 export async function GET(req: Request) {
   const { appBaseUrl } = env();
@@ -31,11 +31,11 @@ export async function GET(req: Request) {
     session.provider = "github";
     session.tokens = tokens;
     session.login = viewer.login;
-    await session.save();
-  } catch (e) {
-    if (!(e instanceof VcsAuthError)) throw e;
+  } catch {
+    // VcsAuthError and transient failures alike: never leak details.
     await session.save();
     return redirect("/login?error=auth");
   }
+  await session.save();
   return redirect("/repos");
 }

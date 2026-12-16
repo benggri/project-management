@@ -21,11 +21,21 @@ export function env(): Env {
   if (vcsProvider !== "github") {
     throw new Error("Unsupported VCS_PROVIDER (supported: github)");
   }
+  const appBaseUrl = required("APP_BASE_URL").replace(/\/+$/, "");
+  let protocol: string;
+  try {
+    protocol = new URL(appBaseUrl).protocol;
+  } catch {
+    protocol = "";
+  }
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error("APP_BASE_URL must be a valid http(s) URL");
+  }
   return {
     githubClientId: required("GITHUB_CLIENT_ID"),
     githubClientSecret: required("GITHUB_CLIENT_SECRET"),
     authSecret,
-    appBaseUrl: required("APP_BASE_URL").replace(/\/+$/, ""),
+    appBaseUrl,
     vcsProvider,
   };
 }

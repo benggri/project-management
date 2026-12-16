@@ -10,8 +10,8 @@ export interface SessionData {
   oauthState?: string;
 }
 
-export async function getSession(): Promise<IronSession<SessionData>> {
-  const options: SessionOptions = {
+export function sessionOptions(): SessionOptions {
+  return {
     cookieName: "pm_session",
     password: env().authSecret,
     cookieOptions: {
@@ -21,5 +21,8 @@ export async function getSession(): Promise<IronSession<SessionData>> {
       path: "/",
     },
   };
-  return getIronSession<SessionData>(await cookies(), options);
+}
+
+export async function getSession(): Promise<IronSession<SessionData>> {
+  return getIronSession<SessionData>(await cookies(), sessionOptions());
 }
