@@ -37,7 +37,7 @@ export const STATUSES: Record<string, readonly string[]> = {
   release: ["planned", "released"],
 };
 
-const ID_RE = /^(REQ|FR|NFR|EPIC|STORY|TASK|BUG|OPS|TEST|RELEASE)-\d+/;
+const ID_RE = /^(?:RELEASE-\d{4}-\d{2}-\d{2}|(?:REQ|FR|NFR|EPIC|STORY|TASK|BUG|OPS|TEST|RELEASE)-\d+)/;
 
 export function docIdFromPath(path: string): string | null {
   const parts = path.split("/");

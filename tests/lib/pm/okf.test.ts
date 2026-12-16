@@ -44,6 +44,8 @@ describe("parseDocument", () => {
 });
 
 describe("docIdFromPath", () => {
+  it("keeps the date in dated release ids", () =>
+    expect(docIdFromPath("docs/release/RELEASE-2026-12-01.md")).toBe("RELEASE-2026-12-01"));
   it("handles epic.md", () =>
     expect(docIdFromPath("docs/development/epic/EPIC-001-auth/epic.md")).toBe("EPIC-001"));
   it("handles files and non-matches", () => {

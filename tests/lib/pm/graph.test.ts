@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
+import { buildGraph, buildTraceRows, summarize } from "@/lib/pm/graph";
+
+const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao-login";
+const FR = "/requirements/functional/FR-001-social-login.md";
+const NFR = "/requirements/non-functional/NFR-001-response-time.md";
+
+const files: Record<string, string> = {
+  "docs/requirements/REQ-001-social-login.md": "---\ntype: requirement\ntitle: 소셜 로그인\n---\n",
+  "docs/requirements/functional/FR-001-social-login.md":
+    "---\ntype: functional-requirement\nx-pm-status: approved\nx-pm-requirement: /requirements/REQ-001-social-login.md\n---\n# 소셜 로그인\n",
+  "docs/requirements/non-functional/NFR-001-response-time.md":
+    "---\ntype: non-functional-requirement\nx-pm-status: draft\n---\n# 응답시간\n",
+  "docs/development/epic/EPIC-001-auth/epic.md": "---\ntype: epic\n---\n# 인증\n",
+  [`${STORY}/story.md`]: "---\ntype: story\n---\n# 카카오\n",
+  [`${STORY}/task/TASK-001-fe.md`]: `---\ntype: task\nx-pm-status: done\nx-pm-requirements: [${FR}]\n---\n`,
+  [`${STORY}/task/TASK-002-be.md`]: `---\ntype: task\nx-pm-status: in-progress\nx-pm-requirements: [${FR}, ${NFR}]\n---\n`,
+  "docs/test/TEST-001-ok.md": `---\ntype: test\nx-pm-status: passed\nx-pm-requirements: [${FR}]\n---\n`,
+  "docs/test/TEST-002-ng.md": `---\ntype: test\nx-pm-status: failed\nx-pm-requirements: [${FR}]\n---\n`,
+  "docs/release/RELEASE-2026-12-01.md": `---\ntype: release\nx-pm-status: planned\nx-pm-tag: v1.2.0\nx-pm-requirements: [${FR}]\n---\n`,
+};
+
+const parse = (f: Record<string, string>): ParsedDoc[] =>
+  Object.entries(f).map(([path, content]) => parseDocument({ path, content })!);
+
+describe("doc graph", () => {
+  const g = buildGraph(parse(files));
+
+  it("parentOf resolves story and epic from folders", () => {
+    expect(g.parentOf(`${STORY}/task/TASK-001-fe.md`)?.id).toBe("STORY-001");
+    expect(g.parentOf(`${STORY}/story.md`)?.id).toBe("EPIC-001");
+    expect(g.parentOf("docs/development/epic/EPIC-001-auth/epic.md")).toBeNull();
+    expect(g.parentOf("docs/test/TEST-001-ok.md")).toBeNull();
+  });
+
+  it("builds trace row for FR-001", () => {
+    const row = buildTraceRows(g, { "v1.2.0": true }).find((r) => r.requirement.id === "FR-001")!;
+    expect(row.req?.id).toBe("REQ-001");
+    expect(row.approved).toBe(true);
+    expect(row.tasks).toEqual({ total: 2, done: 1 });
+    expect(row.tests).toEqual({ total: 2, passed: 1, failed: 1 });
+    expect(row.releases).toEqual([{ id: "RELEASE-2026-12-01", tag: "v1.2.0", tagExists: true }]);
+  });
+
+  it("reports broken link as warning without throwing", () => {
+    const broken = buildGraph(
+      parse({
+        ...files,
+        [`${STORY}/task/TASK-003-x.md`]:
+          "---\ntype: task\nx-pm-requirements: [/requirements/functional/FR-999.md, https://example.com/x]\n---\n",
+      }),
+    );
+    expect(broken.warnings).toEqual([
+      { path: `${STORY}/task/TASK-003-x.md`, message: "끊어진 링크: /requirements/functional/FR-999.md" },
+    ]);
+  });
+
+  it("includes document warnings tagged with path", () => {
+    const w = buildGraph(parse({ "docs/requirements/functional/FR-002.md": "---\ntype: functional-requirement\nx-pm-status: nope\n---\n" }));
+    expect(w.warnings).toHaveLength(1);
+    expect(w.warnings[0].path).toBe("docs/requirements/functional/FR-002.md");
+  });
+
+  it("summarize counts", () => {
+    expect(summarize(g)).toEqual({
+      req: 1, fr: 1, nfr: 1, approved: 1, tasks: 2, testsPassed: 1, testsTotal: 2, released: 0,
+    });
+  });
+});
