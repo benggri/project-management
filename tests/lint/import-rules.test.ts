@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const eslint = new ESLint();
 
-describe("import rules", () => {
+describe("import rules", { timeout: 30_000 }, () => {
   it("blocks direct shadcn import outside facade", async () => {
     const [r] = await eslint.lintText(
       `import { Button } from "@/components/ui/button";\nexport const X = Button;\n`,

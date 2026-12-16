@@ -29,7 +29,7 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["tests/lib/vcs/github/**"],
-    rules: { "no-restricted-imports": "off" },
+    rules: restrict(uiPattern),
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
