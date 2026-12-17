@@ -87,9 +87,9 @@ describe("reconcileMembers", () => {
 });
 
 describe("rolesOf", () => {
-  it("defaults to stakeholder, matching case-insensitively", () => {
+  it("returns no roles for unlisted logins, matching case-insensitively", () => {
     const entries = [{ login: "Alice", roles: ["qa" as const], layers: [] }];
     expect(rolesOf("alice", entries)).toEqual(["qa"]);
-    expect(rolesOf("bob", entries)).toEqual(["stakeholder"]);
+    expect(rolesOf("bob", entries)).toEqual([]);
   });
 });

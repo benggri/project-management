@@ -101,5 +101,5 @@ export function reconcileMembers(entries: MemberEntry[], collaborators: Member[]
 }
 
 export function rolesOf(login: string, entries: MemberEntry[]): Role[] {
-  return entries.find((e) => key(e.login) === key(login))?.roles ?? ["stakeholder"];
+  return entries.find((e) => key(e.login) === key(login))?.roles ?? [];
 }

@@ -30,6 +30,8 @@ const ROLES_FOR: Record<Exclude<WriteAction, "review.comment">, Role[]> = {
   "requirement.decide": ["owner"],
 };
 
+const NO_ROLE_REASON = "역할이 지정되지 않았습니다(members.md에 추가 필요)";
+
 export function can(action: WriteAction, ctx: PermissionContext): Decision {
   const isComment = action === "review.comment";
   if (!ctx.membersKnown && !isComment) return { allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" };
@@ -37,14 +39,16 @@ export function can(action: WriteAction, ctx: PermissionContext): Decision {
     return { allowed: false, reason: "저장소 쓰기 권한이 없습니다" };
   }
   if (isComment) {
-    if (!ctx.membersKnown && ctx.roles.every((r) => r === "stakeholder")) {
+    if (!ctx.membersKnown && !ctx.roles.some((r) => r !== "stakeholder")) {
       return { allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" };
     }
+    if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
     return ctx.roles.some((r) => r !== "stakeholder")
       ? { allowed: true }
       : { allowed: false, reason: "stakeholder 역할은 댓글을 작성할 수 없습니다" };
   }
   if (action === "request.edit" && ctx.isAuthor) return { allowed: true };
+  if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
   const needed = ROLES_FOR[action];
   if (ctx.roles.some((r) => needed.includes(r))) return { allowed: true };
   return {

@@ -12,6 +12,7 @@ import {
   DialogTrigger,
   Textarea,
 } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import type { Decision } from "@/lib/pm/permissions";
 import type { WriteResult } from "@/lib/write/result";
@@ -69,19 +70,12 @@ export function ReviewActions({
 
   if (!decision.allowed) {
     return (
-      <div className="flex flex-col gap-1">
-        <div className="flex gap-2">
-          <Button type="button" disabled aria-describedby={reasonId}>
-            {positiveLabel}
-          </Button>
-          <Button type="button" variant="outline" disabled aria-describedby={reasonId}>
-            {negativeLabel}
-          </Button>
-        </div>
-        <p id={reasonId} className="text-sm text-muted-foreground">
-          {decision.reason}
-        </p>
-      </div>
+      <DisabledReason decision={decision}>
+        <Button type="button">{positiveLabel}</Button>
+        <Button type="button" variant="outline">
+          {negativeLabel}
+        </Button>
+      </DisabledReason>
     );
   }
 

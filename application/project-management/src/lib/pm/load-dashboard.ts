@@ -1,6 +1,6 @@
 import { buildChartData, type ChartData } from "@/lib/pm/charts";
 import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
-import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, type Summary, type TraceRow } from "@/lib/pm/graph";
+import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
@@ -23,6 +23,7 @@ export type DashboardResult =
       repo: RepoSummary;
       summary: Summary;
       rows: TraceRow[];
+      unsplit: { id: string; title: string; path: string }[];
       charts: ChartData;
       work: WorkItemView[];
       warnings: { path: string; message: string }[];
@@ -121,6 +122,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     repo,
     summary: summarize(graph),
     rows: buildTraceRows(graph, tagExists, defaultRepo),
+    unsplit: unsplitReqs(graph),
     charts: buildChartData(parsed),
     work: buildWorkItems(graph),
     warnings,

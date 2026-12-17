@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
-import { buildGraph, buildTraceRows, summarize } from "@/lib/pm/graph";
+import { buildGraph, buildTraceRows, summarize, unsplitReqs } from "@/lib/pm/graph";
 
 const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao-login";
 const FR = "/requirements/functional/FR-001-social-login.md";
@@ -79,6 +79,19 @@ describe("doc graph", () => {
       ),
     );
     expect(s).toMatchObject({ req: 2, reqDraft: 1, reqRejected: 1 });
+  });
+
+  it("unsplitReqs lists accepted REQs that have no FR/NFR child", () => {
+    const g = buildGraph(
+      parse({
+        "docs/requirements/REQ-001-a.md": "---\ntype: requirement\ntitle: A\nx-pm-status: accepted\n---\n",
+        "docs/requirements/REQ-002-b.md": "---\ntype: requirement\ntitle: B\nx-pm-status: accepted\n---\n",
+        "docs/requirements/REQ-003-c.md": "---\ntype: requirement\ntitle: C\nx-pm-status: draft\n---\n",
+        "docs/requirements/functional/FR-001-x.md":
+          "---\ntype: functional-requirement\nx-pm-status: in-review\nx-pm-requirement: /requirements/REQ-002-b.md\n---\n",
+      }),
+    );
+    expect(unsplitReqs(g)).toEqual([{ id: "REQ-001", title: "A", path: "docs/requirements/REQ-001-a.md" }]);
   });
 
   it("warns on duplicate document ids naming both paths (first wins)", () => {

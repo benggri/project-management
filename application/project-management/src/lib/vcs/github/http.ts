@@ -72,6 +72,7 @@ export async function githubFetch<T>(
   if (res.status === 409 && path.includes("/git/ref")) return { status: 409, data: null, link: null };
   if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
 
+  if (res.status === 204) return { status: 204, data: null, link: null };
   const data = (await res.json()) as T;
   const link = res.headers.get("link");
   const etag = res.headers.get("etag");

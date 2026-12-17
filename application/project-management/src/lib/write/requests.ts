@@ -2,7 +2,7 @@ import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
-import { branchLink, branchName, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 const MAX_ATTEMPTS = 3;
@@ -58,6 +58,10 @@ export async function createRequest(
         await vcs.commitFiles(ref, branch, { message: `docs: ${id} 요청 등록`, files: [{ path, content, baseBlobSha: null }] });
         break;
       } catch (e) {
+        if (created.length > 0) {
+          await discardBranch(vcs, ref, branch, repo.defaultBranch);
+          created.length = 0;
+        }
         if (!(e instanceof VcsConflictError) || attempt >= MAX_ATTEMPTS) throw e;
         used.push(path);
       }
@@ -66,6 +70,7 @@ export async function createRequest(
     return toWriteError(e, created);
   }
 
+  let prCreated = false;
   try {
     const summary = input.body.slice(0, 200);
     const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
@@ -84,12 +89,17 @@ export async function createRequest(
       body: `Refs ${issue.url}`,
       labels: ["pm:request"],
     });
+    prCreated = true;
     created.push({ label: "PR", url: pr.url });
     await vcs.updateConversation(ref, issue.id, { body: `${issueBody}\nPR: ${pr.url}` });
     return { ok: true, message: `${id} 요청을 등록했습니다`, links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
     if (e instanceof VcsAuthError) throw e;
     console.error(`createRequest partial failure for ${id}`, e);
+    if (!prCreated) {
+      await discardBranch(vcs, ref, branch, repo.defaultBranch);
+      created.shift();
+    }
     return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
   }
 }

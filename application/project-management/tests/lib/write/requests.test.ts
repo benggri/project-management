@@ -9,6 +9,25 @@ const setup = (roles: string[], extra: Record<string, string> = {}) =>
     files: { "docs/members.md": membersFile({ kim: roles }), "docs/requirements/REQ-001.md": REQ1, ...extra },
   });
 
+describe("createRequest orphan cleanup", () => {
+  it("deletes the branch when the first commit fails and no PR exists", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    f.failNext("commitFiles", new Error("boom"));
+    await expect(createRequest(f.client, (await f.state())!, { title: "t", body: "b" })).rejects.toThrow("boom");
+    expect([...f.branches.keys()]).toEqual(["main"]);
+  });
+
+  it("never lets a failing deleteBranch mask the original error", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    f.failNext("commitFiles", new VcsConflictError("c"));
+    f.failNext("commitFiles", new VcsConflictError("c"));
+    f.failNext("commitFiles", new VcsConflictError("c"));
+    f.failNext("deleteBranch", new Error("nope"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "t", body: "b" });
+    expect(r).toMatchObject({ ok: false, code: "conflict" });
+  });
+});
+
 describe("createRequest", () => {
   it("creates branch, doc, issue and linked change request", async () => {
     const f = setup(["client"]);
@@ -69,16 +88,17 @@ describe("createRequest", () => {
     expect(r).toMatchObject({ ok: false, code: "partial" });
     const issue = [...f.issues.values()][0];
     expect(r.links.map((l) => l.url)).toContain(issue.url);
-    expect(r.links.some((l) => l.url.includes("/tree/pm/req-002-"))).toBe(true);
+    expect(r.links.some((l) => l.url.includes("/tree/"))).toBe(false);
+    expect([...f.branches.keys()]).toEqual(["main"]);
   });
 
-  it("gives up after three conflicting attempts and links the branch", async () => {
+  it("gives up after three conflicting attempts and leaves no branch", async () => {
     const f = setup(["client"]);
     for (let n = 0; n < 3; n++) f.failNext("commitFiles", new VcsConflictError("exists"));
     const r = await createRequest(f.client, (await f.state())!, { title: "Busy", body: "b" });
     expect(r).toMatchObject({ ok: false, code: "conflict" });
     expect(f.callsOf("commitFiles")).toHaveLength(3);
-    expect(r.links.some((l) => l.url.includes("/tree/pm/req-"))).toBe(true);
+    expect([...f.branches.keys()]).toEqual(["main"]);
   });
 
   it("does not create a branch for a path that already exists on the default branch", async () => {
@@ -94,12 +114,12 @@ describe("createRequest", () => {
     expect([...f.prs.values()][0].title).toBe("[REQ-003] Clash");
   });
 
-  it("links the branch when a non-conflict failure happens after it was created", async () => {
+  it("drops the branch when a non-conflict failure happens after it was created", async () => {
     const f = setup(["client"]);
     f.failNext("commitFiles", new VcsProtectedError("protected"));
     const r = await createRequest(f.client, (await f.state())!, { title: "Blocked", body: "b" });
     expect(r).toMatchObject({ ok: false, code: "protected" });
-    expect(r.links.some((l) => l.url.includes("/tree/pm/req-002-"))).toBe(true);
+    expect([...f.branches.keys()]).toEqual(["main"]);
   });
 
   it("reports partial failures in Korean without leaking the raw error", async () => {

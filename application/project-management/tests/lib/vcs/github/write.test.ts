@@ -194,6 +194,21 @@ describe("readFile / branches / labels", () => {
     expect(body).toEqual({ ref: "refs/heads/pm/req-001-ab12", sha: "s1" });
   });
 
+  it("deleteBranch issues DELETE on the ref and ignores a missing ref", async () => {
+    const hits: string[] = [];
+    server.use(
+      http.delete(`${R}/git/refs/heads/pm/x`, () => {
+        hits.push("pm/x");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete(`${R}/git/refs/heads/gone`, () => HttpResponse.json({ message: "Reference does not exist" }, { status: 422 })),
+    );
+    const c = createGithubClient("t-b3");
+    await c.deleteBranch(repo, "pm/x");
+    await c.deleteBranch(repo, "gone");
+    expect(hits).toEqual(["pm/x"]);
+  });
+
   it("createBranch maps 422 to VcsConflictError", async () => {
     server.use(http.post(`${R}/git/refs`, () => HttpResponse.json({ message: "Reference already exists" }, { status: 422 })));
     await expect(createGithubClient("t-b2").createBranch(repo, "x", "s")).rejects.toBeInstanceOf(VcsConflictError);

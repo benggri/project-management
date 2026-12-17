@@ -123,6 +123,8 @@ export interface VcsClient {
   readFile(repo: RepoRef, ref: string, path: string): Promise<FileContent | null>;
   // 이미 있으면 VcsConflictError
   createBranch(repo: RepoRef, name: string, fromSha: string): Promise<void>;
+  // 이미 없으면 무시
+  deleteBranch(repo: RepoRef, name: string): Promise<void>;
   commitFiles(
     repo: RepoRef,
     branch: string,

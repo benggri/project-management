@@ -10,6 +10,7 @@ import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Separator } from "@/components/shared/ui";
+import { UnsplitReqs } from "@/components/dashboard/unsplit-reqs";
 import { can } from "@/lib/pm/permissions";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
 import { attention, toTraceViews } from "@/lib/pm/view";
@@ -65,7 +66,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
     );
   }
   const views = toTraceViews(result.rows);
-  const split = views.some((v) => v.splitReq)
+  const split = views.some((v) => v.splitReq) || result.unsplit.length > 0
     ? await withVcs(async (vcs) => {
         const state = await loadRepoState(vcs, owner, repo);
         return state ? can("requirement.split", permissionContext(state)) : null;
@@ -81,6 +82,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         fetchedAt={result.fetchedAt}
       />
       <PipelineCards summary={result.summary} />
+      {split ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
       <DashboardSections
         views={views}
         repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}

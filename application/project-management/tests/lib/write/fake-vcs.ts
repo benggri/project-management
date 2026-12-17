@@ -158,6 +158,10 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       if (!snap) throw new Error(`unknown sha ${fromSha}`);
       branches.set(name, { head: fromSha, files: new Map(snap), origin: new Map(snap) });
     },
+    deleteBranch: async (_r, name) => {
+      if (name === base) throw new Error("cannot delete the default branch");
+      branches.delete(name);
+    },
     commitFiles: async (_r, name, input) => {
       if (opts.protectCommits && name === base) throw new VcsProtectedError("protected");
       const b = branch(name);

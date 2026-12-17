@@ -3,7 +3,7 @@ import * as cr from "@/lib/vcs/github/change-requests";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
-import { commitFiles, createBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
+import { commitFiles, createBranch, deleteBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
 
 const MAX_REPO_PAGES = 5;
@@ -126,6 +126,7 @@ export function createGithubClient(token: string): VcsClient {
     getBranchHead: (repo, branch) => getBranchHead(token, repo, branch),
     readFile: (repo, ref, path) => readFile(token, repo, ref, path),
     createBranch: (repo, name, fromSha) => createBranch(token, repo, name, fromSha),
+    deleteBranch: (repo, name) => deleteBranch(token, repo, name),
     commitFiles: (repo, branch, input) => commitFiles(token, repo, branch, input),
     ensureLabels: (repo, labels) => ensureLabels(token, repo, labels),
     createChangeRequest: (repo, input) => cr.createChangeRequest(token, repo, input),

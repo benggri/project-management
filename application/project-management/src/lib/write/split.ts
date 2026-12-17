@@ -2,7 +2,7 @@ import { can } from "@/lib/pm/permissions";
 import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
-import { branchLink, branchName, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
@@ -87,6 +87,10 @@ export async function splitRequirement(
           await vcs.commitFiles(ref, branch, { message: `docs: ${id} 분리 등록`, files: [{ path, content, baseBlobSha: null }] });
           break;
         } catch (e) {
+          if (created.length > 0) {
+            await discardBranch(vcs, ref, branch, repo.defaultBranch);
+            created.length = 0;
+          }
           if (!(e instanceof VcsConflictError) || attempt >= MAX_ATTEMPTS) throw e;
           used.push(path);
         }

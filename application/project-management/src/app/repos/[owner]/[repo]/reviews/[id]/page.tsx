@@ -124,7 +124,11 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
             action={editAction}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">수정: {editDecision.reason}</p>
+          <DisabledReason decision={editDecision}>
+            <Button type="button" variant="outline" className="self-start">
+              수정
+            </Button>
+          </DisabledReason>
         )
       ) : null}
 

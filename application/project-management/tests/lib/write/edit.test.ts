@@ -12,6 +12,18 @@ const setup = (roles = ["manager"]) =>
 const blob = async (f: ReturnType<typeof setup>, branch = "main") =>
   (await f.client.readFile(f.ref, branch, FR))!.blobSha;
 
+describe("editDocument orphan cleanup", () => {
+  it("deletes the new branch when the commit fails, never the default branch", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new Error("boom"));
+    await expect(
+      editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" }),
+    ).rejects.toThrow("boom");
+    expect([...f.branches.keys()]).toEqual(["main"]);
+    expect(f.callsOf("deleteBranch").every((c) => c.args[1] !== "main")).toBe(true);
+  });
+});
+
 describe("editDocument", () => {
   it("returns conflict", async () => {
     const f = setup();

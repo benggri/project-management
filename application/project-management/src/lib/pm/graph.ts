@@ -161,6 +161,20 @@ export function buildTraceRows(
   });
 }
 
+// 수락됐지만 아직 FR/NFR로 분리되지 않은 REQ. 추적표는 FR/NFR 단위라 별도 목록으로 보여준다.
+export function unsplitReqs(g: DocGraph): { id: string; title: string; path: string }[] {
+  const split = new Set<string>();
+  for (const d of g.docs) {
+    if (!isRequirement(d)) continue;
+    for (const p of resolvedLinks(g, d, "x-pm-requirement")) split.add(p);
+  }
+  return g.docs.flatMap((d) =>
+    d.type === "requirement" && d.status === "accepted" && d.id && !split.has(d.path)
+      ? [{ id: d.id, title: d.title ?? d.id, path: d.path }]
+      : [],
+  );
+}
+
 export function summarize(g: DocGraph): Summary {
   const count = (pred: (d: ParsedDoc) => boolean) => g.docs.filter(pred).length;
   const tests = g.docs.filter((d) => d.type === "test");

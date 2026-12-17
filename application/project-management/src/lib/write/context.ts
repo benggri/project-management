@@ -103,6 +103,16 @@ export function validateTitleBody(title: string, body: string): string | null {
   return null;
 }
 
+// 실패한 흐름이 남긴 브랜치를 best-effort로 지운다. 기본 브랜치와 앱이 만든 pm/ 브랜치가 아닌 것은 건드리지 않는다.
+export async function discardBranch(vcs: VcsClient, ref: RepoRef, branch: string, defaultBranch: string): Promise<void> {
+  if (!branch.startsWith("pm/") || branch === defaultBranch) return;
+  try {
+    await vcs.deleteBranch(ref, branch);
+  } catch (e) {
+    console.error(`failed to delete branch ${branch}`, e);
+  }
+}
+
 export function branchName(id: string): string {
   const rand = Array.from({ length: 4 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
   return `pm/${id.toLowerCase()}-${rand}`;

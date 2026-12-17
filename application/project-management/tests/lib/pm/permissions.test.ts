@@ -34,6 +34,17 @@ describe("can()", () => {
     });
   });
 
+  it("a login missing from members.md gets the unassigned-role reason, not the stakeholder one", () => {
+    const reason = "역할이 지정되지 않았습니다(members.md에 추가 필요)";
+    for (const a of ["request.create", "request.decide", "requirement.split", "review.comment"] as const) {
+      expect(can(a, { roles: [], permission: "write", membersKnown: true })).toEqual({ allowed: false, reason });
+    }
+    expect(can("review.comment", { roles: [], permission: "read", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "역할 파일이 필요합니다(골격 초기화)",
+    });
+  });
+
   it("review.comment", () => {
     expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: true })).toEqual({ allowed: true });
     expect(can("review.comment", { roles: ["stakeholder"], permission: "read", membersKnown: true }).allowed).toBe(false);

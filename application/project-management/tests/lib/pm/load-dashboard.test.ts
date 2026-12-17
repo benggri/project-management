@@ -31,6 +31,7 @@ function fake(
     getBranchHead: vi.fn(),
     readFile: vi.fn(),
     createBranch: vi.fn(),
+    deleteBranch: vi.fn(),
     commitFiles: vi.fn(),
     ensureLabels: vi.fn(),
     createChangeRequest: vi.fn(),

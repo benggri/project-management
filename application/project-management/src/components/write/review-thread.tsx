@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { LocalTime } from "@/components/dashboard/local-time";
 import { Button, Textarea } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import type { Decision } from "@/lib/pm/permissions";
 import type { WriteResult } from "@/lib/write/result";
@@ -88,7 +89,9 @@ export function ReviewThread({
             </div>
           </form>
         ) : (
-          <p className="text-sm text-muted-foreground">{decision.reason}</p>
+          <DisabledReason decision={decision}>
+            <Button type="button">의견 남기기</Button>
+          </DisabledReason>
         )
       ) : null}
     </section>

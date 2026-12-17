@@ -110,6 +110,14 @@ test("owner accepts request", async ({ page }) => {
   await expect(page.getByRole("button", { name: "수락" })).toHaveCount(0);
   await page.goto("/repos/acme/write");
   await expect(reqCard(page)).toContainText("2");
+  const unsplit = page.locator("#unsplit");
+  await expect(unsplit.getByRole("heading", { name: "분리 대기 REQ" })).toBeVisible();
+  await expect(unsplit).toContainText("REQ-002");
+  await expect(unsplit).toContainText("manager 역할이 필요합니다");
+  await switchTo(page, "bob");
+  await page.goto("/repos/acme/write");
+  await page.locator("#unsplit").getByRole("link", { name: "FR/NFR 분리" }).click();
+  await page.waitForURL("**/requirements/REQ-002/split");
 });
 
 test("owner rejects request with comment", async ({ page }) => {

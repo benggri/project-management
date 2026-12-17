@@ -56,6 +56,13 @@ export async function createBranch(token: string, repo: RepoRef, name: string, f
   if (res.status === 422) throw new VcsConflictError(`Branch already exists: ${name}`);
 }
 
+export async function deleteBranch(token: string, repo: RepoRef, name: string): Promise<void> {
+  await githubFetch(token, `${repoPath(repo)}/git/refs/heads/${slashed(name)}`, {
+    method: "DELETE",
+    allowStatus: [404, 422],
+  });
+}
+
 export async function commitFiles(
   token: string,
   repo: RepoRef,

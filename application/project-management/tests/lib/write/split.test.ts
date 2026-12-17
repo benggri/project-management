@@ -70,6 +70,22 @@ describe("splitRequirement", () => {
     expect(f.callsOf("createBranch")).toHaveLength(1);
   });
 
+  it("deletes the branch of an item whose commit failed", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new Error("boom"));
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
+    expect(results[0].result.ok).toBe(false);
+    expect([...f.branches.keys()]).toEqual(["main"]);
+  });
+
+  it("keeps the branch when only the PR creation fails", async () => {
+    const f = setup();
+    f.failNext("createChangeRequest", new Error("boom"));
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
+    expect(results[0].result).toMatchObject({ ok: false, code: "partial" });
+    expect(f.branches.size).toBe(2);
+  });
+
   it("rejects non-accepted REQ", async () => {
     const f = setup("draft");
     const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });

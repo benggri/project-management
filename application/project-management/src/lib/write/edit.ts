@@ -2,6 +2,7 @@ import { can } from "@/lib/pm/permissions";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
 import { VcsConflictError, type VcsClient } from "@/lib/vcs";
 import {
+  discardBranch,
   branchLink,
   branchName,
   kindOfPath,
@@ -33,6 +34,7 @@ export async function editDocument(
   if (problem) return invalid(problem);
 
   let links: ResultLink[] = [];
+  let newBranch: string | null = null;
   try {
     let branch: string;
     let existingId: string | undefined;
@@ -70,6 +72,7 @@ export async function editDocument(
     await vcs.ensureLabels(ref, [label]);
     branch = branchName(id);
     await vcs.createBranch(ref, branch, head);
+    newBranch = branch;
     links = [branchLink(ref, branch)];
     await vcs.commitFiles(ref, branch, { message: `docs: ${id} 수정`, files });
     const issue = doc.fields["x-pm-issue"];
@@ -82,6 +85,10 @@ export async function editDocument(
     });
     return { ok: true, message: `${id} 수정 요청을 만들었습니다`, links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
+    if (newBranch) {
+      await discardBranch(vcs, ref, newBranch, repo.defaultBranch);
+      links = [];
+    }
     return toWriteError(e, links);
   }
 }

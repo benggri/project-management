@@ -1,0 +1,28 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { DisabledReason } from "@/components/write/disabled-reason";
+
+describe("DisabledReason", () => {
+  it("disables every child and points each at the shared reason", () => {
+    const html = renderToStaticMarkup(
+      <DisabledReason decision={{ allowed: false, reason: "owner 역할이 필요합니다" }}>
+        <button type="button">수락</button>
+        <button type="button">반려</button>
+      </DisabledReason>,
+    );
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    const id = /aria-describedby="([^"]+)"/.exec(html)![1];
+    expect(html.match(new RegExp(`aria-describedby="${id}"`, "g"))).toHaveLength(2);
+    expect(html).toContain(`id="${id}"`);
+    expect(html).toContain("owner 역할이 필요합니다");
+  });
+
+  it("renders children untouched when allowed", () => {
+    const html = renderToStaticMarkup(
+      <DisabledReason decision={{ allowed: true }}>
+        <button type="button">수락</button>
+      </DisabledReason>,
+    );
+    expect(html).not.toContain("disabled");
+  });
+});
