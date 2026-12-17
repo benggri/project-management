@@ -79,6 +79,22 @@ describe("splitRequirement", () => {
     expect((await splitRequirement(f.client, state, { reqPath: REQ_PATH, items: many })).error).toMatchObject({ code: "invalid" });
   });
 
+  it("omits x-pm-issue when REQ has none", async () => {
+    const f = createFakeVcs({
+      files: {
+        "docs/members.md": membersFile({ kim: ["manager"] }),
+        [REQ_PATH]: req("accepted").replace(/x-pm-issue: .*\n/, ""),
+      },
+    });
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
+    expect(results[0].result.ok).toBe(true);
+    const pr = [...f.prs.values()][0];
+    const doc = f.file(pr.headBranch, "docs/requirements/functional/FR-001.md")!;
+    expect(doc).not.toContain("x-pm-issue");
+    expect(doc).not.toMatch(/undefined|null/);
+    expect(pr.body).toBe("원본 요구사항: REQ-001");
+  });
+
   it("does not modify REQ", async () => {
     const f = setup();
     await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });

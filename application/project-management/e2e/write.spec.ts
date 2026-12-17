@@ -223,6 +223,14 @@ test("owner approves FR", async ({ page }) => {
   await openReview(page, "FR-002");
   await page.getByRole("button", { name: "승인", exact: true }).click();
   await expect(page.getByText("병합됨")).toBeVisible();
+  const res = await fetch("http://localhost:4010/repos/acme/write/contents/docs/requirements/functional/FR-002.md?ref=main", {
+    headers: { Authorization: "Bearer mock-access-token" },
+  });
+  expect(res.ok).toBe(true);
+  const merged = Buffer.from(((await res.json()) as { content: string }).content, "base64").toString("utf8");
+  expect(merged).toContain("x-pm-status: approved");
+  expect(merged).toContain("verified:");
+  expect(merged).toContain("by: human:alice");
   await page.goto("/repos/acme/write");
   await expect(page.getByRole("row", { name: /^FR-002/ })).toContainText("승인");
   await expect(page.getByRole("row", { name: /^FR-002/ })).not.toContainText("검토 중");
