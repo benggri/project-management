@@ -51,4 +51,23 @@ describe("can()", () => {
     expect(can("review.comment", { roles: ["qa"], permission: "none", membersKnown: true }).allowed).toBe(false);
     expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: false })).toEqual({ allowed: true });
   });
+
+  it("skeleton.init needs only write permission, even without members file", () => {
+    expect(can("skeleton.init", { roles: [], permission: "write", membersKnown: false })).toEqual({ allowed: true });
+    expect(can("skeleton.init", { roles: [], permission: "read", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "저장소 쓰기 권한이 없습니다",
+    });
+  });
+  it("members.edit requires owner or manager", () => {
+    expect(can("members.edit", { roles: ["manager"], permission: "write", membersKnown: true })).toEqual({ allowed: true });
+    expect(can("members.edit", { roles: ["client"], permission: "write", membersKnown: true })).toEqual({
+      allowed: false,
+      reason: "다음 역할 중 하나가 필요합니다: owner, manager",
+    });
+    expect(can("members.edit", { roles: ["owner"], permission: "write", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "역할 파일이 필요합니다(골격 초기화)",
+    });
+  });
 });

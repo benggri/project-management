@@ -5,14 +5,14 @@ const FM_RE = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$))/m;
 
 export class FrontMatterError extends Error {}
 
-function split(content: string): { head: string; yaml: string; tail: string } {
+export function splitFrontMatter(content: string): { head: string; yaml: string; tail: string } {
   const m = FM_RE.exec(content);
   if (!m || m.index !== 0) throw new FrontMatterError("front-matter가 없습니다");
   return { head: m[1], yaml: m[2], tail: content.slice(m[0].length - m[3].length) };
 }
 
 export function setFields(content: string, patch: Record<string, unknown>): string {
-  const { head, yaml, tail } = split(content);
+  const { head, yaml, tail } = splitFrontMatter(content);
   const doc = parseDocument(yaml);
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) doc.delete(key);
@@ -24,7 +24,7 @@ export function setFields(content: string, patch: Record<string, unknown>): stri
 }
 
 export function replaceBody(content: string, body: string): string {
-  const { head, yaml, tail } = split(content);
+  const { head, yaml, tail } = splitFrontMatter(content);
   const closing = /^---[ \t]*(?:\r?\n|$)/.exec(tail)?.[0] ?? "---\n";
   return head + yaml + closing + body;
 }

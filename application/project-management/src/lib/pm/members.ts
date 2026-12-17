@@ -1,7 +1,7 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { Member, Permission } from "@/lib/vcs/types";
 
-const ROLES = ["stakeholder", "client", "business-unit", "owner", "manager", "developer", "qa"] as const;
+export const ROLES = ["stakeholder", "client", "business-unit", "owner", "manager", "developer", "qa"] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface MemberEntry {

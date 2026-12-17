@@ -9,7 +9,9 @@ export type WriteAction =
   | "requirement.split"
   | "requirement.edit"
   | "requirement.decide"
-  | "review.comment";
+  | "review.comment"
+  | "skeleton.init"
+  | "members.edit";
 
 export interface PermissionContext {
   roles: Role[];
@@ -20,7 +22,8 @@ export interface PermissionContext {
 
 export type Decision = { allowed: true } | { allowed: false; reason: string };
 
-const ROLES_FOR: Record<Exclude<WriteAction, "review.comment">, Role[]> = {
+const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init">, Role[]> = {
+  "members.edit": ["owner", "manager"],
   "request.create": ["client", "business-unit", "owner", "manager", "developer", "qa"],
   "request.edit": ["client", "business-unit", "owner", "manager"],
   "request.proxy": ["owner", "manager"],
@@ -33,6 +36,9 @@ const ROLES_FOR: Record<Exclude<WriteAction, "review.comment">, Role[]> = {
 const NO_ROLE_REASON = "역할이 지정되지 않았습니다(members.md에 추가 필요)";
 
 export function can(action: WriteAction, ctx: PermissionContext): Decision {
+  if (action === "skeleton.init") {
+    return atLeast(ctx.permission, "write") ? { allowed: true } : { allowed: false, reason: "저장소 쓰기 권한이 없습니다" };
+  }
   const isComment = action === "review.comment";
   if (!ctx.membersKnown && !isComment) return { allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" };
   if (!atLeast(ctx.permission, isComment ? "read" : "write")) {
