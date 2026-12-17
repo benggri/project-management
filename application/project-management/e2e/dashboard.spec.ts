@@ -43,6 +43,28 @@ test("03 대시보드에 요약, 추적표, 멤버가 보인다", async ({ page 
   await shot(page, "03-dashboard-acme-app");
 });
 
+test("추적표 필터 결과가 없으면 안내와 초기화를 보여주고 정렬 방향이 바뀐다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await page.getByLabel("요구사항 검색").fill("zzz-no-such-requirement");
+  await expect(page.getByText("조건에 맞는 요구사항이 없습니다")).toBeVisible();
+  await expect(page.getByText("FR/NFR 문서가 없습니다")).toHaveCount(0);
+  await page.getByRole("button", { name: "필터 초기화" }).last().click();
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
+
+  const header = page.getByRole("columnheader", { name: /요구사항/ });
+  await expect(header).toHaveAttribute("aria-sort", "ascending");
+  await header.getByRole("button").click();
+  await expect(header).toHaveAttribute("aria-sort", "descending");
+  await header.getByRole("button").click();
+  await expect(header).toHaveAttribute("aria-sort", "ascending");
+  const task = page.getByRole("columnheader", { name: /Task/ });
+  await expect(task).toHaveAttribute("aria-sort", "none");
+  await task.getByRole("button").click();
+  await expect(task).toHaveAttribute("aria-sort", "ascending");
+});
+
 test("04 깨진 front-matter는 경고로 표시된다", async ({ page }) => {
   await login(page);
   await page.goto("/repos/acme/app");
