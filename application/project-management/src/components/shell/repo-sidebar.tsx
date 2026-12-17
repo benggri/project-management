@@ -40,7 +40,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
         {reviewCount !== null ? <Badge variant="secondary">{reviewCount}</Badge> : null}
       </Link>
       {canCreate.allowed ? (
-        <Link href={create} prefetch={false} aria-current={current(create)} className={item(pathname === create)}>
+        <Link href={create} aria-current={current(create)} className={item(pathname === create)}>
           새 요청
         </Link>
       ) : (

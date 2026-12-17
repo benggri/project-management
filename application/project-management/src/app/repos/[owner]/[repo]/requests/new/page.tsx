@@ -1,0 +1,37 @@
+import { Suspense } from "react";
+import { RequestForm } from "@/components/write/request-form";
+import { DisabledReason } from "@/components/write/disabled-reason";
+import { Button, Skeleton } from "@/components/shared/ui";
+import { can } from "@/lib/pm/permissions";
+import { loadRepoState, permissionContext } from "@/lib/write/context";
+import { withVcs } from "@/lib/with-vcs";
+import { createRequestAction } from "./actions";
+
+async function NewRequestContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+  const { owner, repo } = await params;
+  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
+  const ctx = state ? permissionContext(state) : null;
+  const decision = ctx
+    ? can("request.create", ctx)
+    : ({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" } as const);
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-semibold">새 요청</h1>
+      {decision.allowed && ctx ? (
+        <RequestForm owner={owner} repo={repo} canProxy={can("request.proxy", ctx).allowed} action={createRequestAction} />
+      ) : (
+        <DisabledReason decision={decision}>
+          <Button type="button">요청 등록</Button>
+        </DisabledReason>
+      )}
+    </>
+  );
+}
+
+export default function NewRequestPage({ params }: PageProps<"/repos/[owner]/[repo]/requests/new">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
+      <NewRequestContent params={params} />
+    </Suspense>
+  );
+}

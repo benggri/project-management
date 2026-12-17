@@ -1,0 +1,57 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { MarkdownEditor } from "@/components/editor/markdown-editor";
+import { Button, Checkbox, Input } from "@/components/shared/ui";
+import { WriteResultView } from "@/components/write/write-result";
+import type { WriteResult } from "@/lib/write/result";
+
+export function RequestForm({
+  owner,
+  repo,
+  canProxy,
+  action,
+}: {
+  owner: string;
+  repo: string;
+  canProxy: boolean;
+  action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
+}) {
+  const [result, formAction, pending] = useActionState(action, null);
+  const [proxy, setProxy] = useState(false);
+  return (
+    <form action={formAction} className="flex max-w-3xl flex-col gap-4">
+      <input type="hidden" name="owner" value={owner} />
+      <input type="hidden" name="repo" value={repo} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="request-title" className="text-sm font-medium">
+          제목
+        </label>
+        <Input id="request-title" name="title" required maxLength={100} />
+      </div>
+      <MarkdownEditor name="body" defaultValue="" label="본문" />
+      {canProxy ? (
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={proxy} onCheckedChange={(v) => setProxy(v === true)} name="proxy" />
+            대리 작성
+          </label>
+          {proxy ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="request-requester" className="text-sm font-medium">
+                요청자
+              </label>
+              <Input id="request-requester" name="requestedBy" required />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <WriteResultView result={result} />
+      <div>
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          요청 등록
+        </Button>
+      </div>
+    </form>
+  );
+}
