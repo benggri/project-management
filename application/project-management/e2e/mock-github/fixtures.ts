@@ -81,3 +81,43 @@ export const COLLABORATORS = [
   { login: "bob", permissions: { admin: false, push: true, pull: true } },
   { login: "dave", permissions: { admin: false, push: false, pull: true } },
 ];
+
+const pad = (n: number, w = 4) => String(n).padStart(w, "0");
+
+// acme/large: FR 2000개, Task 5000개(Epic 10 × Story 5). 서버 시작 시 1회 생성한다.
+export function buildLargeDocs(): Record<string, string> {
+  const docs: Record<string, string> = { "docs/members.md": ACME_APP_DOCS["docs/members.md"] };
+  const frStatus = ["draft", "in-review", "approved", "changes-requested"];
+  for (let i = 1; i <= 2000; i++) {
+    docs[`docs/requirements/FR-${pad(i)}.md`] = doc(
+      ["type: functional-requirement", `x-pm-status: ${frStatus[i % 4]}`],
+      `# 대량 기능 ${i}`,
+    );
+  }
+  const taskStatus = ["todo", "in-progress", "review", "testing", "done"];
+  const layers = ["frontend", "backend", "infra"];
+  const people = ["alice", "bob"];
+  for (let e = 1; e <= 10; e++) {
+    const epicDir = `docs/epics/EPIC-${pad(e, 3)}`;
+    docs[`${epicDir}/epic.md`] = doc(["type: epic"], `# 에픽 ${e}`);
+    for (let s = 1; s <= 5; s++) {
+      const storyDir = `${epicDir}/STORY-${pad(e * 10 + s, 3)}`;
+      docs[`${storyDir}/story.md`] = doc(["type: story"], `# 스토리 ${e}-${s}`);
+      for (let t = 1; t <= 100; t++) {
+        const n = ((e - 1) * 5 + (s - 1)) * 100 + t;
+        docs[`${storyDir}/TASK-${pad(n)}.md`] = doc(
+          [
+            "type: task",
+            `x-pm-status: ${taskStatus[n % 5]}`,
+            `x-pm-layer: ${layers[n % 3]}`,
+            `x-pm-assignee: ${people[n % 2]}`,
+            "x-pm-requirements:",
+            `  - /requirements/FR-${pad(((n - 1) % 2000) + 1)}.md`,
+          ],
+          `# 대량 작업 ${n}`,
+        );
+      }
+    }
+  }
+  return docs;
+}

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS } from "./fixtures.ts";
+import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, buildLargeDocs } from "./fixtures.ts";
 
 const PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const TOKEN = "mock-access-token";
@@ -11,6 +11,7 @@ let commitsFail = false;
 const REPOS: Record<string, { status: number; docs?: Record<string, string> | null }> = {
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
   "acme/empty": { status: 200, docs: null },
+  "acme/large": { status: 200, docs: buildLargeDocs() },
   "acme/secret": { status: 404 },
   "acme/forbidden": { status: 403 },
 };
@@ -36,6 +37,16 @@ function acmeCommits() {
     commit: { committer: { date: new Date(noon.getTime() - d * 86_400_000).toISOString() } },
   }));
 }
+
+// 최근 30일에 350건 분산(03:00Z 전후). 최신순으로 100건씩 페이지네이션한다.
+const LARGE_COMMITS = (() => {
+  const base = new Date();
+  base.setUTCHours(3, 0, 0, 0);
+  return Array.from({ length: 350 }, (_, i) => ({
+    sha: i.toString(16).padStart(40, "0"),
+    commit: { committer: { date: new Date(base.getTime() - (i % 30) * 86_400_000 - (i % 7) * 60_000).toISOString() } },
+  }));
+})();
 
 function repoJson(full: string) {
   const [owner, name] = full.split("/");
@@ -94,7 +105,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { login: "alice", name: "Alice", avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
-    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty")]);
+    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large")]);
   }
 
   if (method === "POST" && path === "/graphql") {
@@ -124,6 +135,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     if (rest === "/commits") {
       if (commitsFail) return json(res, 500, { message: "Server Error" });
+      if (full === "acme/large") {
+        const page = Number(url.searchParams.get("page") ?? "1");
+        const slice = LARGE_COMMITS.slice((page - 1) * 100, page * 100);
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (page * 100 < LARGE_COMMITS.length) {
+          const next = new URL(url);
+          next.searchParams.set("page", String(page + 1));
+          headers.Link = `<${next.toString()}>; rel="next"`;
+        }
+        res.writeHead(200, headers);
+        return res.end(JSON.stringify(slice));
+      }
       return json(res, 200, full === "acme/app" ? acmeCommits() : []);
     }
     if (rest.startsWith("/git/ref/heads/")) {
