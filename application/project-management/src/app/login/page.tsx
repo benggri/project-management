@@ -1,3 +1,4 @@
+import { LayoutDashboard } from "lucide-react";
 import { Suspense } from "react";
 import {
   Alert,
@@ -30,8 +31,14 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main id="main" className="flex flex-1 items-center justify-center p-8">
       <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>프로젝트 관리 대시보드</CardTitle>
+        <CardHeader className="items-center text-center">
+          <span className="mb-2 rounded-full bg-primary/10 p-3 text-primary">
+            <LayoutDashboard className="size-6" aria-hidden />
+          </span>
+          <CardTitle className="text-lg">프로젝트 관리 대시보드</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            저장소의 docs/ 문서로 요구사항부터 배포까지 진행 상황을 확인합니다.
+          </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Suspense>
@@ -40,6 +47,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Button nativeButton={false} render={<a href="/api/auth/login" />}>
             GitHub로 로그인
           </Button>
+          <p className="text-center text-xs text-muted-foreground">저장소 읽기 권한만 사용합니다.</p>
         </CardContent>
       </Card>
     </main>

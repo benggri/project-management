@@ -8,6 +8,7 @@ test("01 로그인 페이지가 렌더링된다", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByText("프로젝트 관리 대시보드")).toBeVisible();
   await expect(page.getByText("GitHub로 로그인")).toBeVisible();
+  await expect(page.getByText("저장소 읽기 권한만 사용합니다.")).toBeVisible();
   await shot(page, "01-login-page");
 });
 
@@ -16,6 +17,12 @@ test("02 로그인하면 저장소 목록에 acme/app이 보인다", async ({ pa
   await expect(page.getByRole("heading", { name: "저장소" })).toBeVisible();
   await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
   await expect(page.getByText("@alice")).toBeVisible();
+  await expect(page.getByText("docs/ 폴더로 관리할 저장소를 선택하세요.")).toBeVisible();
+  await page.getByLabel("저장소 검색").fill("zzz-none");
+  await expect(page.getByText("검색 결과가 없습니다")).toBeVisible();
+  await page.getByLabel("저장소 검색").fill("ACME/APP");
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await page.getByLabel("저장소 검색").fill("");
   await shot(page, "02-repos-after-login");
 });
 
