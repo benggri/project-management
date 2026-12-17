@@ -1,5 +1,6 @@
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const MOCK_URL = "http://localhost:4010";
 const SHOT_DIR = path.resolve(__dirname, "../../../docs/e2e-test");
@@ -10,9 +11,30 @@ export async function login(page: Page) {
   await page.waitForURL("**/repos");
 }
 
-export async function shot(page: Page, name: string) {
-  await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`), fullPage: true });
+export async function shot(page: Page, name: string, locator?: Locator) {
+  const file = path.join(SHOT_DIR, `${name}.png`);
+  if (locator) await locator.screenshot({ path: file });
+  else await page.screenshot({ path: file, fullPage: true });
 }
+
+// 모든 테스트에서 콘솔 error/하이드레이션 경고가 없어야 한다. 허용 목록 없음.
+export const test = base.extend<{ consoleGuard: void }>({
+  consoleGuard: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      page.on("console", (msg) => {
+        const text = msg.text();
+        if (msg.type() === "error" || /hydrat/i.test(text)) problems.push(`[${msg.type()}] ${text}`);
+      });
+      page.on("pageerror", (err) => problems.push(`[pageerror] ${err.message}`));
+      await use();
+      expect(problems, "console errors / hydration warnings").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
 
 export async function mockControl(action: "expire" | "reset") {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, { method: "POST" });

@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { login, mockControl, shot } from "./helpers";
+import { expect, login, mockControl, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
 test.afterEach(() => mockControl("reset"));
@@ -80,7 +79,7 @@ test("04 깨진 front-matter는 경고로 표시된다", async ({ page }) => {
   await expect(warnings).toContainText("docs/broken-note.md");
   await expect(warnings).toContainText("front-matter 파싱 실패");
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
-  await shot(page, "04-dashboard-warnings");
+  await shot(page, "04-dashboard-warnings", warnings);
 });
 
 test("05 접근 권한이 없는 저장소는 접근 권한 없음을 보여준다", async ({ page }) => {
@@ -123,4 +122,73 @@ test("09 로그아웃하면 로그인 페이지로 돌아간다", async ({ page 
   await page.goto("/repos");
   await page.waitForURL("**/login");
   await shot(page, "09-logged-out");
+});
+
+test("10 요구사항 검색은 일치하는 행만 남긴다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await page.getByLabel("요구사항 검색").fill("응답");
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toHaveCount(0);
+  await expect(page.getByText("1건 / 전체 2건")).toBeVisible();
+  await shot(page, "10-trace-search");
+});
+
+test("11 실패 테스트 카드로 필터하고 초기화한다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await page.getByRole("button", { name: /실패 테스트/ }).first().click();
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toHaveCount(0);
+  const reset = page.getByRole("button", { name: "필터 초기화" });
+  await expect(reset).toBeVisible();
+  await shot(page, "11-trace-filter-failed");
+  await reset.click();
+  await expect(page.getByText("2건 / 전체 2건")).toBeVisible();
+});
+
+test("12 검색 결과가 없으면 안내를 보여준다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await page.getByLabel("요구사항 검색").fill("없는값");
+  await expect(page.getByText("조건에 맞는 요구사항이 없습니다")).toBeVisible();
+  await shot(page, "12-trace-no-results");
+});
+
+test("13 Task 헤더로 정렬한다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const task = page.getByRole("columnheader", { name: /Task/ });
+  await task.getByRole("button").click();
+  await expect(task).toHaveAttribute("aria-sort", "ascending");
+  await shot(page, "13-trace-sort");
+});
+
+test("14 다크 모드로 전환된다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await page.getByRole("button", { name: "테마 전환" }).click();
+  await page.getByRole("menuitemradio", { name: /다크/ }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio", { name: /다크/ })).toHaveCount(0);
+  await shot(page, "14-dashboard-dark");
+});
+
+test("15 모바일에서는 표 래퍼만 가로 스크롤된다", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(375);
+  await shot(page, "15-dashboard-mobile");
+});
+
+test("16 저장소 검색은 일치하는 저장소만 남긴다", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("저장소 검색").fill("empty");
+  await expect(page.getByRole("link", { name: "acme/empty" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/app" })).toHaveCount(0);
+  await shot(page, "16-repos-search");
 });
