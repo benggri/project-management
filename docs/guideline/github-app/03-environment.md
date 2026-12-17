@@ -12,6 +12,7 @@
 | `GITHUB_APP_PRIVATE_KEY` | | ✅ | Private key `.pem` 내용. 줄바꿈은 `\n`으로 넣거나 base64로 인코딩 |
 | `AUTH_SECRET` | ✅ | ✅ | 세션 쿠키 암호화 키. `openssl rand -base64 32`로 생성 |
 | `APP_BASE_URL` | ✅ | ✅ | 예: `http://localhost:3000`, `https://pm.example.com` |
+| `VCS_PROVIDER` | ✅ | ✅ | 선택. VCS 제공자. 기본값 `github` |
 
 로컬에서는 `.env.local`에 넣는다. `.env*`는 `.gitignore`에 포함해 커밋하지 않는다.
 
@@ -23,6 +24,7 @@ GITHUB_APP_ID=123456
 GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----\n"
 AUTH_SECRET=...
 APP_BASE_URL=http://localhost:3000
+VCS_PROVIDER=github # 선택, 기본값 github
 ```
 
 ## 환경별 앱 구성

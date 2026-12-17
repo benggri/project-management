@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Project Management
 
-## Getting Started
+GitHub 저장소의 `docs/` 문서를 읽어 요구사항 추적 대시보드를 보여주는 Next.js 앱입니다 (읽기 전용).
 
-First, run the development server:
+## 사전 준비
+
+- Node.js 24
+- GitHub OAuth App ([생성 가이드](../../docs/guideline/github-app/01-oauth-app.md))
+
+## 시작하기
 
 ```bash
+npm install
+cp .env.example .env.local   # 값을 채운다
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 환경변수 (`.env.local`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| 변수 | 설명 |
+|---|---|
+| `GITHUB_CLIENT_ID` | OAuth App Client ID |
+| `GITHUB_CLIENT_SECRET` | OAuth App Client secret |
+| `AUTH_SECRET` | 세션 쿠키 암호화 키 (32자 이상). `openssl rand -base64 32`로 생성 |
+| `APP_BASE_URL` | 앱 주소. 예: `http://localhost:3000` |
+| `VCS_PROVIDER` | 선택. VCS 제공자, 기본값 `github` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+OAuth App의 Authorization callback URL은 `${APP_BASE_URL}/api/auth/callback/github`로 설정합니다.
 
-## Learn More
+## 스크립트
 
-To learn more about Next.js, take a look at the following resources:
+- `npm run dev` — 개발 서버
+- `npm run build` — 프로덕션 빌드
+- `npm test` — 테스트 (vitest)
+- `npm run lint` — ESLint (import 규칙 포함)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 폴더 구조
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app` — 라우트와 페이지
+- `src/components` — UI. shadcn 컴포넌트는 `components/shared/ui` 파사드를 통해서만 import
+- `src/lib/vcs` — VCS 중립 계층 (`types.ts`, `index.ts`). 제공자 구현은 `github/`에 있으며 `lib/vcs` 밖에서는 import 금지
+- `src/lib/pm` — 도메인 로직 (문서 파싱, 그래프, 멤버, 대시보드 로더). 특정 VCS에 의존하지 않음
