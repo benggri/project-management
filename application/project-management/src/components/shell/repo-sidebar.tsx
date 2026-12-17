@@ -32,7 +32,6 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
       </Link>
       <Link
         href={reviews}
-        prefetch={false}
         aria-current={pathname === reviews || pathname.startsWith(`${reviews}/`) ? "page" : undefined}
         className={item(pathname.startsWith(reviews))}
       >

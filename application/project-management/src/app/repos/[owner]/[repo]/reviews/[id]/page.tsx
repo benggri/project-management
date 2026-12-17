@@ -1,31 +1,70 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { CircleX, GitMerge } from "lucide-react";
 import { notFound } from "next/navigation";
+import { LocalTime } from "@/components/dashboard/local-time";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { REVIEW_BADGE_LABEL } from "@/components/dashboard/status-labels";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Skeleton } from "@/components/shared/ui";
+import { Alert, AlertDescription, Skeleton } from "@/components/shared/ui";
+import { DocEditForm } from "@/components/write/doc-edit-form";
+import { ReviewActions } from "@/components/write/review-actions";
+import { ReviewThread } from "@/components/write/review-thread";
+import { parseDocument } from "@/lib/pm/okf";
+import { can } from "@/lib/pm/permissions";
 import { reviewBadge } from "@/lib/pm/review";
-import { loadRepoState } from "@/lib/write/context";
+import { kindOfPath, loadRepoState, permissionContext } from "@/lib/write/context";
+import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
+import { commentAction, decideAction, editAction } from "./actions";
+
+const text = (v: unknown) => (typeof v === "string" ? v : null);
+const FINAL_STATUS: Record<string, string> = { accepted: "수락", rejected: "반려" };
 
 async function ReviewContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
   const { owner, repo, id } = await params;
-  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
-  const doc = state?.docs.find((d) => d.review?.changeRequestId === id);
-  const cr = state?.changeRequests.find((c) => c.changeRequest.id === id)?.changeRequest;
-  if (!state || !doc || !cr) notFound();
+  const data = await withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, owner, repo);
+    if (!state) return null;
+    const cr = await vcs.getChangeRequest(state.ref, id);
+    if (!cr) return null;
+    const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
+    const path = docPaths[0] ?? null;
+    const branch = cr.state === "open" ? cr.headBranch : state.repo.defaultBranch;
+    const file = path ? await vcs.readFile(state.ref, branch, path) : null;
+    const isEdit = cr.state === "open" && path ? (await vcs.readFile(state.ref, state.repo.defaultBranch, path)) !== null : false;
+    const entries = await vcs.listReviews(state.ref, id);
+    return { state, cr, docPaths, path, file, isEdit, entries };
+  });
+  if (!data) notFound();
+  const { state, cr, docPaths, path, file, isEdit, entries } = data;
 
-  const badge = reviewBadge(doc);
-  const label = badge ? REVIEW_BADGE_LABEL[badge] : null;
-  const issue = typeof doc.fields["x-pm-issue"] === "string" ? doc.fields["x-pm-issue"] : null;
-  const requestedBy = typeof doc.fields["x-pm-requested-by"] === "string" ? doc.fields["x-pm-requested-by"] : null;
-  const author = typeof doc.fields["x-pm-author"] === "string" ? doc.fields["x-pm-author"] : cr.author;
+  const parsed = path && file ? parseDocument({ path, content: file.content }) : null;
+  const stateDoc = state.docs.find((d) => d.review?.changeRequestId === id);
+  const badge = stateDoc ? reviewBadge(stateDoc) : null;
+  const label = cr.state === "open" && badge ? REVIEW_BADGE_LABEL[badge] : null;
+  const fields = parsed?.fields ?? {};
+  const issue = text(fields["x-pm-issue"]);
+  const requestedBy = text(fields["x-pm-requested-by"]);
+  const author = text(fields["x-pm-author"]) ?? cr.author;
+  const kind = path ? kindOfPath(path) : null;
+  const docAuthor = text(fields["x-pm-author"]) ?? undefined;
+  const ctx = permissionContext(state);
+  const dashboard = `/repos/${owner}/${repo}`;
+  const singleDoc = docPaths.length === 1;
+
+  const decision = can(kind === "REQ" ? "request.decide" : "requirement.decide", ctx);
+  const editable = kind !== null && file !== null && path !== null && (cr.state === "open" || (cr.state === "merged" && kind === "REQ"));
+  const editDecision = kind
+    ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor))
+    : null;
+  const finalStatus = parsed?.status ? FINAL_STATUS[parsed.status] : undefined;
 
   return (
     <article className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-col gap-2">
         <h1 className="text-xl font-semibold">
-          {doc.id} {doc.title}
+          {parsed?.id ?? ""} {parsed?.title ?? cr.title}
         </h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {label ? (
@@ -33,6 +72,10 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
               {label.label}
             </StatusBadge>
           ) : null}
+          {cr.state === "merged" ? (
+            <StatusBadge tone="success" icon={GitMerge}>병합됨{finalStatus ? ` · ${finalStatus}` : ""}</StatusBadge>
+          ) : null}
+          {cr.state === "closed" ? <StatusBadge tone="neutral" icon={CircleX}>닫힘</StatusBadge> : null}
           <a href={cr.url} target="_blank" rel="noreferrer" className="underline">
             PR ↗
           </a>
@@ -43,9 +86,67 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
           ) : null}
           <span>작성 {author}</span>
           {requestedBy ? <span>요청자 {requestedBy}</span> : null}
+          <span>
+            생성 <LocalTime iso={cr.createdAt} />
+          </span>
         </div>
+        {cr.state === "merged" ? (
+          <p className="text-sm">
+            <Link href={dashboard} className="underline">
+              대시보드
+            </Link>
+            에서 확인하세요.
+          </p>
+        ) : null}
       </header>
-      <MarkdownView source={doc.body} />
+
+      {parsed ? <MarkdownView source={parsed.body} /> : <p className="text-sm text-muted-foreground">문서를 표시할 수 없습니다.</p>}
+
+      {editable && path && file && parsed && editDecision ? (
+        editDecision.allowed ? (
+          <DocEditForm
+            key={file.blobSha}
+            owner={owner}
+            repo={repo}
+            path={path}
+            baseBlobSha={file.blobSha}
+            changeRequestId={cr.state === "open" ? cr.id : undefined}
+            initialTitle={parsed.title ?? ""}
+            initialBody={parsed.body}
+            action={editAction}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">수정: {editDecision.reason}</p>
+        )
+      ) : null}
+
+      {cr.state === "open" ? (
+        singleDoc && kind ? (
+          <ReviewActions
+            owner={owner}
+            repo={repo}
+            changeRequestId={cr.id}
+            expectedHeadSha={cr.headSha}
+            kind={kind}
+            isEdit={isEdit}
+            decision={decision}
+            action={decideAction}
+          />
+        ) : (
+          <Alert>
+            <AlertDescription>{MULTI_DOC_MESSAGE}</AlertDescription>
+          </Alert>
+        )
+      ) : null}
+
+      <ReviewThread
+        owner={owner}
+        repo={repo}
+        changeRequestId={cr.state === "open" ? cr.id : null}
+        entries={entries}
+        decision={can("review.comment", ctx)}
+        action={commentAction}
+      />
     </article>
   );
 }
