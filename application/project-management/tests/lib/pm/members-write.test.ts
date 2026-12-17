@@ -95,6 +95,10 @@ describe("applyMemberEdits", () => {
     const bad = "---\ntype: members\nx-pm-members: [a\n---\n";
     expect(() => applyMemberEdits(bad, [{ op: "remove", login: "a" }])).toThrow(FrontMatterError);
   });
+  it("refuses to rebuild a flow list that contains a comment", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [owner, # c\n      manager]\n---\n";
+    expect(() => applyMemberEdits(src, [{ op: "update", login: "a", roles: ["owner"], layers: [] }])).toThrow(FrontMatterError);
+  });
   it("leaves unchanged values untouched", () => {
     const out = applyMemberEdits(FIXTURE, [{ op: "update", login: "dave", roles: ["developer"], layers: ["frontend", "mobile"] }]);
     const daveBlock = "  - login: dave\n    roles:\n      - developer\n    layers: [frontend, mobile]\n";
@@ -135,6 +139,13 @@ describe("validateMemberEdits", () => {
   it("rejects adding an existing login", () => {
     const edits: MemberEdit[] = [{ op: "add", login: "alice", roles: ["qa"], layers: [] }];
     expect(validateMemberEdits(FIXTURE, applyMemberEdits(FIXTURE, edits), edits)).toBe("이미 명단에 있는 멤버입니다: alice");
+  });
+  it("allows removing and re-adding the same login in one batch", () => {
+    const edits: MemberEdit[] = [
+      { op: "remove", login: "dave" },
+      { op: "add", login: "dave", roles: ["qa"], layers: [] },
+    ];
+    expect(validateMemberEdits(FIXTURE, applyMemberEdits(FIXTURE, edits), edits)).toBeNull();
   });
   it("accepts a valid edit", () => {
     const edits: MemberEdit[] = [{ op: "add", login: "erin", roles: ["client"], layers: [] }];

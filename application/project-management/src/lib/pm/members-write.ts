@@ -111,6 +111,7 @@ function setList(s: string, eol: string, map: YAMLMap, key: string, desired: str
     const dropped = node.items.filter((it) => knownItem(it) && !want.has(it.value));
     if (node.flow) {
       const [a, b] = rng(node);
+      if (/(^|\s)#/.test(s.slice(a, b))) throw new FrontMatterError(`${key} 목록 안의 주석 때문에 자동 편집할 수 없습니다`);
       const parts = node.items
         .filter((it) => !dropped.includes(it))
         .map((it) => s.slice(rng(it)[0], rng(it)[1]))
@@ -243,8 +244,13 @@ export function applyMemberEdits(content: string, edits: MemberEdit[]): string {
 
 export function validateMemberEdits(before: string, after: string, edits: MemberEdit[]): string | null {
   const existing = new Set(readEditorRows(before).map((r) => lower(r.login)));
-  const dup = edits.find((e) => e.op === "add" && existing.has(lower(e.login)));
-  if (dup) return `이미 명단에 있는 멤버입니다: ${dup.login}`;
+  for (const e of edits) {
+    if (e.op === "remove") existing.delete(lower(e.login));
+    else if (e.op === "add") {
+      if (existing.has(lower(e.login))) return `이미 명단에 있는 멤버입니다: ${e.login}`;
+      existing.add(lower(e.login));
+    }
+  }
   if (after === before) return "변경 사항이 없습니다";
   if (edits.some((e) => e.op !== "remove" && !e.roles.some(isRole))) return "역할을 하나 이상 고르거나 행을 삭제하세요";
   const parsed = parseDocument({ path: "docs/members.md", content: after });
