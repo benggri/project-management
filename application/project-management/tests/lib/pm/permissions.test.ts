@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { can } from "@/lib/pm/permissions";
+
+describe("can()", () => {
+  it("denies by role with message", () => {
+    expect(can("request.decide", { roles: ["client"], permission: "write", membersKnown: true })).toEqual({
+      allowed: false,
+      reason: "owner 역할이 필요합니다",
+    });
+    const d = can("request.proxy", { roles: ["qa"], permission: "write", membersKnown: true });
+    expect(d).toEqual({ allowed: false, reason: "다음 역할 중 하나가 필요합니다: owner, manager" });
+  });
+  it("denies without write permission", () => {
+    expect(can("request.decide", { roles: ["owner"], permission: "read", membersKnown: true })).toEqual({
+      allowed: false,
+      reason: "저장소 쓰기 권한이 없습니다",
+    });
+  });
+  it("without members file", () => {
+    expect(can("request.create", { roles: [], permission: "write", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "역할 파일이 필요합니다(골격 초기화)",
+    });
+  });
+  it("allows developer create and author edit", () => {
+    expect(can("request.create", { roles: ["developer"], permission: "write", membersKnown: true })).toEqual({ allowed: true });
+    expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true, isAuthor: true })).toEqual({ allowed: true });
+    expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true }).allowed).toBe(false);
+  });
+  it("review.comment", () => {
+    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: true })).toEqual({ allowed: true });
+    expect(can("review.comment", { roles: ["stakeholder"], permission: "read", membersKnown: true }).allowed).toBe(false);
+    expect(can("review.comment", { roles: ["qa"], permission: "none", membersKnown: true }).allowed).toBe(false);
+    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: false })).toEqual({ allowed: true });
+  });
+});
