@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { ActivitySection } from "@/components/dashboard/charts/activity-section";
+import { ChartCardSkeleton } from "@/components/dashboard/charts/chart-card";
 import { LayerBar } from "@/components/dashboard/charts/layer-bar";
 import { StatusDonut } from "@/components/dashboard/charts/status-donut";
-import { Skeleton } from "@/components/shared/ui";
 import type { ChartData, Count } from "@/lib/pm/charts";
 
 const countOf = (counts: Count[], key: string) => counts.find((c) => c.key === key)?.count ?? 0;
@@ -44,7 +44,7 @@ export function ChartsSection({
       </div>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <LayerBar data={charts.tasksByLayer} />
-        <Suspense fallback={<Skeleton aria-hidden className="h-96 w-full" />}>
+        <Suspense fallback={<ChartCardSkeleton />}>
           <ActivitySection owner={owner} repo={repo} branch={branch} />
         </Suspense>
       </div>

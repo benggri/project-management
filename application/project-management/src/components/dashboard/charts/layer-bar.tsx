@@ -43,6 +43,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
               fillOpacity={s.opacity}
               stroke={s.stroke}
               strokeWidth={1}
+              isAnimationActive={false}
             />
           ))}
         </BarChart>

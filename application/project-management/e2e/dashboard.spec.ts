@@ -224,7 +224,7 @@ test("17 현황 차트 5개와 표로 보기, 추이 요약이 보인다", async
   await expect(charts.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
   await expect(charts.getByRole("img", { name: "최근 30일 docs/ 커밋 4건" })).toBeVisible();
 
-  const card = charts.locator("div", { has: page.getByRole("heading", { name: "요구사항 승인 상태" }) }).last();
+  const card = charts.getByTestId("chart-card").filter({ has: page.getByRole("heading", { name: "요구사항 승인 상태" }) });
   const toggle = card.getByRole("button", { name: "표로 보기" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();

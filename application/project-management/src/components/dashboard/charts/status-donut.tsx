@@ -26,7 +26,7 @@ export function StatusDonut({
       <ChartContainer config={{}} className="aspect-auto h-full w-full">
         <PieChart>
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          <Pie data={items} dataKey="value" nameKey="label" innerRadius="55%" outerRadius="85%" strokeWidth={1}>
+          <Pie data={items} dataKey="value" nameKey="label" innerRadius="55%" outerRadius="85%" strokeWidth={1} isAnimationActive={false}>
             {items.map((s) => (
               <Cell key={s.key} fill={s.fill} fillOpacity={s.opacity} stroke={s.stroke} />
             ))}

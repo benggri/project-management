@@ -41,6 +41,17 @@ export function SeriesLegend({ items }: { items: (Series & { value: number })[] 
   );
 }
 
+export function ChartCardSkeleton() {
+  return (
+    <div aria-hidden className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+      <Skeleton className="h-5 w-32" />
+      <Skeleton className="h-5 w-48" />
+      <Skeleton className="h-56 w-full" />
+      <Skeleton className="h-8 w-24" />
+    </div>
+  );
+}
+
 export function ChartCard({
   title,
   summary,
@@ -60,7 +71,7 @@ export function ChartCard({
 }) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <div data-testid="chart-card" className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
       <h3 className="text-sm font-semibold">{title}</h3>
       {state === "ok" ? (
         <>

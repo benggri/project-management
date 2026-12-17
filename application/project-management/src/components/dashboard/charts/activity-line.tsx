@@ -22,7 +22,7 @@ export function ActivityLine({ result }: { result: ActivityResult }) {
           <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} tickFormatter={(d: string) => d.slice(5)} />
           <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} />
           <ChartTooltip content={<ChartTooltipContent />} />
-          <Line dataKey="count" name="커밋" type="linear" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+          <Line dataKey="count" name="커밋" type="linear" stroke="var(--chart-1)" strokeWidth={2} dot={false} isAnimationActive={false} />
         </LineChart>
       </ChartContainer>
     </ChartCard>
