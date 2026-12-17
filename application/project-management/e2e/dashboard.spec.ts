@@ -42,6 +42,13 @@ test("03 대시보드에 요약, 추적표, 멤버가 보인다", async ({ page 
   await expect(row).toContainText("RELEASE-2026-12-01");
   await expect(row).toContainText("v1.2.0");
   await expect(row).toContainText("태그 확인");
+  await expect(row.getByText("+1")).toBeVisible();
+  await expect(row).toContainText("RELEASE-2026-12-15");
+  const rowHeights = await page
+    .locator("#trace tbody tr:not([aria-hidden])")
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(rowHeights).toHaveLength(2);
+  expect(rowHeights[0]).toBe(rowHeights[1]);
 
   const members = page.locator("section", { has: page.getByRole("heading", { name: "멤버" }) });
   await expect(members.getByRole("row", { name: /alice.*manager.*admin.*활성/ })).toBeVisible();
@@ -196,7 +203,7 @@ test("15 모바일에서는 표 래퍼만 가로 스크롤된다", async ({ page
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
   await expect(page.locator("#charts").getByRole("heading", { name: "문서 변경 추이" })).toBeVisible();
-  await expect(page.locator("#work").getByRole("table", { name: "작업 목록" })).toBeAttached();
+  await expect(page.locator("#work").getByRole("table", { name: "작업", exact: true })).toBeAttached();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
   await expect(page.getByRole("link", { name: "저장소", exact: true })).toBeVisible();
@@ -227,6 +234,8 @@ test("17 현황 차트 5개와 추이 요약이 보인다", async ({ page }) => 
   }
   await expect(charts.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
   await expect(charts.getByRole("img", { name: "최근 30일 docs/ 커밋 4건" })).toBeVisible();
+  await expect(charts.locator("svg[tabindex]")).toHaveCount(0);
+  await expect(charts.getByRole("listitem").filter({ hasText: /^커밋\s*4$/ })).toBeVisible();
   await shot(page, "17-charts", charts);
 });
 
@@ -284,13 +293,17 @@ test("21 대량 저장소는 가상화되어 키보드로 마지막 행에 도�
   expect(await traceTable.locator("tbody tr").count()).toBeLessThan(100);
 
   const work = page.locator("#work");
-  const workTable = work.getByRole("table", { name: "작업 목록" });
+  const workTable = work.getByRole("table", { name: "작업", exact: true });
   await workTable.scrollIntoViewIfNeeded();
   await expect(workTable).toHaveAttribute("aria-rowcount", "5061");
   expect(await workTable.locator("tbody tr").count()).toBeLessThan(100);
   await work.getByRole("region", { name: "작업 목록" }).focus();
   await page.keyboard.press("End");
   await expect(workTable.getByRole("row", { name: /^TASK-5000/ })).toBeVisible();
+  await work.getByLabel("작업 검색").fill("TASK-4999");
+  await expect(work.getByText("5060건 중 1건")).toBeVisible();
+  await expect(workTable.getByRole("row", { name: /^TASK-4999/ })).toBeVisible();
+  await work.getByLabel("작업 검색").fill("");
   await shot(page, "21-large-virtualized", trace);
 });
 
@@ -303,15 +316,30 @@ test("22 열 손잡이를 키보드로 옮기면 순서가 유지되고 초기�
     (await handles.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""))).map((l) =>
       l.replace("열 이동: ", ""),
     );
+  await expect(handles.first()).toBeVisible();
   const before = await order();
   const iApprove = before.findIndex((t) => t === "승인");
   const iType = before.findIndex((t) => t === "유형");
   expect(iApprove).toBe(iType + 1);
 
-  const reset = trace.getByRole("button", { name: "열 순서 초기화" });
+  const reset = trace.getByRole("button", { name: "추적표 열 순서 초기화" });
   await expect(reset).toBeDisabled();
-  await trace.getByRole("button", { name: "열 이동: 승인" }).focus();
+  await expect(trace.getByRole("button", { name: "열 이동: 승인" })).toHaveAttribute(
+    "aria-roledescription",
+    "이동 가능한 열",
+  );
+  const approveHandle = trace.getByRole("button", { name: "열 이동: 승인" });
+  await approveHandle.focus();
   await page.keyboard.press("Space");
+  await expect(approveHandle).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Escape");
+  await expect(approveHandle).not.toHaveAttribute("aria-pressed", "true");
+  expect(await order()).toEqual(before);
+  await expect(reset).toBeDisabled();
+  await approveHandle.focus();
+  await page.keyboard.press("Space");
+  await expect(approveHandle).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
   await expect(reset).toBeEnabled();
@@ -325,6 +353,7 @@ test("22 열 손잡이를 키보드로 옮기면 순서가 유지되고 초기�
 
   await reset.click();
   await expect(reset).toBeDisabled();
+  await expect(trace.getByRole("region", { name: "추적표" })).toBeFocused();
   expect(await order()).toEqual(before);
 });
 
@@ -332,7 +361,7 @@ test("23 작업 목록은 검색·상태 필터와 Epic/Story 열을 제공한�
   await login(page);
   await page.goto("/repos/acme/app");
   const work = page.locator("#work");
-  const grid = work.getByRole("table", { name: "작업 목록" });
+  const grid = work.getByRole("table", { name: "작업", exact: true });
   await expect(grid).toHaveAttribute("aria-rowcount", "6");
   for (const id of ["EPIC-001", "STORY-001", "TASK-001", "TASK-002", "BUG-001"]) {
     await expect(grid.getByRole("row", { name: new RegExp(`^${id}`) })).toBeVisible();
