@@ -11,6 +11,7 @@ import {
 
 const ERRORS: Record<string, string> = {
   state: "로그인 요청이 만료되었거나 위조되었습니다. 다시 시도하세요.",
+  expired: "로그인이 만료되었습니다. 다시 로그인하세요.",
   auth: "GitHub 인증에 실패했습니다. 다시 시도하세요.",
 };
 

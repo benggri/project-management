@@ -2,6 +2,7 @@ import { buildGraph, buildTraceRows, summarize, type Summary, type TraceRow } fr
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
+  VcsAuthError,
   VcsForbiddenError,
   atLeast,
   type RepoRef,
@@ -56,7 +57,16 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     if (typeof tag === "string" && tag) tags.add(tag);
   }
   const tagExists: Record<string, boolean> = {};
-  await Promise.all([...tags].map(async (t) => (tagExists[t] = await vcs.tagExists(ref, t))));
+  await Promise.all(
+    [...tags].map(async (t) => {
+      try {
+        tagExists[t] = await vcs.tagExists(ref, t);
+      } catch (e) {
+        if (e instanceof VcsAuthError) throw e;
+        // 태그 조회 실패(레이트 리밋 등)는 해당 태그만 "알 수 없음"으로 처리한다.
+      }
+    }),
+  );
 
   return {
     kind: "ok",

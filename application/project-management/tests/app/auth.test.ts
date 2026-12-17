@@ -11,8 +11,14 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+vi.mock("next/server", async (orig) => ({
+  ...(await orig<typeof import("next/server")>()),
+  connection: async () => {},
+}));
+
 import { GET as login } from "@/app/api/auth/login/route";
 import { GET as callback } from "@/app/api/auth/callback/github/route";
+import { GET as sessionExpired } from "@/app/api/auth/session-expired/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { env } from "@/lib/env";
 import { getSession, sessionOptions } from "@/lib/session";
@@ -156,5 +162,51 @@ describe("auth routes", () => {
     expect(session.oauthState).toBeUndefined();
     expect(session.tokens).toBeUndefined();
     expect(session.login).toBeUndefined();
+  });
+
+  describe("session-expired", () => {
+    const seed = async (tokens: boolean) => {
+      const session = await getSession();
+      if (tokens) session.tokens = { accessToken: "tok" };
+      await session.save();
+    };
+    const probe = (status: number) =>
+      server.use(
+        http.get("https://api.github.com/user", () =>
+          status === 200
+            ? HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" })
+            : new HttpResponse("x", { status }),
+        ),
+      );
+
+    it("destroys session when probe returns 401", async () => {
+      await seed(true);
+      probe(401);
+      const res = await sessionExpired();
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
+      expect((await getSession()).tokens).toBeUndefined();
+    });
+
+    it("keeps session and goes to /repos when token is still valid", async () => {
+      await seed(true);
+      probe(200);
+      const res = await sessionExpired();
+      expect(res.headers.get("location")).toBe(`${BASE}/repos`);
+      expect((await getSession()).tokens?.accessToken).toBe("tok");
+    });
+
+    it("goes to /login without tokens", async () => {
+      await seed(false);
+      const res = await sessionExpired();
+      expect(res.headers.get("location")).toBe(`${BASE}/login`);
+    });
+
+    it("keeps session and goes to error=auth on non-auth probe failure", async () => {
+      await seed(true);
+      probe(500);
+      const res = await sessionExpired();
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=auth`);
+      expect((await getSession()).tokens?.accessToken).toBe("tok");
+    });
   });
 });

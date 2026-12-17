@@ -31,8 +31,8 @@ export function TraceTable({ rows }: { rows: TraceRow[] }) {
             </TableCell>
             <TableCell>
               {r.releases.length
-                ? r.releases.map((rel) => (
-                    <div key={rel.id}>
+                ? r.releases.map((rel, i) => (
+                    <div key={`${rel.id}:${i}`}>
                       {rel.id}
                       {rel.tag ? ` (${rel.tag} ${rel.tagExists === null ? "?" : rel.tagExists ? "✔" : "✖"})` : ""}
                     </div>

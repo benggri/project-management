@@ -23,9 +23,17 @@ beforeEach(() => {
 });
 
 describe("withVcs", () => {
-  it("destroys session and redirects to /login on VcsAuthError", async () => {
-    await expect(withVcs(async () => { throw new VcsAuthError("401"); })).rejects.toThrow("NEXT_REDIRECT:/login");
-    expect(destroy).toHaveBeenCalledTimes(1);
+  it("redirects to /api/auth/session-expired on VcsAuthError", async () => {
+    await expect(withVcs(async () => { throw new VcsAuthError("401"); })).rejects.toThrow(
+      "NEXT_REDIRECT:/api/auth/session-expired",
+    );
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it("passes redirects thrown inside fn through untouched", async () => {
+    await expect(withVcs(async () => { throw new Error("NEXT_REDIRECT:/elsewhere"); })).rejects.toThrow(
+      "NEXT_REDIRECT:/elsewhere",
+    );
   });
 
   it("redirects to /login without tokens", async () => {

@@ -9,11 +9,7 @@ export async function withVcs<T>(fn: (vcs: VcsClient) => Promise<T>): Promise<T>
     return await fn(createVcsClient(session.tokens));
   } catch (e) {
     if (!(e instanceof VcsAuthError)) throw e;
-    try {
-      session.destroy();
-    } catch {
-      // 렌더 중에는 쿠키를 수정할 수 없다. 만료된 토큰은 다음 로그인에서 덮어쓴다.
-    }
-    redirect("/login");
+    // Server Component에서는 쿠키를 지울 수 없으므로 route handler에 위임한다.
+    redirect("/api/auth/session-expired");
   }
 }

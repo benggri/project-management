@@ -1,8 +1,10 @@
+import { connection } from "next/server";
 import { env } from "@/lib/env";
 import { getSession } from "@/lib/session";
 import { createVcsClient, getOAuthProvider } from "@/lib/vcs";
 
 export async function GET(req: Request) {
+  await connection();
   const { appBaseUrl } = env();
   const redirect = (path: string) => Response.redirect(`${appBaseUrl}${path}`, 302);
   const params = new URL(req.url).searchParams;

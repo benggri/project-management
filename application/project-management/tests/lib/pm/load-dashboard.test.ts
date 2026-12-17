@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
-import { VcsForbiddenError, type Permission, type RepoSummary, type VcsClient } from "@/lib/vcs/types";
+import { VcsAuthError, VcsForbiddenError, type Permission, type RepoSummary, type VcsClient } from "@/lib/vcs/types";
 
 const ref = { owner: "o", name: "r" };
 const repo = (permission: Permission): RepoSummary => ({
@@ -64,5 +64,31 @@ describe("loadDashboard", () => {
     const r = await loadDashboard(vcs, ref);
     expect(vcs.tagExists).toHaveBeenCalledTimes(1);
     expect(r.kind === "ok" && r.rows[0].releases.map((x) => x.tagExists)).toEqual([true, true]);
+  });
+
+  it("degrades to tagExists null when a tag lookup fails for non-auth reasons", async () => {
+    const vcs = fake("read");
+    vi.mocked(vcs.tagExists).mockRejectedValue(new Error("rate limited"));
+    const r = await loadDashboard(vcs, ref);
+    expect(r.kind === "ok" && r.rows[0].releases.map((x) => x.tagExists)).toEqual([null, null]);
+  });
+
+  it("propagates VcsAuthError from tagExists and listMembers", async () => {
+    const a = fake("read");
+    vi.mocked(a.tagExists).mockRejectedValue(new VcsAuthError("401"));
+    await expect(loadDashboard(a, ref)).rejects.toBeInstanceOf(VcsAuthError);
+    const b = fake("write");
+    vi.mocked(b.listMembers).mockRejectedValue(new VcsAuthError("401"));
+    await expect(loadDashboard(b, ref)).rejects.toBeInstanceOf(VcsAuthError);
+  });
+
+  it("includes members file warnings in result warnings", async () => {
+    const bad = docs.map((d) =>
+      d.path === "docs/members.md"
+        ? { ...d, content: "---\ntype: members\nx-pm-members:\n  - roles: [qa]\n---\n" }
+        : d,
+    );
+    const r = await loadDashboard(fake("read", bad), ref);
+    expect(r.kind === "ok" && r.warnings.some((w) => w.path === "docs/members.md")).toBe(true);
   });
 });
