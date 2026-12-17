@@ -4,7 +4,7 @@ import { RetryButton } from "@/components/dashboard/retry-button";
 import { MembersPanel } from "@/components/dashboard/members-panel";
 import { PipelineCards } from "@/components/dashboard/pipeline-cards";
 import { RepoMeta } from "@/components/dashboard/repo-meta";
-import { TraceExplorer } from "@/components/dashboard/trace-explorer";
+import { DashboardSections } from "@/components/dashboard/dashboard-sections";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Separator } from "@/components/shared/ui";
@@ -71,10 +71,21 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         fetchedAt={result.fetchedAt}
       />
       <PipelineCards summary={result.summary} />
-      <TraceExplorer
+      <DashboardSections
         views={views}
         attention={attention(result.summary, views, result.warnings.length, result.truncated)}
+        workCount={result.work.length}
         memberCount={result.members ? result.members.length : null}
+        charts={
+          <h2 id="charts-heading" className="text-lg font-semibold">
+            현황 차트
+          </h2>
+        }
+        work={
+          <h2 id="work-heading" className="text-lg font-semibold">
+            작업
+          </h2>
+        }
       />
       <Separator />
       <WarningsPanel warnings={result.warnings} truncated={result.truncated} />

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TraceRow } from "@/lib/pm/graph";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import {
-  EMPTY_FILTER, attention, filterTraces, isFilterActive, sortTraces, toTraceViews, warningsDefaultOpen,
+  EMPTY_FILTER, attention, filterTraces, isFilterActive, compareTraceId, traceMetric, toTraceViews, warningsDefaultOpen,
   type TraceView,
 } from "@/lib/pm/view";
 
@@ -59,21 +59,19 @@ describe("filterTraces", () => {
   });
 });
 
-describe("sortTraces", () => {
+describe("compareTraceId", () => {
   it("sorts ids numerically and falls back to path when id is null", () => {
     const vs = [view({ id: "FR-10" }), view({ id: "FR-2" }), view({ id: null, path: "FR-1/x.md" })];
-    const copy = [...vs];
-    expect(sortTraces(vs, "id", "asc").map((v) => v.id ?? v.path)).toEqual(["FR-1/x.md", "FR-2", "FR-10"]);
-    expect(vs).toEqual(copy);
+    expect([...vs].sort(compareTraceId).map((v) => v.id ?? v.path)).toEqual(["FR-1/x.md", "FR-2", "FR-10"]);
   });
-  it("sorts tasks by ratio with empty rows last in both directions", () => {
-    const vs = [
-      view({ id: "A", tasks: { done: 0, total: 0 } }),
-      view({ id: "B", tasks: { done: 1, total: 2 } }),
-      view({ id: "C", tasks: { done: 3, total: 3 } }),
-    ];
-    expect(sortTraces(vs, "tasks", "asc").map((v) => v.id)).toEqual(["B", "C", "A"]);
-    expect(sortTraces(vs, "tasks", "desc").map((v) => v.id)).toEqual(["C", "B", "A"]);
+});
+
+describe("traceMetric", () => {
+  it("returns the ratio, or undefined when the denominator is 0", () => {
+    expect(traceMetric(view({ tasks: { done: 1, total: 2 } }), "tasks")).toBe(0.5);
+    expect(traceMetric(view({ tasks: { done: 0, total: 0 } }), "tasks")).toBeUndefined();
+    expect(traceMetric(view({ tests: { passed: 3, failed: 0, total: 3 } }), "tests")).toBe(1);
+    expect(traceMetric(view(), "tests")).toBeUndefined();
   });
 });
 

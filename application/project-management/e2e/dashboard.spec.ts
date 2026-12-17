@@ -33,6 +33,7 @@ test("03 대시보드에 요약, 추적표, 멤버가 보인다", async ({ page 
   await expect(pipeline).toContainText("FR 1 · NFR 1");
   await expect(pipeline).toContainText("1/2 통과");
 
+  await expect(page.getByRole("table", { name: "추적표" })).toHaveAttribute("aria-rowcount", "3");
   const row = page.getByRole("row", { name: /^FR-001/ });
   await expect(row).toContainText("승인");
   await expect(row).toContainText("REQ-001");
@@ -67,7 +68,7 @@ test("추적표 필터 결과가 없으면 안내와 초기화를 보여주고 �
   await expect(header).toHaveAttribute("aria-sort", "ascending");
   const task = page.getByRole("columnheader", { name: /Task/ });
   await expect(task).toHaveAttribute("aria-sort", "none");
-  await task.getByRole("button").click();
+  await task.getByRole("button", { name: "Task", exact: true }).click();
   await expect(task).toHaveAttribute("aria-sort", "ascending");
 });
 
@@ -131,6 +132,7 @@ test("10 요구사항 검색은 일치하는 행만 남긴다", async ({ page })
   await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^FR-001/ })).toHaveCount(0);
   await expect(page.getByText("2건 중 1건")).toBeVisible();
+  await expect(page.getByRole("table", { name: "추적표" })).toHaveAttribute("aria-rowcount", "2");
   await shot(page, "10-trace-search");
 });
 
@@ -172,7 +174,7 @@ test("13 Task 헤더로 정렬한다", async ({ page }) => {
   await login(page);
   await page.goto("/repos/acme/app");
   const task = page.getByRole("columnheader", { name: /Task/ });
-  await task.getByRole("button").click();
+  await task.getByRole("button", { name: "Task", exact: true }).click();
   await expect(task).toHaveAttribute("aria-sort", "ascending");
   await shot(page, "13-trace-sort");
 });

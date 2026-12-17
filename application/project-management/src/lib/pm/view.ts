@@ -24,9 +24,6 @@ export interface TraceFilter {
 
 export const EMPTY_FILTER: TraceFilter = { query: "", kind: "all", approval: "all", failedOnly: false };
 
-export type SortKey = "id" | "tasks" | "tests";
-export type SortDir = "asc" | "desc";
-
 const tagState = (exists: boolean | null): TagState => (exists === true ? "found" : exists === false ? "missing" : "unknown");
 
 export function toTraceViews(rows: TraceRow[]): TraceView[] {
@@ -64,20 +61,12 @@ export function filterTraces(views: TraceView[], f: TraceFilter): TraceView[] {
   });
 }
 
-export function sortTraces(views: TraceView[], key: SortKey, dir: SortDir): TraceView[] {
-  const sign = dir === "asc" ? 1 : -1;
-  const byId = (a: TraceView, b: TraceView) => (a.id ?? a.path).localeCompare(b.id ?? b.path, "ko", { numeric: true });
-  if (key === "id") return [...views].sort((a, b) => sign * byId(a, b));
-  const metric = (v: TraceView): number | null => {
-    const { done, total } = key === "tasks" ? v.tasks : { done: v.tests.passed, total: v.tests.total };
-    return total === 0 ? null : done / total;
-  };
-  return [...views].sort((a, b) => {
-    const x = metric(a);
-    const y = metric(b);
-    if (x === null || y === null) return x === y ? byId(a, b) : x === null ? 1 : -1;
-    return sign * (x - y) || byId(a, b);
-  });
+export const compareTraceId = (a: TraceView, b: TraceView): number =>
+  (a.id ?? a.path).localeCompare(b.id ?? b.path, "ko", { numeric: true });
+
+export function traceMetric(v: TraceView, key: "tasks" | "tests"): number | undefined {
+  const { done, total } = key === "tasks" ? v.tasks : { done: v.tests.passed, total: v.tests.total };
+  return total === 0 ? undefined : done / total;
 }
 
 export interface Attention {
