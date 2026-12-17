@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { githubApiUrl } from "@/lib/env";
+import { githubApiUrl, githubGraphqlUrl } from "@/lib/env";
 import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
 
 const MAX_CACHE = 500;
@@ -46,7 +46,8 @@ export async function githubFetch<T>(
   if (cached) reqHeaders["If-None-Match"] = cached.etag;
   if (init?.body !== undefined) reqHeaders["Content-Type"] = "application/json";
 
-  const res = await fetch(`${githubApiUrl()}${path}`, {
+  const url = /^https?:\/\//.test(path) ? path : `${githubApiUrl()}${path}`;
+  const res = await fetch(url, {
     method,
     headers: reqHeaders,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -78,7 +79,7 @@ export async function githubFetch<T>(
 export async function githubGraphql<T>(token: string, query: string): Promise<T> {
   const { data } = await githubFetch<{ data?: T; errors?: { message: string }[] }>(
     token,
-    "/graphql",
+    githubGraphqlUrl(),
     { method: "POST", body: { query } },
   );
   if (!data) throw new Error("GitHub GraphQL returned no response");

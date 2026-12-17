@@ -27,6 +27,11 @@ function httpUrl(name: string, fallback: string): string {
 }
 
 export const githubApiUrl = () => httpUrl("GITHUB_API_URL", "https://api.github.com");
+// GitHub Enterprise Server의 GraphQL은 /api/v3가 아니라 /api/graphql에 있다.
+export const githubGraphqlUrl = () => {
+  const api = githubApiUrl();
+  return api.endsWith("/api/v3") ? `${api.slice(0, -"/v3".length)}/graphql` : `${api}/graphql`;
+};
 export const githubOAuthUrl = () => httpUrl("GITHUB_OAUTH_URL", "https://github.com");
 
 export function env(): Env {

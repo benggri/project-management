@@ -17,7 +17,7 @@ describe("GITHUB_API_URL override", () => {
         seen.push("rest");
         return HttpResponse.json({ ok: true });
       }),
-      http.post("https://ghe.example.com/api/v3/graphql", () => {
+      http.post("https://ghe.example.com/api/graphql", () => {
         seen.push("graphql");
         return HttpResponse.json({ data: { x: 1 } });
       }),

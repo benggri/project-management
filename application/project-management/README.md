@@ -27,7 +27,7 @@ npm run dev
 | `GITHUB_API_URL` | 선택. GitHub REST/GraphQL API 기준 URL (http(s)), 기본값 `https://api.github.com` |
 | `GITHUB_OAUTH_URL` | 선택. GitHub OAuth 기준 URL (http(s)), 기본값 `https://github.com` |
 
-GitHub Enterprise Server를 쓰려면 예를 들어 `GITHUB_API_URL=https://ghe.example.com/api/v3`, `GITHUB_OAUTH_URL=https://ghe.example.com`으로 설정합니다. E2E 테스트는 이 변수로 로컬 목 서버를 가리킵니다. 세션 쿠키의 `secure`는 `APP_BASE_URL`이 `https://`일 때만 켜집니다.
+GitHub Enterprise Server를 쓰려면 예를 들어 `GITHUB_API_URL=https://ghe.example.com/api/v3`, `GITHUB_OAUTH_URL=https://ghe.example.com`으로 설정합니다(GraphQL은 자동으로 `https://ghe.example.com/api/graphql`을 사용). E2E 테스트는 이 변수로 로컬 목 서버를 가리킵니다. 세션 쿠키의 `secure`는 `APP_BASE_URL`이 `https://`일 때만 켜집니다.
 
 OAuth App의 Authorization callback URL은 `${APP_BASE_URL}/api/auth/callback/github`로 설정합니다.
 
