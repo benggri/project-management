@@ -14,6 +14,7 @@ export interface TraceView {
   review: { id: string; url: string } | null;
   badge: ReviewBadge;
   req: string | null;
+  splitReq: string | null;
   tasks: { done: number; total: number };
   tests: { passed: number; failed: number; total: number };
   releases: { id: string; tag: string | null; tagState: TagState | null }[];
@@ -43,6 +44,7 @@ export function toTraceViews(rows: TraceRow[]): TraceView[] {
       : null,
     badge: reviewBadge(r.requirement),
     req: r.req ? (r.req.id ?? r.req.path) : null,
+    splitReq: r.req?.id && r.req.status === "accepted" ? r.req.id : null,
     tasks: { done: r.tasks.done, total: r.tasks.total },
     tests: { passed: r.tests.passed, failed: r.tests.failed, total: r.tests.total },
     releases: r.releases.map((x) => ({

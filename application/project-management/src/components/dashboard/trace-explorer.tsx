@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shared/ui";
+import type { Decision } from "@/lib/pm/permissions";
 import {
   EMPTY_FILTER,
   compareTraceId,
@@ -45,7 +46,7 @@ const ROW_HEIGHT = 64;
 const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
   (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
-const makeColumns = (repoPath: string): DataGridColumnDef<TraceView>[] => [
+const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDef<TraceView>[] => [
   {
     id: "requirement",
     size: 280,
@@ -111,7 +112,23 @@ const makeColumns = (repoPath: string): DataGridColumnDef<TraceView>[] => [
     header: "상위 REQ",
     enableSorting: false,
     accessorFn: (v) => v.req,
-    cell: ({ row: { original: v } }) => v.req ?? "-",
+    cell: ({ row: { original: v } }) => (
+      <div className="flex flex-col items-start gap-0.5">
+        <span>{v.req ?? "-"}</span>
+        {v.splitReq && split ? (
+          split.allowed ? (
+            <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(v.splitReq)}/split`} className="text-sm underline">
+              FR/NFR 분리
+            </Link>
+          ) : (
+            <span className="text-sm text-muted-foreground" title={split.reason}>
+              <span aria-disabled="true">FR/NFR 분리</span>
+              <span className="sr-only"> ({split.reason})</span>
+            </span>
+          )
+        ) : null}
+      </div>
+    ),
   },
   {
     id: "tasks",
@@ -185,15 +202,17 @@ export function TraceExplorer({
   repoPath,
   filter,
   onFilterChange,
+  split = null,
 }: {
   views: TraceView[];
   repoPath: string;
   filter: TraceFilter;
   onFilterChange: (f: TraceFilter) => void;
+  split?: Decision | null;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
 
-  const columns = useMemo(() => makeColumns(repoPath), [repoPath]);
+  const columns = useMemo(() => makeColumns(repoPath, split), [repoPath, split]);
   const shown = useMemo(() => filterTraces(views, filter), [views, filter]);
   const active = isFilterActive(filter);
   const reset = () => onFilterChange(EMPTY_FILTER);

@@ -10,6 +10,7 @@ import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Separator } from "@/components/shared/ui";
+import { can } from "@/lib/pm/permissions";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
 import { attention, toTraceViews } from "@/lib/pm/view";
 import { withVcs } from "@/lib/with-vcs";
@@ -63,6 +64,17 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
     );
   }
   const views = toTraceViews(result.rows);
+  const split = views.some((v) => v.splitReq)
+    ? await withVcs(async (vcs) => {
+        const viewer = await vcs.getViewer();
+        const me = result.members?.find((m) => m.login.toLowerCase() === viewer.login.toLowerCase());
+        return can("requirement.split", {
+          roles: me?.roles ?? [],
+          permission: result.repo.permission,
+          membersKnown: result.members !== null && result.members.length > 0,
+        });
+      })
+    : null;
   return (
     <div className="flex flex-col gap-6">
       <RepoMeta
@@ -88,6 +100,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
           />
         }
         work={<WorkExplorer items={result.work} />}
+        split={split}
       />
       <Separator />
       <WarningsPanel warnings={result.warnings} truncated={result.truncated} />

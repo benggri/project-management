@@ -6,12 +6,13 @@ import { LocalTime } from "@/components/dashboard/local-time";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { REVIEW_BADGE_LABEL } from "@/components/dashboard/status-labels";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Alert, AlertDescription, Skeleton } from "@/components/shared/ui";
+import { Alert, AlertDescription, Button, Skeleton } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { ReviewActions } from "@/components/write/review-actions";
 import { ReviewThread } from "@/components/write/review-thread";
 import { parseDocument } from "@/lib/pm/okf";
-import { can } from "@/lib/pm/permissions";
+import { can, type Decision } from "@/lib/pm/permissions";
 import { reviewBadge } from "@/lib/pm/review";
 import { kindOfPath, loadRepoState, permissionContext } from "@/lib/write/context";
 import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
@@ -120,6 +121,10 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         )
       ) : null}
 
+      {kind === "REQ" && parsed?.status === "accepted" && parsed.id ? (
+        <SplitLink href={`${dashboard}/requirements/${encodeURIComponent(parsed.id)}/split`} decision={can("requirement.split", ctx)} />
+      ) : null}
+
       {cr.state === "open" ? (
         singleDoc && kind ? (
           <ReviewActions
@@ -148,6 +153,22 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         action={commentAction}
       />
     </article>
+  );
+}
+
+function SplitLink({ href, decision }: { href: string; decision: Decision }) {
+  return (
+    <DisabledReason decision={decision}>
+      {decision.allowed ? (
+        <Button render={<Link href={href} />} nativeButton={false} variant="outline" className="self-start">
+          FR/NFR 분리
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" className="self-start">
+          FR/NFR 분리
+        </Button>
+      )}
+    </DisabledReason>
   );
 }
 

@@ -15,7 +15,7 @@ const row = (o: Partial<TraceRow> = {}, d: Partial<ParsedDoc> = {}): TraceRow =>
   tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 }, releases: [], ...o,
 });
 const view = (o: Partial<TraceView> = {}): TraceView => ({
-  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null,
+  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null, splitReq: null,
   tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], ...o,
 });
 

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AttentionCards } from "@/components/dashboard/attention-cards";
 import { SectionNav } from "@/components/dashboard/section-nav";
 import { TraceExplorer } from "@/components/dashboard/trace-explorer";
+import type { Decision } from "@/lib/pm/permissions";
 import { EMPTY_FILTER, type Attention, type TraceFilter, type TraceView } from "@/lib/pm/view";
 
 export function DashboardSections({
@@ -14,6 +15,7 @@ export function DashboardSections({
   memberCount,
   charts,
   work,
+  split,
 }: {
   views: TraceView[];
   repoPath: string;
@@ -22,6 +24,7 @@ export function DashboardSections({
   memberCount: number | null;
   charts: ReactNode;
   work: ReactNode;
+  split?: Decision | null;
 }) {
   const [filter, setFilter] = useState<TraceFilter>(EMPTY_FILTER);
   const apply = (patch: Partial<TraceFilter>) => {
@@ -36,7 +39,7 @@ export function DashboardSections({
       <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-14 flex-col gap-3">
         {charts}
       </section>
-      <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} />
+      <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} split={split} />
       <section id="work" aria-labelledby="work-heading" className="flex scroll-mt-14 flex-col gap-3">
         {work}
       </section>

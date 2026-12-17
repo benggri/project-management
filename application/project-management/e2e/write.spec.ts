@@ -159,3 +159,119 @@ test("edit conflict keeps typed body", async ({ page }) => {
   await shot(page, "29-edit-conflict");
   expect(new URL(page.url()).pathname).toBe(url);
 });
+
+async function splitAsManager(page: Page) {
+  await switchTo(page, "bob");
+  await page.goto("/repos/acme/write/requirements/REQ-001/split");
+  await expect(page.getByRole("heading", { name: /REQ-001 FR\/NFR 분리/ })).toBeVisible();
+  await page.getByRole("textbox", { name: "제목" }).fill("카카오 로그인 확장");
+  await page.getByRole("textbox", { name: "본문" }).fill("카카오 계정으로 로그인한다.");
+  await page.getByRole("button", { name: "항목 추가" }).click();
+  await page.getByRole("combobox", { name: "항목 2 유형" }).click();
+  await page.getByRole("option", { name: "NFR" }).click();
+  await page.getByRole("textbox", { name: "제목" }).nth(1).fill("응답 시간 단축");
+  await page.getByRole("textbox", { name: "본문" }).nth(1).fill("로그인 응답은 1초 이내여야 한다.");
+}
+
+async function openReview(page: Page, id: string) {
+  await page.goto("/repos/acme/write/reviews");
+  const re = new RegExp(`(?<![A-Z])${id}`);
+  await page.getByRole("row", { name: re }).getByRole("link", { name: re }).click();
+  await expect(page.getByRole("heading", { name: re })).toBeVisible();
+}
+
+async function splitAll(page: Page) {
+  await splitAsManager(page);
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByRole("list", { name: "분리 결과" }).getByRole("status")).toHaveCount(2);
+}
+
+test("manager splits accepted request into FR and NFR", async ({ page }) => {
+  await splitAsManager(page);
+  await expect(page.getByRole("button", { name: "삭제" })).toHaveCount(2);
+  await shot(page, "30-split-form");
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  const results = page.getByRole("list", { name: "분리 결과" });
+  await expect(results.getByRole("status")).toHaveCount(2);
+  await expect(results).toContainText("FR-002");
+  await expect(results).toContainText("NFR-002");
+  await expect(results.getByRole("link", { name: "PR ↗" })).toHaveCount(2);
+  await shot(page, "31-split-result");
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^FR-002/ })).toContainText("검토 중");
+  await expect(page.getByRole("row", { name: /^NFR-002/ })).toContainText("검토 중");
+});
+
+test("split is disabled for non-managers and single row cannot be deleted", async ({ page }) => {
+  await switchTo(page, "alice");
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^FR-001/ }).getByRole("link", { name: "FR/NFR 분리" })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toContainText("manager 역할이 필요합니다");
+  await page.goto("/repos/acme/write/requirements/REQ-001/split");
+  await expect(page.getByText("manager 역할이 필요합니다")).toBeVisible();
+  await expect(page.getByRole("button", { name: "PR 만들기" })).toBeDisabled();
+  await switchTo(page, "bob");
+  await page.goto("/repos/acme/write");
+  await page.getByRole("row", { name: /^FR-001/ }).getByRole("link", { name: "FR/NFR 분리" }).click();
+  await page.waitForURL("**/requirements/REQ-001/split");
+  await expect(page.getByRole("button", { name: "삭제" })).toBeDisabled();
+});
+
+test("owner approves FR", async ({ page }) => {
+  await splitAll(page);
+  await switchTo(page, "alice");
+  await openReview(page, "FR-002");
+  await page.getByRole("button", { name: "승인", exact: true }).click();
+  await expect(page.getByText("병합됨")).toBeVisible();
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^FR-002/ })).toContainText("승인");
+  await expect(page.getByRole("row", { name: /^FR-002/ })).not.toContainText("검토 중");
+});
+
+test("owner requests changes on NFR", async ({ page }) => {
+  await splitAll(page);
+  await switchTo(page, "alice");
+  await openReview(page, "NFR-002");
+  await page.getByRole("button", { name: "반려…" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "의견" }).fill("기준을 더 구체적으로 적어 주세요");
+  await page.getByRole("dialog").getByRole("button", { name: "반려", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("article").getByText("수정 요청").first()).toBeVisible();
+  await expect(page.getByText("병합됨")).toHaveCount(0);
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^NFR-002/ })).toContainText("수정 요청");
+});
+
+test("manager edits changes-requested NFR back to in-review", async ({ page }) => {
+  await splitAll(page);
+  await switchTo(page, "alice");
+  await openReview(page, "NFR-002");
+  await page.getByRole("button", { name: "반려…" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "의견" }).fill("기준을 더 구체적으로 적어 주세요");
+  await page.getByRole("dialog").getByRole("button", { name: "반려", exact: true }).click();
+  await expect(page.locator("article").getByText("수정 요청").first()).toBeVisible();
+  await switchTo(page, "bob");
+  await openReview(page, "NFR-002");
+  await page.getByRole("button", { name: "수정" }).click();
+  await page.getByRole("textbox", { name: "본문" }).fill("로그인 응답은 95퍼센타일 1초 이내여야 한다.");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.locator("article").getByText("검토 중")).toBeVisible();
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^NFR-002/ })).toContainText("검토 중");
+});
+
+test("approve on protected branch shows pending merge", async ({ page }) => {
+  await mockControl("protect-merge", { repo: "acme/write" });
+  await splitAll(page);
+  await switchTo(page, "alice");
+  await openReview(page, "FR-002");
+  await page.getByRole("button", { name: "승인", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "승인했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.",
+  );
+  await page.goto("/repos/acme/write");
+  await expect(page.getByRole("row", { name: /^FR-002/ })).toContainText("승인됨 · 병합 대기");
+  await expect(page.getByRole("row", { name: /^NFR-002/ })).toContainText("검토 중");
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toContainText("마지막 변경 전에 승인됨");
+  await shot(page, "32-dashboard-review-states");
+});

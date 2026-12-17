@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { VcsConflictError } from "@/lib/vcs";
+import { splitRequirement } from "@/lib/write/split";
+import { createFakeVcs, membersFile } from "./fake-vcs";
+
+const REQ_PATH = "docs/requirements/REQ-001-login.md";
+const req = (status: string) =>
+  `---\ntype: requirement\ntitle: 로그인\nx-pm-status: ${status}\nx-pm-author: alice\nx-pm-issue: https://github.com/o/r/issues/9\n---\n\n로그인 요구\n`;
+const FR1 = "---\ntype: functional-requirement\ntitle: 기존\nx-pm-status: approved\n---\n\n본문\n";
+const NFR1 = "---\ntype: non-functional-requirement\ntitle: 기존\nx-pm-status: approved\n---\n\n본문\n";
+
+const setup = (status = "accepted", roles = ["manager"]) =>
+  createFakeVcs({
+    files: {
+      "docs/members.md": membersFile({ kim: roles }),
+      [REQ_PATH]: req(status),
+      "docs/requirements/functional/FR-001-a.md": FR1,
+      "docs/requirements/non-functional/NFR-001-a.md": NFR1,
+    },
+  });
+
+const items = [
+  { kind: "FR" as const, title: "카카오 로그인", body: "a" },
+  { kind: "FR" as const, title: "구글 로그인", body: "b" },
+  { kind: "NFR" as const, title: "응답 시간", body: "c" },
+];
+
+describe("splitRequirement", () => {
+  it("creates one change request per item with sequential ids", async () => {
+    const f = setup();
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
+    expect(results.map((r) => r.result.ok)).toEqual([true, true, true]);
+    const prs = [...f.prs.values()];
+    expect(prs.map((p) => p.title)).toEqual(["[FR-002] 카카오 로그인", "[FR-003] 구글 로그인", "[NFR-002] 응답 시간"]);
+    expect(prs.every((p) => p.labels.length === 1 && p.labels[0] === "pm:requirement")).toBe(true);
+    expect(prs[0].body).toContain("원본 요구사항: REQ-001");
+    expect(prs[0].body).toContain("https://github.com/o/r/issues/9");
+    const created = f.file(prs[2].headBranch, "docs/requirements/non-functional/NFR-002.md");
+    expect(created).toMatch(
+      /^---\ntype: non-functional-requirement\ntitle: 응답 시간\nx-pm-status: in-review\nx-pm-author: kim\nx-pm-requirement: \/requirements\/REQ-001-login\.md\nx-pm-issue: https:\/\/github.com\/o\/r\/issues\/9\n---\n/,
+    );
+  });
+
+  it("continues after one item fails", async () => {
+    const f = setup();
+    f.failNext("createChangeRequest", new Error("boom"));
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
+    expect(results.map((r) => r.result.ok)).toEqual([false, true, true]);
+    expect(results[0].result).toMatchObject({ ok: false, code: "partial" });
+    expect([...f.prs.values()].map((p) => p.title)).toEqual(["[FR-003] 구글 로그인", "[NFR-002] 응답 시간"]);
+  });
+
+  it("retries on path conflict", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new VcsConflictError("exists"));
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
+    expect(results[0].result.ok).toBe(true);
+    expect([...f.prs.values()][0].title).toBe("[FR-003] 카카오 로그인");
+  });
+
+  it("rejects non-accepted REQ", async () => {
+    const f = setup("draft");
+    const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
+    expect(out.results).toEqual([]);
+    expect(out.error).toMatchObject({ ok: false, code: "invalid", message: "수락된 요구사항만 분리할 수 있습니다" });
+    expect(f.callsOf("createBranch")).toHaveLength(0);
+  });
+
+  it("requires manager and 1-20 items", async () => {
+    const denied = setup("accepted", ["developer"]);
+    expect((await splitRequirement(denied.client, (await denied.state())!, { reqPath: REQ_PATH, items })).error).toMatchObject({
+      code: "forbidden",
+      message: "manager 역할이 필요합니다",
+    });
+    const f = setup();
+    const state = (await f.state())!;
+    expect((await splitRequirement(f.client, state, { reqPath: REQ_PATH, items: [] })).error).toMatchObject({ code: "invalid" });
+    const many = Array.from({ length: 21 }, (_, i) => ({ kind: "FR" as const, title: `t${i}`, body: "" }));
+    expect((await splitRequirement(f.client, state, { reqPath: REQ_PATH, items: many })).error).toMatchObject({ code: "invalid" });
+  });
+
+  it("does not modify REQ", async () => {
+    const f = setup();
+    await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
+    expect(f.file("main", REQ_PATH)).toBe(req("accepted"));
+    for (const pr of f.prs.values()) expect(f.file(pr.headBranch, REQ_PATH)).toBe(req("accepted"));
+  });
+});
