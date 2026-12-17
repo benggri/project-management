@@ -20,7 +20,7 @@ import { GET as login } from "@/app/api/auth/login/route";
 import { GET as callback } from "@/app/api/auth/callback/github/route";
 import { GET as sessionExpired } from "@/app/api/auth/session-expired/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
-import { env } from "@/lib/env";
+import { env, githubApiUrl, githubOAuthUrl } from "@/lib/env";
 import { getSession, sessionOptions } from "@/lib/session";
 
 const BASE = "http://localhost:3000";
@@ -56,6 +56,26 @@ describe("env", () => {
       expect(() => env()).toThrow(/APP_BASE_URL/);
     }
   });
+  it("defaults and overrides GitHub API/OAuth URLs", () => {
+    delete process.env.GITHUB_API_URL;
+    delete process.env.GITHUB_OAUTH_URL;
+    expect(githubApiUrl()).toBe("https://api.github.com");
+    expect(githubOAuthUrl()).toBe("https://github.com");
+    process.env.GITHUB_API_URL = "https://ghe.example.com/api/v3/";
+    process.env.GITHUB_OAUTH_URL = "http://localhost:4010";
+    expect(githubApiUrl()).toBe("https://ghe.example.com/api/v3");
+    expect(githubOAuthUrl()).toBe("http://localhost:4010");
+    delete process.env.GITHUB_API_URL;
+    delete process.env.GITHUB_OAUTH_URL;
+  });
+  it("rejects invalid GITHUB_API_URL / GITHUB_OAUTH_URL", () => {
+    process.env.GITHUB_API_URL = "ftp://x";
+    expect(() => githubApiUrl()).toThrow(/GITHUB_API_URL/);
+    process.env.GITHUB_OAUTH_URL = "not a url";
+    expect(() => githubOAuthUrl()).toThrow(/GITHUB_OAUTH_URL/);
+    delete process.env.GITHUB_API_URL;
+    delete process.env.GITHUB_OAUTH_URL;
+  });
   it("strips trailing slash from APP_BASE_URL", () => {
     process.env.APP_BASE_URL = "https://pm.example.com//";
     expect(env().appBaseUrl).toBe("https://pm.example.com");
@@ -63,14 +83,13 @@ describe("env", () => {
 });
 
 describe("session options", () => {
-  it("sets hardened cookie options, secure only in production", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const prod = sessionOptions();
-    expect(prod.cookieName).toBe("pm_session");
-    expect(prod.cookieOptions).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", secure: true });
-    vi.stubEnv("NODE_ENV", "test");
+  it("sets hardened cookie options, secure only when APP_BASE_URL is https", () => {
+    process.env.APP_BASE_URL = "https://pm.example.com";
+    const secure = sessionOptions();
+    expect(secure.cookieName).toBe("pm_session");
+    expect(secure.cookieOptions).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", secure: true });
+    process.env.APP_BASE_URL = "http://localhost:3100";
     expect(sessionOptions().cookieOptions?.secure).toBe(false);
-    vi.unstubAllEnvs();
   });
 });
 

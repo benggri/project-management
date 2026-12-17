@@ -1,9 +1,9 @@
+import { githubApiUrl } from "@/lib/env";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
 
-const API_ORIGIN = "https://api.github.com";
 const MAX_REPO_PAGES = 5;
 const MAX_MEMBER_PAGES = 50;
 
@@ -30,8 +30,11 @@ function nextPath(link: string | null): string | null {
   if (!m) return null;
   try {
     const url = new URL(m[1]);
-    if (url.origin !== API_ORIGIN) return null;
-    return url.pathname + url.search;
+    const api = new URL(githubApiUrl());
+    if (url.origin !== api.origin) return null;
+    const prefix = api.pathname.replace(/\/+$/, "");
+    const path = url.pathname.startsWith(`${prefix}/`) ? url.pathname.slice(prefix.length) : url.pathname;
+    return path + url.search;
   } catch {
     return null;
   }

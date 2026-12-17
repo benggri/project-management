@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { createGithubOAuth } from "@/lib/vcs/github/oauth";
@@ -6,6 +6,22 @@ import { VcsAuthError } from "@/lib/vcs/types";
 
 const githubOAuth = createGithubOAuth({ clientId: "cid", clientSecret: "sec" });
 const redirectUri = "http://localhost:3000/api/auth/callback/github";
+
+describe("GITHUB_OAUTH_URL override", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the configured base for authorize and token endpoints", async () => {
+    vi.stubEnv("GITHUB_OAUTH_URL", "http://localhost:4010/");
+    const u = new URL(githubOAuth.authorizeUrl({ state: "s1", redirectUri }));
+    expect(u.origin + u.pathname).toBe("http://localhost:4010/login/oauth/authorize");
+    server.use(
+      http.post("http://localhost:4010/login/oauth/access_token", () =>
+        HttpResponse.json({ access_token: "gho_mock" }),
+      ),
+    );
+    expect(await githubOAuth.exchangeCode({ code: "c", redirectUri })).toEqual({ accessToken: "gho_mock" });
+  });
+});
 
 describe("github oauth", () => {
   it("authorizeUrl includes state, redirect_uri and scope", () => {

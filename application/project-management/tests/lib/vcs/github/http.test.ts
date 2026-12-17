@@ -1,10 +1,32 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
 import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
 
 const API = "https://api.github.com";
+
+describe("GITHUB_API_URL override", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("routes REST and GraphQL calls to the configured base URL", async () => {
+    vi.stubEnv("GITHUB_API_URL", "https://ghe.example.com/api/v3/");
+    const seen: string[] = [];
+    server.use(
+      http.get("https://ghe.example.com/api/v3/ping", () => {
+        seen.push("rest");
+        return HttpResponse.json({ ok: true });
+      }),
+      http.post("https://ghe.example.com/api/v3/graphql", () => {
+        seen.push("graphql");
+        return HttpResponse.json({ data: { x: 1 } });
+      }),
+    );
+    await githubFetch("tok-ghe", "/ping");
+    expect(await githubGraphql("tok-ghe", "query { x }")).toEqual({ x: 1 });
+    expect(seen).toEqual(["rest", "graphql"]);
+  });
+});
 
 describe("githubFetch", () => {
   it("sends If-None-Match and returns cached data on 304", async () => {

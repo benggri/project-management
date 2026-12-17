@@ -16,7 +16,7 @@ export function sessionOptions(): SessionOptions {
     password: env().authSecret,
     cookieOptions: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: new URL(env().appBaseUrl).protocol === "https:",
       sameSite: "lax",
       path: "/",
     },

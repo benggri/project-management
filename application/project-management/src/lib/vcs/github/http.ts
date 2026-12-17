@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
+import { githubApiUrl } from "@/lib/env";
 import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
 
-const BASE = "https://api.github.com";
 const MAX_CACHE = 500;
 
 interface CacheEntry {
@@ -46,7 +46,7 @@ export async function githubFetch<T>(
   if (cached) reqHeaders["If-None-Match"] = cached.etag;
   if (init?.body !== undefined) reqHeaders["Content-Type"] = "application/json";
 
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${githubApiUrl()}${path}`, {
     method,
     headers: reqHeaders,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,

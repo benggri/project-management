@@ -1,3 +1,4 @@
+import { githubOAuthUrl } from "@/lib/env";
 import { VcsAuthError, type OAuthProvider } from "@/lib/vcs/types";
 
 const SCOPE = "repo read:org read:user";
@@ -9,7 +10,7 @@ export function createGithubOAuth(cfg: {
   return {
     id: "github",
     authorizeUrl({ state, redirectUri }) {
-      const u = new URL("https://github.com/login/oauth/authorize");
+      const u = new URL(`${githubOAuthUrl()}/login/oauth/authorize`);
       u.searchParams.set("client_id", cfg.clientId);
       u.searchParams.set("redirect_uri", redirectUri);
       u.searchParams.set("state", state);
@@ -17,7 +18,7 @@ export function createGithubOAuth(cfg: {
       return u.toString();
     },
     async exchangeCode({ code, redirectUri }) {
-      const res = await fetch("https://github.com/login/oauth/access_token", {
+      const res = await fetch(`${githubOAuthUrl()}/login/oauth/access_token`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({

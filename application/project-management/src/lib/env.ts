@@ -12,6 +12,23 @@ function required(name: string): string {
   return v;
 }
 
+function httpUrl(name: string, fallback: string): string {
+  const raw = process.env[name] || fallback;
+  let protocol: string;
+  try {
+    protocol = new URL(raw).protocol;
+  } catch {
+    protocol = "";
+  }
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error(`${name} must be a valid http(s) URL`);
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+export const githubApiUrl = () => httpUrl("GITHUB_API_URL", "https://api.github.com");
+export const githubOAuthUrl = () => httpUrl("GITHUB_OAUTH_URL", "https://github.com");
+
 export function env(): Env {
   const authSecret = required("AUTH_SECRET");
   if (authSecret.length < 32) {
