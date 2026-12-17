@@ -9,6 +9,24 @@ describe("okf-write", () => {
     expect(out).toBe("---\ntype: requirement\n# memo\nx-other: 1\ntitle: A\nx-pm-status: accepted\n---\n본문\r\n");
   });
 
+  it("setFields keeps a long untouched title on one line", () => {
+    const t = "긴 제목 " + "word ".repeat(40);
+    const c = `---\ntype: a\ntitle: ${t.trim()}\n---\nb\n`;
+    expect(setFields(c, { "x-pm-status": "draft" })).toBe(
+      `---\ntype: a\ntitle: ${t.trim()}\nx-pm-status: draft\n---\nb\n`,
+    );
+  });
+
+  it("createDocument keeps a long title on one line", () => {
+    const t = "word ".repeat(40).trim();
+    expect(createDocument([["type", "a"], ["title", t]], "b")).toBe(`---\ntype: a\ntitle: ${t}\n---\n\nb\n`);
+  });
+
+  it("setFields keeps CRLF front-matter all CRLF", () => {
+    const out = setFields("---\r\ntype: a\r\ntitle: A\r\n---\r\nb\r\n", { "x-pm-status": "draft" });
+    expect(out).toBe("---\r\ntype: a\r\ntitle: A\r\nx-pm-status: draft\r\n---\r\nb\r\n");
+  });
+
   it("setFields with undefined deletes key", () => {
     const out = setFields("---\ntype: a\ntitle: A\n---\nb\n", { title: undefined });
     expect(out).toBe("---\ntype: a\n---\nb\n");

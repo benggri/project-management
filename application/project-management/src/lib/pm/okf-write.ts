@@ -16,7 +16,9 @@ export function setFields(content: string, patch: Record<string, unknown>): stri
     if (value === undefined) doc.delete(key);
     else doc.set(key, value);
   }
-  return head + doc.toString() + tail;
+  let out = doc.toString({ lineWidth: 0 });
+  if (head.includes("\r\n")) out = out.replace(/\r?\n/g, "\r\n");
+  return head + out + tail;
 }
 
 export function replaceBody(content: string, body: string): string {
@@ -27,9 +29,8 @@ export function replaceBody(content: string, body: string): string {
 
 export function createDocument(fields: [string, unknown][], body: string): string {
   const doc = new Document();
-  doc.contents = doc.createNode({});
   for (const [key, value] of fields) if (value !== undefined) doc.set(key, value);
-  return `---\n${fields.length ? doc.toString() : ""}---\n\n${body}\n`;
+  return `---\n${fields.length ? doc.toString({ lineWidth: 0 }) : ""}---\n\n${body}\n`;
 }
 
 export function bodyHash(body: string): string {
@@ -40,4 +41,3 @@ export function bodyHash(body: string): string {
 export function kstIso(date: Date): string {
   return new Date(date.getTime() + 9 * 3600_000).toISOString().slice(0, 19) + "+09:00";
 }
-
