@@ -131,7 +131,7 @@ export function buildLargeDocs(): Record<string, string> {
 const bodyHash = (body: string) =>
   "sha256:" + createHash("sha256").update(body.replace(/\r\n/g, "\n").trim()).digest("hex");
 
-export const WRITE_LOGINS = ["alice", "bob", "carol", "dave"] as const;
+export const WRITE_LOGINS = ["alice", "bob", "carol", "dave", "erin"] as const;
 export type WriteLogin = (typeof WRITE_LOGINS)[number];
 
 export const WRITE_COLLABORATORS: { login: WriteLogin; permissions: Record<string, boolean> }[] = [
@@ -139,6 +139,7 @@ export const WRITE_COLLABORATORS: { login: WriteLogin; permissions: Record<strin
   { login: "bob", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
   { login: "carol", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
   { login: "dave", permissions: { admin: false, maintain: false, push: false, triage: false, pull: true } },
+  { login: "erin", permissions: { admin: false, maintain: false, push: false, triage: false, pull: true } },
 ];
 
 const FR_BODY = "# 카카오 로그인\n\n카카오 계정으로 로그인한다.";
@@ -150,9 +151,11 @@ export function buildWriteDocs(): Record<string, string> {
     "docs/members.md": doc(
       [
         "type: members",
+        "# 역할 목록",
         "x-pm-members:",
         "  - login: alice",
         "    roles: [owner]",
+        "    x-note: 창업자",
         "  - login: bob",
         "    roles: [manager]",
         "  - login: carol",

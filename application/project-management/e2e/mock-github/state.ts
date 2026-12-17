@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import { buildWriteDocs, WRITE_COLLABORATORS, type WriteLogin } from "./fixtures.ts";
 
 export const WRITE_REPO = "acme/write";
+export const BLANK_REPO = "acme/blank";
+
+export interface Collaborator {
+  login: string;
+  permissions: Record<string, boolean>;
+}
 const ORIGIN = process.env.MOCK_GITHUB_ORIGIN ?? `http://localhost:${process.env.MOCK_GITHUB_PORT ?? 4010}`;
 
 const sha1 = (s: string | Buffer) => createHash("sha1").update(s).digest("hex");
@@ -65,6 +71,12 @@ export class RepoState {
   seq = 0;
 
   full: string;
+  collaborators: Collaborator[] = [];
+  isPrivate = true;
+  description: string | null = null;
+  protectMerge = false;
+  conflictNextCommit = false;
+  conflictBranch: string | null = null;
 
   constructor(full: string) {
     this.full = full;
@@ -270,21 +282,28 @@ export class RepoState {
 }
 
 export interface MockWriteState {
-  repo: RepoState;
+  repos: Map<string, RepoState>; // 소문자 full name -> 상태
   viewer: WriteLogin;
-  protectMerge: boolean;
-  conflictNextCommit: boolean;
-  conflictBranch: string | null;
 }
 
 export function createWriteState(): MockWriteState {
-  const repo = new RepoState(WRITE_REPO);
-  repo.seedMain(buildWriteDocs());
-  return { repo, viewer: "alice", protectMerge: false, conflictNextCommit: false, conflictBranch: null };
+  const write = new RepoState(WRITE_REPO);
+  write.seedMain(buildWriteDocs());
+  write.collaborators = WRITE_COLLABORATORS.map((c) => ({ ...c }));
+  const blank = new RepoState(BLANK_REPO);
+  blank.seedMain({ "README.md": "# blank\n" });
+  blank.collaborators = WRITE_COLLABORATORS.map((c) => ({ ...c }));
+  return {
+    repos: new Map([
+      [WRITE_REPO, write],
+      [BLANK_REPO, blank],
+    ]),
+    viewer: "alice",
+  };
 }
 
-export const permissionsOf = (login: string) =>
-  WRITE_COLLABORATORS.find((c) => c.login === login)?.permissions ?? {
+export const permissionsOf = (repo: RepoState, login: string) =>
+  repo.collaborators.find((c) => c.login === login)?.permissions ?? {
     admin: false,
     maintain: false,
     push: false,

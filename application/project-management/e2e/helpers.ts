@@ -36,10 +36,10 @@ export const test = base.extend<{ consoleGuard: void }>({
 
 export { expect };
 
-export type MockViewer = "alice" | "bob" | "carol" | "dave";
+export type MockViewer = "alice" | "bob" | "carol" | "dave" | "erin";
 
 export async function mockControl(
-  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge",
+  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "seed-change-request",
   body?: unknown,
 ) {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, {
@@ -48,6 +48,7 @@ export async function mockControl(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`mock ${action} failed: ${res.status}`);
+  return (await res.json()) as { id?: number };
 }
 
 export async function loginAs(page: Page, loginName: MockViewer) {

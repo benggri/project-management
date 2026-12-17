@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, WRITE_COLLABORATORS, WRITE_LOGINS, buildLargeDocs } from "./fixtures.ts";
-import { WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
+import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, WRITE_LOGINS, buildLargeDocs } from "./fixtures.ts";
+import { RepoState, WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
 
 const PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const TOKEN = "mock-access-token";
@@ -15,7 +15,6 @@ const REPOS: Record<string, { status: number; docs?: Record<string, string> | nu
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
   "acme/empty": { status: 200, docs: null },
   "acme/large": { status: 200, docs: buildLargeDocs() },
-  [WRITE_REPO]: { status: 200 },
   "acme/secret": { status: 404 },
   "acme/forbidden": { status: 403 },
 };
@@ -52,16 +51,35 @@ const LARGE_COMMITS = (() => {
   }));
 })();
 
+const ORGS: Record<string, { org: string; role: "admin" | "member" }[]> = {
+  alice: [
+    { org: "acme", role: "admin" },
+    { org: "beta", role: "member" },
+  ],
+};
+
+// 정적 저장소와 상태 저장소 모두에서 대소문자 무시로 찾는다.
+function existingFullName(full: string): boolean {
+  const key = full.toLowerCase();
+  return write.repos.has(key) || Object.keys(REPOS).some((k) => k.toLowerCase() === key);
+}
+
+function stateRepo(full: string): RepoState | undefined {
+  return write.repos.get(full.toLowerCase());
+}
+
 function repoJson(full: string) {
   const [owner, name] = full.split("/");
-  if (full === WRITE_REPO) {
+  const state = stateRepo(full);
+  if (state) {
     return {
       name,
-      full_name: full,
-      private: true,
+      full_name: state.full,
+      private: state.isPrivate,
+      description: state.description,
       default_branch: "main",
-      owner: { login: owner },
-      permissions: permissionsOf(write.viewer),
+      owner: { login: state.full.split("/")[0] },
+      permissions: permissionsOf(state, write.viewer),
       allow_squash_merge: true,
       allow_merge_commit: false,
       allow_rebase_merge: false,
@@ -100,8 +118,7 @@ interface ReqBody {
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
 const GRAPHQL_STATE: Record<string, string> = { added: "ADDED", modified: "MODIFIED", removed: "DELETED" };
 
-function writeGraphql(query: string) {
-  const r = write.repo;
+function writeGraphql(r: RepoState, query: string) {
   const repository: Record<string, unknown> = {};
   if (query.includes("pullRequests(")) {
     const wanted = JSON.parse(/labels: (\[[^\]]*\])/.exec(query)?.[1] ?? "[]") as string[];
@@ -116,7 +133,7 @@ function writeGraphql(query: string) {
         const m = r.mergeable(i);
         return {
           number: i.number,
-          url: `${MOCK_ORIGIN}/${WRITE_REPO}/pull/${i.number}`,
+          url: `${MOCK_ORIGIN}/${r.full}/pull/${i.number}`,
           title: i.title,
           body: i.body,
           headRefName: i.head,
@@ -146,17 +163,23 @@ function writeGraphql(query: string) {
 
 const refName = (rest: string, prefix: string) => decodeURIComponent(rest.slice(prefix.length));
 
-async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: URL, method: string, rest: string) {
-  const r = write.repo;
-  const canPush = !!permissionsOf(write.viewer).push;
+async function handleWriteRepo(
+  r: RepoState,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  method: string,
+  rest: string,
+) {
+  const canPush = !!permissionsOf(r, write.viewer).push;
   const readJson = async () => JSON.parse((await readBody(req)) || "{}") as ReqBody;
   const forbidden = () => json(res, 403, { message: "Resource not accessible" });
   const notFound = () => json(res, 404, { message: "Not Found" });
   const itemOf = (n: string) => r.items.get(Number(n));
 
-  if (rest === "" && method === "GET") return json(res, 200, repoJson(WRITE_REPO));
+  if (rest === "" && method === "GET") return json(res, 200, repoJson(r.full));
   if (rest === "/collaborators" && method === "GET") {
-    return json(res, 200, WRITE_COLLABORATORS.map((c) => ({ ...c, avatar_url: "" })));
+    return json(res, 200, r.collaborators.map((c) => ({ ...c, avatar_url: "" })));
   }
   if (rest === "/commits" && method === "GET") {
     const head = r.branches.get("main") as string;
@@ -239,15 +262,15 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
     let sha = r.resolve(ref);
     if (!sha) return notFound();
     // commitFiles는 브랜치 head SHA로 읽는다. 이름으로 읽는 요청은 탐지 대상이 아니다.
-    if (write.conflictNextCommit && !r.branches.has(ref)) {
+    if (r.conflictNextCommit && !r.branches.has(ref)) {
       // 같은 head를 공유하면 기본 브랜치가 아닌 브랜치가 커밋 대상이다.
       const matches = [...r.branches].filter(([, s]) => s === sha).map(([n]) => n);
-      const branch = write.conflictBranch
-        ? matches.find((n) => n === write.conflictBranch)
+      const branch = r.conflictBranch
+        ? matches.find((n) => n === r.conflictBranch)
         : (matches.find((n) => n !== "main") ?? matches[0]);
       if (branch) {
-        write.conflictNextCommit = false;
-        write.conflictBranch = null;
+        r.conflictNextCommit = false;
+        r.conflictBranch = null;
         const current = r.readFile(sha, path);
         sha = r.commitChanges(branch, "concurrent edit", {
           [path]: `${current?.content ?? "---\ntype: requirement\n---\n"}\n<!-- 다른 사람의 수정 -->\n`,
@@ -330,8 +353,8 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
     if (!item || item.kind !== "pull") return notFound();
     const body = await readJson();
     if (body.sha !== r.branches.get(item.head)) return json(res, 409, { message: "Head branch was modified" });
-    if (item.state !== "open" || write.protectMerge || !r.mergeable(item)) {
-      return json(res, 405, { message: write.protectMerge ? "Required review is missing" : "Pull Request is not mergeable" });
+    if (item.state !== "open" || r.protectMerge || !r.mergeable(item)) {
+      return json(res, 405, { message: r.protectMerge ? "Required review is missing" : "Pull Request is not mergeable" });
     }
     r.squashMerge(item);
     return json(res, 200, { merged: true, sha: r.branches.get(item.base) });
@@ -397,16 +420,39 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { viewer: next });
   }
   if (method === "POST" && path === "/__mock/conflict-next-commit") {
-    const body = JSON.parse((await readBody(req)) || "{}") as { branch?: string };
-    write.conflictNextCommit = true;
-    write.conflictBranch = body.branch ?? null;
+    const body = JSON.parse((await readBody(req)) || "{}") as { branch?: string; repo?: string };
+    const target = stateRepo(body.repo ?? WRITE_REPO);
+    if (!target) return json(res, 400, { message: "unknown repo" });
+    target.conflictNextCommit = true;
+    target.conflictBranch = body.branch ?? null;
     return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/protect-merge") {
     const body = JSON.parse((await readBody(req)) || "{}") as { repo?: string };
-    if (body.repo !== WRITE_REPO) return json(res, 400, { message: "only acme/write supports protect-merge" });
-    write.protectMerge = true;
+    const target = stateRepo(body.repo ?? "");
+    if (!target) return json(res, 400, { message: "unknown repo" });
+    target.protectMerge = true;
     return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/seed-change-request") {
+    const body = JSON.parse((await readBody(req)) || "{}") as {
+      repo?: string;
+      label?: string;
+      author?: string;
+      title?: string;
+      files?: Record<string, string>;
+    };
+    const target = stateRepo(body.repo ?? "");
+    if (!target || !body.label || !body.author || !body.title || !body.files) {
+      return json(res, 400, { message: "invalid seed-change-request" });
+    }
+    const suffix = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+    const branch = `pm/seed-${suffix}`;
+    target.branches.set(branch, target.branches.get("main") as string);
+    target.commitChanges(branch, body.title, body.files);
+    target.labels.add(body.label);
+    const item = target.newItem("pull", body.author, { title: body.title, head: branch, base: "main", labels: [body.label] });
+    return json(res, 200, { id: item.number });
   }
   if (method === "POST" && path === "/__mock/commits-fail") {
     commitsFail = true;
@@ -439,13 +485,45 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { login: write.viewer, name: write.viewer, avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
-    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large"), repoJson(WRITE_REPO)]);
+    const stateRepos = [...write.repos.values()].map((r) => repoJson(r.full));
+    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large"), ...stateRepos]);
+  }
+  if (method === "GET" && path === "/user/memberships/orgs") {
+    const orgs = ORGS[write.viewer] ?? [];
+    return json(res, 200, orgs.map((o) => ({ organization: { login: o.org }, role: o.role, state: "active" })));
+  }
+  let created: RegExpExecArray | null = null;
+  if (method === "POST" && (path === "/user/repos" || (created = /^\/orgs\/([^/]+)\/repos$/.exec(path)))) {
+    const owner = created ? decodeURIComponent(created[1]) : write.viewer;
+    if (owner === "beta") return json(res, 403, { message: "You are not allowed to create repositories" });
+    const body = JSON.parse((await readBody(req)) || "{}") as {
+      name?: string;
+      description?: string;
+      private?: boolean;
+      auto_init?: boolean;
+    };
+    const full = `${owner}/${body.name ?? ""}`;
+    if (!body.name) return json(res, 422, { message: "Repository creation failed.", errors: [{ message: "name is missing" }] });
+    if (existingFullName(full)) {
+      return json(res, 422, {
+        message: "Repository creation failed.",
+        errors: [{ message: "name already exists on this account" }],
+      });
+    }
+    const repo = new RepoState(full);
+    repo.isPrivate = body.private ?? true;
+    repo.description = body.description || null;
+    repo.collaborators = [{ login: write.viewer, permissions: { admin: true, maintain: true, push: true, triage: true, pull: true } }];
+    if (body.auto_init) repo.seedMain({ "README.md": `# ${body.name}\n` });
+    write.repos.set(full.toLowerCase(), repo);
+    return json(res, 201, repoJson(full));
   }
 
   if (method === "POST" && path === "/graphql") {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
-    if (full && `${full[1]}/${full[2]}` === WRITE_REPO) return json(res, 200, writeGraphql(query));
+    const gqlRepo = full ? stateRepo(`${full[1]}/${full[2]}`) : undefined;
+    if (gqlRepo) return json(res, 200, writeGraphql(gqlRepo, query));
     const docs = full ? REPOS[`${full[1]}/${full[2]}`]?.docs : null;
     if (!docs) return json(res, 200, { data: { repository: null } });
     const repository: Record<string, { text: string } | null> = {};
@@ -457,9 +535,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
-  if (m && `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}` === WRITE_REPO) {
-    return handleWriteRepo(req, res, url, method, m[3] ?? "");
-  }
+  const target = m ? stateRepo(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`) : undefined;
+  if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "");
   if (method === "GET" && m) {
     const full = `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`;
     const rest = m[3] ?? "";
