@@ -4,10 +4,8 @@ import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 
 export default function RepoDashboardPage({ params }: PageProps<"/repos/[owner]/[repo]">) {
   return (
-    <main id="main" className="p-6">
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent params={params} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent params={params} />
+    </Suspense>
   );
 }

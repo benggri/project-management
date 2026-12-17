@@ -1,0 +1,57 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { MarkdownView } from "@/components/editor/markdown-view";
+import { Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/shared/ui";
+
+export function MarkdownEditor({
+  name,
+  defaultValue,
+  label,
+  maxLength,
+}: {
+  name: string;
+  defaultValue: string;
+  label: string;
+  maxLength?: number;
+}) {
+  const id = useId();
+  const [value, setValue] = useState(defaultValue);
+  const dirty = value !== defaultValue;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  return (
+    <Tabs defaultValue="write" className="gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        <TabsList>
+          <TabsTrigger value="write">작성</TabsTrigger>
+          <TabsTrigger value="preview">미리보기</TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="write" keepMounted>
+        <Textarea
+          id={id}
+          name={name}
+          value={value}
+          maxLength={maxLength}
+          onChange={(e) => setValue(e.target.value)}
+          className="min-h-64 font-mono"
+        />
+      </TabsContent>
+      <TabsContent value="preview">
+        <div className="min-h-64 rounded-md border p-3">
+          {value.trim() ? <MarkdownView source={value} /> : <p className="text-sm text-muted-foreground">미리볼 내용이 없습니다.</p>}
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+}

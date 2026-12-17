@@ -1,12 +1,19 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { VcsAuthError, createVcsClient, type VcsClient } from "@/lib/vcs";
 
-export async function withVcs<T>(fn: (vcs: VcsClient) => Promise<T>): Promise<T> {
+// 같은 요청 안에서 클라이언트 객체를 공유해야 React cache 기반 로더(loadRepoState)가 적중한다.
+const getVcs = cache(async (): Promise<VcsClient> => {
   const session = await getSession();
   if (!session.tokens) redirect("/login");
+  return createVcsClient(session.tokens);
+});
+
+export async function withVcs<T>(fn: (vcs: VcsClient) => Promise<T>): Promise<T> {
+  const vcs = await getVcs();
   try {
-    return await fn(createVcsClient(session.tokens));
+    return await fn(vcs);
   } catch (e) {
     if (!(e instanceof VcsAuthError)) throw e;
     // Server Component에서는 쿠키를 지울 수 없으므로 route handler에 위임한다.

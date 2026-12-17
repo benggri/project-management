@@ -383,3 +383,13 @@ test("23 작업 목록은 검색·상태 필터와 Epic/Story 열을 제공한�
   await work.getByLabel("작업 검색").fill("없는값");
   await expect(work.getByText("조건에 맞는 작업이 없습니다")).toBeVisible();
 });
+
+test("sidebar marks dashboard current", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const nav = page.getByRole("navigation", { name: "저장소 메뉴" });
+  await expect(nav.getByRole("link", { name: "대시보드" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: /검토 중/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "저장소 목록" })).toBeVisible();
+  await expect(page.locator("main#main")).toHaveCount(1);
+});

@@ -1,0 +1,41 @@
+import { Suspense } from "react";
+import { RepoSidebar } from "@/components/shell/repo-sidebar";
+import { can } from "@/lib/pm/permissions";
+import { loadRepoState, permissionContext } from "@/lib/write/context";
+import { VcsAuthError } from "@/lib/vcs";
+import { withVcs } from "@/lib/with-vcs";
+
+async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+  const { owner, repo } = await params;
+  const state = await withVcs((vcs) =>
+    loadRepoState(vcs, owner, repo).catch((e) => {
+      if (e instanceof VcsAuthError) throw e;
+      return null;
+    }),
+  );
+  return (
+    <RepoSidebar
+      owner={owner}
+      repo={repo}
+      reviewCount={state ? state.changeRequests.length : null}
+      canCreate={state ? can("request.create", permissionContext(state)) : { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}
+    />
+  );
+}
+
+export default function RepoLayout({ children, params }: LayoutProps<"/repos/[owner]/[repo]">) {
+  return (
+    <div className="flex flex-1 flex-col md:flex-row">
+      <Suspense
+        fallback={
+          <aside className="hidden w-56 shrink-0 border-r p-4 md:block" aria-hidden="true" />
+        }
+      >
+        <SidebarData params={params} />
+      </Suspense>
+      <main id="main" className="min-w-0 flex-1 p-6">
+        {children}
+      </main>
+    </div>
+  );
+}
