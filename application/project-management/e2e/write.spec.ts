@@ -108,6 +108,7 @@ test("owner accepts request", async ({ page }) => {
   await expect(page.getByText("병합됨")).toBeVisible();
   await expect(page.getByRole("link", { name: "대시보드" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "수락" })).toHaveCount(0);
+  await expect(page.getByText(/REQ-002 문서를 수락하고 병합했습니다/)).toBeVisible();
   await page.goto("/repos/acme/write");
   await expect(reqCard(page)).toContainText("2");
   const unsplit = page.locator("#unsplit");

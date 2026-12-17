@@ -150,7 +150,7 @@ async function run(
       issueFailed = true;
     }
   }
-  if (merged) return issueFailed ? { ...merged, message: `${merged.message} (Issue 갱신은 실패했습니다)` } : merged;
+  if (merged) return { ...merged, message: `${merged.message}${note}${issueFailed ? " (Issue 갱신은 실패했습니다)" : ""}` };
   if (issueFailed) message += " (Issue 갱신은 실패했습니다)";
   return { ok: true, message, links };
 }

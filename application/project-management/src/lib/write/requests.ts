@@ -1,9 +1,9 @@
 import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
-import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
-import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { FAILED_MESSAGE, PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 const MAX_ATTEMPTS = 3;
 
@@ -71,10 +71,12 @@ export async function createRequest(
   }
 
   let prCreated = false;
+  let issueCreated = false;
   try {
     const summary = input.body.slice(0, 200);
     const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
     const issue = await vcs.createConversation(ref, { title: `[${id}] ${title}`, body: issueBody, labels: ["pm:request"] });
+    issueCreated = true;
     created.push({ label: "Issue", url: issue.url });
     const file = await vcs.readFile(ref, branch, path);
     if (!file) throw new Error("커밋한 문서를 읽을 수 없습니다");
@@ -96,10 +98,16 @@ export async function createRequest(
   } catch (e) {
     if (e instanceof VcsAuthError) throw e;
     console.error(`createRequest partial failure for ${id}`, e);
-    if (!prCreated) {
+    if (e instanceof VcsChangeRequestPartialError) {
+      prCreated = true;
+      created.push({ label: "PR", url: e.changeRequest.url });
+    }
+    // Issue나 PR이 이미 브랜치의 문서를 가리키면 브랜치를 지우지 않는다.
+    if (!prCreated && !issueCreated) {
       await discardBranch(vcs, ref, branch, repo.defaultBranch);
       created.shift();
     }
+    if (created.length === 0) return invalid(FAILED_MESSAGE(id));
     return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
   }
 }

@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { createGithubClient } from "@/lib/vcs/github/client";
 import {
+  VcsChangeRequestPartialError,
   VcsConflictError,
   VcsForbiddenError,
   VcsMergeConflictError,
@@ -53,6 +54,19 @@ function mockMerge(opts: {
 }
 
 describe("change requests", () => {
+  it("createChangeRequest surfaces the created PR when label attachment fails", async () => {
+    server.use(
+      http.post(`${R}/pulls`, () => HttpResponse.json(ghPull({ number: 7 }), { status: 201 })),
+      http.post(`${R}/issues/7/labels`, () => HttpResponse.json({ message: "boom" }, { status: 500 })),
+      http.get(`${R}/pulls/7/files`, () => HttpResponse.json([{ filename: "docs/a.md" }])),
+    );
+    const err = await client()
+      .createChangeRequest(repo, { head: "h", base: "main", title: "t", body: "", labels: ["pm:request"] })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(VcsChangeRequestPartialError);
+    expect(err.changeRequest.id).toBe("7");
+  });
+
   it("createChangeRequest adds labels and maps fields", async () => {
     let pullBody: Record<string, unknown> = {};
     let labelBody: Record<string, unknown> = {};

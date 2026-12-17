@@ -50,6 +50,8 @@ export interface Item {
   base: string;
   mergedAt: string | null;
   reviews: Review[];
+  // 병합 시점의 변경 파일(실제 GitHub는 병합 후에도 PR 파일 목록을 유지한다)
+  mergedChanges?: { path: string; status: "added" | "modified" | "removed" }[];
 }
 
 export class RepoState {
@@ -154,6 +156,7 @@ export class RepoState {
 
   // 병합 기준 대비 PR head가 바꾼 파일.
   pullChanges(item: Item): { path: string; status: "added" | "modified" | "removed" }[] {
+    if (item.mergedChanges) return item.mergedChanges;
     const head = this.branches.get(item.head);
     const base = this.branches.get(item.base);
     if (!head || !base) return [];
@@ -183,15 +186,17 @@ export class RepoState {
   }
 
   squashMerge(item: Item): void {
+    const changes = this.pullChanges(item);
     const base = this.branches.get(item.base) as string;
     const tree = new Map(this.treeOf(base));
     const h = this.treeOf(this.branches.get(item.head) as string) ?? new Map();
-    for (const { path, status } of this.pullChanges(item)) {
+    for (const { path, status } of changes) {
       if (status === "removed") tree.delete(path);
       else tree.set(path, h.get(path) as string);
     }
     const commit = this.putCommit(`${item.title} (#${item.number})`, this.putTree(tree), [base]);
     this.branches.set(item.base, commit.sha);
+    item.mergedChanges = changes;
     item.state = "closed";
     item.mergedAt = this.now();
     item.updatedAt = item.mergedAt;

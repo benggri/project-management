@@ -184,6 +184,16 @@ export class VcsNotFoundError extends Error {}
 // 기준 blob SHA 불일치, 경로 이미 존재, head 이동, non-fast-forward
 export class VcsConflictError extends Error {}
 
+// 변경 요청은 만들어졌지만 라벨 부착 같은 후속 단계가 실패했다. 변경 요청은 존재한다.
+export class VcsChangeRequestPartialError extends Error {
+  constructor(
+    message: string,
+    readonly changeRequest: ChangeRequest,
+  ) {
+    super(message);
+  }
+}
+
 // 브랜치 보호로 커밋·병합 거부
 export class VcsProtectedError extends Error {}
 

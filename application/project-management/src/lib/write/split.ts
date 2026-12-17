@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
-import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
@@ -115,6 +115,7 @@ export async function splitRequirement(
         });
       } catch (e) {
         if (e instanceof VcsAuthError) throw e;
+        if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR", url: e.changeRequest.url });
         console.error(`split partial failure for ${id}`, e);
         results.push({ item, result: { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created } });
       }

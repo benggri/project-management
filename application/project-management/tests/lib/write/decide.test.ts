@@ -223,6 +223,18 @@ describe("decide", () => {
     expect(issue.comments.at(-1)).toContain("반려됨");
   });
 
+  it("keeps the renumber note when the merge is protected", async () => {
+    const f = setup(["owner"], { requireApproval: true });
+    const cr = await openReq(f);
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: "docs/requirements/REQ-001-other.md", content: "---\ntype: requirement\ntitle: o\nx-pm-status: draft\n---\n", baseBlobSha: null }],
+    });
+    const r = await run(f, cr, "accept");
+    expect(r).toMatchObject({ ok: false, code: "protected" });
+    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+  });
+
   it("accept on a protected branch still comments on the Issue", async () => {
     const f = setup(["owner"], { requireApproval: true });
     const cr = await openReq(f);

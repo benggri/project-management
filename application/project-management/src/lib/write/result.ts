@@ -27,6 +27,7 @@ export const PROTECTED_MESSAGE = "승인했지만 브랜치 보호 때문에 병
 export const PROTECTED_REJECT_MESSAGE = "반려했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
 export const PARTIAL_MESSAGE = (id: string) =>
   `${id} 등록이 일부만 완료되었습니다. 만들어진 항목은 아래 링크에서 확인하고 GitHub에서 이어서 처리하세요.`;
+export const FAILED_MESSAGE = (id: string) => `${id} 등록에 실패했습니다. 잠시 후 다시 시도하세요.`;
 export const MERGE_CONFLICT_MESSAGE = "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 

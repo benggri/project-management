@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
+import { VcsChangeRequestPartialError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
 import { editDocument } from "@/lib/write/edit";
 import { createFakeVcs, membersFile } from "./fake-vcs";
@@ -13,6 +14,15 @@ const blob = async (f: ReturnType<typeof setup>, branch = "main") =>
   (await f.client.readFile(f.ref, branch, FR))!.blobSha;
 
 describe("editDocument orphan cleanup", () => {
+  it("keeps the branch when the PR exists but a later step fails", async () => {
+    const f = setup();
+    f.failNext("createChangeRequest", new VcsChangeRequestPartialError("labels failed", { id: "9", url: "https://x/pull/9" } as never));
+    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    expect(r).toMatchObject({ ok: false, code: "partial" });
+    expect(r.links.map((l) => l.url)).toContain("https://x/pull/9");
+    expect(f.callsOf("deleteBranch")).toHaveLength(0);
+  });
+
   it("deletes the new branch when the commit fails, never the default branch", async () => {
     const f = setup();
     f.failNext("commitFiles", new Error("boom"));

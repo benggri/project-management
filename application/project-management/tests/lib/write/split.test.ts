@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VcsConflictError } from "@/lib/vcs";
+import { VcsChangeRequestPartialError, VcsConflictError } from "@/lib/vcs";
 import { splitRequirement } from "@/lib/write/split";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -84,6 +84,15 @@ describe("splitRequirement", () => {
     const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
     expect(results[0].result).toMatchObject({ ok: false, code: "partial" });
     expect(f.branches.size).toBe(2);
+  });
+
+  it("treats the PR as existing when a post-create step fails", async () => {
+    const f = setup();
+    f.failNext("createChangeRequest", new VcsChangeRequestPartialError("labels failed", { id: "9", url: "https://x/pull/9" } as never));
+    const { results } = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] });
+    expect(results[0].result).toMatchObject({ ok: false, code: "partial" });
+    expect(results[0].result.links.map((l) => l.url)).toContain("https://x/pull/9");
+    expect(f.callsOf("deleteBranch")).toHaveLength(0);
   });
 
   it("rejects non-accepted REQ", async () => {

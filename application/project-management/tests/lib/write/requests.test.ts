@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VcsConflictError, VcsProtectedError } from "@/lib/vcs";
+import { VcsChangeRequestPartialError, VcsConflictError, VcsProtectedError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -8,6 +8,36 @@ const setup = (roles: string[], extra: Record<string, string> = {}) =>
   createFakeVcs({
     files: { "docs/members.md": membersFile({ kim: roles }), "docs/requirements/REQ-001.md": REQ1, ...extra },
   });
+
+describe("createRequest partial outcomes", () => {
+  it("keeps the branch and links the PR when the PR exists but a later step (labels) fails", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    f.failNext("createChangeRequest", new VcsChangeRequestPartialError("labels failed", { id: "9", url: "https://x/pull/9" } as never));
+    const r = await createRequest(f.client, (await f.state())!, { title: "t", body: "b" });
+    expect(r).toMatchObject({ ok: false, code: "partial" });
+    expect(r.links.map((l) => l.url)).toContain("https://x/pull/9");
+    expect(f.branches.size).toBe(2);
+    expect(f.callsOf("deleteBranch")).toHaveLength(0);
+  });
+
+  it("keeps the branch when the Issue already points at it and the PR step fails", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    f.failNext("createChangeRequest", new Error("boom"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "t", body: "b" });
+    expect(r).toMatchObject({ ok: false, code: "partial" });
+    expect(f.branches.size).toBe(2);
+    expect(r.links.map((l) => l.label)).toEqual(expect.arrayContaining(["Issue"]));
+  });
+
+  it("returns a plain failure (no 'links below' promise) when Issue creation fails and the branch is deleted", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    f.failNext("createConversation", new Error("boom"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "t", body: "b" });
+    expect(r).toMatchObject({ ok: false, links: [] });
+    expect(r.message).not.toContain("아래 링크");
+    expect([...f.branches.keys()]).toEqual(["main"]);
+  });
+});
 
 describe("createRequest orphan cleanup", () => {
   it("deletes the branch when the first commit fails and no PR exists", async () => {
@@ -81,15 +111,15 @@ describe("createRequest", () => {
     expect(f.callsOf("createBranch")).toHaveLength(0);
   });
 
-  it("partial failure returns created links", async () => {
+  it("partial failure keeps the branch the Issue points at and returns links", async () => {
     const f = setup(["client"]);
     f.failNext("createChangeRequest", new Error("boom"));
     const r = await createRequest(f.client, (await f.state())!, { title: "Partial", body: "b" });
     expect(r).toMatchObject({ ok: false, code: "partial" });
     const issue = [...f.issues.values()][0];
     expect(r.links.map((l) => l.url)).toContain(issue.url);
-    expect(r.links.some((l) => l.url.includes("/tree/"))).toBe(false);
-    expect([...f.branches.keys()]).toEqual(["main"]);
+    expect(r.links.some((l) => l.url.includes("/tree/"))).toBe(true);
+    expect(f.branches.size).toBe(2);
   });
 
   it("gives up after three conflicting attempts and leaves no branch", async () => {

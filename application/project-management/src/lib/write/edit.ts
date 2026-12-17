@@ -1,6 +1,6 @@
 import { can } from "@/lib/pm/permissions";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import {
   discardBranch,
   branchLink,
@@ -12,7 +12,7 @@ import {
   validateTitleBody,
   type RepoState,
 } from "./context";
-import { forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export async function editDocument(
   vcs: VcsClient,
@@ -85,6 +85,15 @@ export async function editDocument(
     });
     return { ok: true, message: `${id} 수정 요청을 만들었습니다`, links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
+    if (e instanceof VcsChangeRequestPartialError) {
+      console.error("editDocument partial failure", e);
+      return {
+        ok: false,
+        code: "partial",
+        message: PARTIAL_MESSAGE("수정 요청"),
+        links: [{ label: "PR", url: e.changeRequest.url }],
+      };
+    }
     if (newBranch) {
       await discardBranch(vcs, ref, newBranch, repo.defaultBranch);
       links = [];

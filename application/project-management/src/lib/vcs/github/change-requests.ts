@@ -1,5 +1,7 @@
 import { githubFetch } from "@/lib/vcs/github/http";
 import {
+  VcsAuthError,
+  VcsChangeRequestPartialError,
   VcsConflictError,
   VcsForbiddenError,
   VcsMergeConflictError,
@@ -74,13 +76,19 @@ export async function createChangeRequest(
     body: { head: input.head, base: input.base, title: input.title, body: input.body },
   });
   if (!created.data) throw new Error("GitHub returned no change request");
+  const withLabels = { ...created.data, labels: input.labels.map((name) => ({ name })) };
   if (input.labels.length > 0) {
-    await githubFetch(token, `${base}/issues/${created.data.number}/labels`, {
-      method: "POST",
-      body: { labels: input.labels },
-    });
+    try {
+      await githubFetch(token, `${base}/issues/${created.data.number}/labels`, {
+        method: "POST",
+        body: { labels: input.labels },
+      });
+    } catch (e) {
+      if (e instanceof VcsAuthError) throw e;
+      throw new VcsChangeRequestPartialError("라벨 부착 실패", await toChangeRequest(token, repo, { ...created.data, labels: [] }));
+    }
   }
-  return toChangeRequest(token, repo, { ...created.data, labels: input.labels.map((name) => ({ name })) });
+  return toChangeRequest(token, repo, withLabels);
 }
 
 export async function getChangeRequest(token: string, repo: RepoRef, id: string): Promise<ChangeRequest | null> {

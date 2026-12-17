@@ -6,7 +6,7 @@ import { decide, type Verdict } from "@/lib/write/decide";
 import { editDocument } from "@/lib/write/edit";
 import { loadRepoState, type RepoState } from "@/lib/write/context";
 import { invalid, type WriteResult } from "@/lib/write/result";
-import { revalidateRepoLayout } from "@/lib/write/revalidate";
+import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import type { VcsClient } from "@/lib/vcs";
 
@@ -33,7 +33,7 @@ async function withState(
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return fn(vcs, state);
   });
-  if (result.ok) revalidateRepoLayout();
+  if (wroteSomething(result)) revalidateRepoLayout();
   return result;
 }
 
