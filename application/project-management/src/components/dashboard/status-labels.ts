@@ -20,6 +20,7 @@ import {
 import type { Tone } from "@/components/shared/status-badge";
 import type { TagState } from "@/lib/pm/view";
 import type { MemberState } from "@/lib/pm/members";
+import type { ReviewBadge } from "@/lib/pm/review";
 
 export interface StatusLabel {
   label: string;
@@ -44,6 +45,14 @@ export const MEMBER_LABEL: Record<MemberState, StatusLabel> = {
   active: { label: "활성", tone: "success", icon: CircleCheck },
   "role-required": { label: "역할 지정 필요", tone: "warning", icon: UserCog },
   "no-access": { label: "접근 불가", tone: "danger", icon: Ban },
+};
+
+export const REVIEW_BADGE_LABEL: Record<Exclude<ReviewBadge, null>, StatusLabel> = {
+  "in-review": { label: "검토 중", tone: "warning", icon: Clock },
+  "changes-requested": { label: "수정 요청", tone: "danger", icon: Pencil },
+  "approved-pending-merge": { label: "승인됨 · 병합 대기", tone: "info", icon: CircleCheck },
+  "change-in-review": { label: "변경 검토 중", tone: "info", icon: Eye },
+  "approval-stale": { label: "마지막 변경 전에 승인됨", tone: "warning", icon: Clock },
 };
 
 export const STATUS_LABEL: Record<string, StatusLabel> = {

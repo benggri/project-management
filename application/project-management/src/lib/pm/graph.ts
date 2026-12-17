@@ -1,5 +1,6 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { resolveLink } from "@/lib/pm/okf";
+import { reviewBadge } from "@/lib/pm/review";
 
 export interface DocGraph {
   docs: ParsedDoc[];
@@ -37,6 +38,9 @@ export interface TraceRow {
 
 export interface Summary {
   req: number;
+  reqDraft: number;
+  reqRejected: number;
+  staleApproved: number;
   fr: number;
   nfr: number;
   approved: number;
@@ -161,7 +165,10 @@ export function summarize(g: DocGraph): Summary {
   const count = (pred: (d: ParsedDoc) => boolean) => g.docs.filter(pred).length;
   const tests = g.docs.filter((d) => d.type === "test");
   return {
-    req: count((d) => d.type === "requirement"),
+    req: count((d) => d.type === "requirement" && d.status !== "rejected"),
+    reqDraft: count((d) => d.type === "requirement" && d.status === "draft"),
+    reqRejected: count((d) => d.type === "requirement" && d.status === "rejected"),
+    staleApproved: count((d) => isRequirement(d) && reviewBadge(d) === "approval-stale"),
     fr: count((d) => d.type === "functional-requirement"),
     nfr: count((d) => d.type === "non-functional-requirement"),
     approved: count((d) => isRequirement(d) && d.status === "approved"),

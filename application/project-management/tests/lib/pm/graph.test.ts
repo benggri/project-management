@@ -64,8 +64,21 @@ describe("doc graph", () => {
 
   it("summarize counts", () => {
     expect(summarize(g)).toEqual({
-      req: 1, fr: 1, nfr: 1, approved: 1, tasks: 2, testsPassed: 1, testsTotal: 2, released: 0,
+      req: 1, reqDraft: 0, reqRejected: 0, staleApproved: 0, fr: 1, nfr: 1, approved: 1, tasks: 2, testsPassed: 1, testsTotal: 2, released: 0,
     });
+  });
+
+  it("summarize excludes rejected REQ and counts draft", () => {
+    const s = summarize(
+      buildGraph(
+        parse({
+          "docs/requirements/REQ-001.md": "---\ntype: requirement\nx-pm-status: draft\n---\n",
+          "docs/requirements/REQ-002.md": "---\ntype: requirement\nx-pm-status: rejected\n---\n",
+          "docs/requirements/REQ-003.md": "---\ntype: requirement\nx-pm-status: accepted\n---\n",
+        }),
+      ),
+    );
+    expect(s).toMatchObject({ req: 2, reqDraft: 1, reqRejected: 1 });
   });
 
   it("warns on duplicate document ids naming both paths (first wins)", () => {

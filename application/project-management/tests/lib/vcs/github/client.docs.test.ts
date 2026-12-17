@@ -14,7 +14,7 @@ interface Mock {
 function mockRepo(
   repo: { owner: string; name: string },
   tree: { path: string; type: string }[],
-  opts: { sha?: string; truncated?: boolean } = {},
+  opts: { sha?: string; truncated?: boolean; pulls?: () => unknown[] } = {},
 ): Mock {
   const sha = opts.sha ?? "sha1";
   const calls: Mock = { trees: 0, queries: [] };
@@ -27,8 +27,12 @@ function mockRepo(
     }),
     http.post(`${API}/graphql`, async ({ request }) => {
       const { query } = (await request.json()) as { query: string };
-      calls.queries.push(query);
       const repository: Record<string, unknown> = {};
+      if (query.includes("pullRequests(")) {
+        if (opts.pulls) repository.pullRequests = { nodes: opts.pulls() };
+        return HttpResponse.json({ data: { repository } });
+      }
+      calls.queries.push(query);
       for (const m of query.matchAll(/(f\d+): object\(expression:("(?:[^"\\]|\\.)*")\)/g)) {
         const expr = JSON.parse(m[2]) as string;
         repository[m[1]] = { text: `body of ${expr.slice(expr.indexOf(":") + 1)}` };
@@ -53,6 +57,7 @@ describe("github client: readDocs", () => {
       commitSha: "sha1",
       docs: [{ path: "docs/a.md", content: "body of docs/a.md" }],
       truncated: false,
+      changeRequests: [],
     });
     expect(calls.queries).toHaveLength(1);
     expect(calls.queries[0]).toContain('"sha1:docs/a.md"');
@@ -97,7 +102,7 @@ describe("github client: readDocs", () => {
     const repo = { owner: "acme", name: "nodocs" };
     const calls = mockRepo(repo, [{ path: "src/b.md", type: "blob" }]);
     const snap = await createGithubClient("t-docs-5").readDocs(repo, "feat/x");
-    expect(snap).toEqual({ commitSha: "sha1", docs: [], truncated: false });
+    expect(snap).toEqual({ commitSha: "sha1", docs: [], truncated: false, changeRequests: [] });
     expect(calls.queries).toHaveLength(0);
   });
 
@@ -110,6 +115,7 @@ describe("github client: readDocs", () => {
       commitSha: null,
       docs: [],
       truncated: false,
+      changeRequests: [],
     });
   });
 
@@ -143,6 +149,7 @@ describe("github client: readDocs", () => {
       commitSha: null,
       docs: [],
       truncated: false,
+      changeRequests: [],
     });
     await expect(createGithubClient("t-docs-8c").readDocs(repo, "feat/x")).rejects.toBeInstanceOf(
       VcsForbiddenError,
@@ -200,6 +207,80 @@ describe("github client: readDocs", () => {
       commitSha: null,
       docs: [],
       truncated: false,
+      changeRequests: [],
+    });
+  });
+
+  describe("open change requests", () => {
+    const pull = (head: string, files: { path: string; changeType?: string }[], totalCount = files.length) => ({
+      number: 7,
+      url: "https://github.com/acme/prs/pull/7",
+      title: "FR 추가",
+      body: "본문",
+      headRefName: "pm/fr-002-abcd",
+      headRefOid: head,
+      baseRefName: "feat/x",
+      author: { login: "kim" },
+      labels: { nodes: [{ name: "pm:requirement" }] },
+      files: { totalCount, nodes: files },
+      mergeable: "CONFLICTING",
+      createdAt: "2026-12-17T00:00:00Z",
+      updatedAt: "2026-12-17T01:00:00Z",
+    });
+
+    it("readDocs includes open pm change request docs in same blob batch", async () => {
+      const repo = { owner: "acme", name: "prs" };
+      const calls = mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [
+          pull("headA", [
+            { path: "docs/b.md", changeType: "ADDED" },
+            { path: "docs/gone.md", changeType: "DELETED" },
+            { path: "src/x.md", changeType: "ADDED" },
+          ]),
+        ],
+      });
+      const snap = await createGithubClient("t-docs-pr-1").readDocs(repo, "feat/x");
+      expect(calls.queries).toHaveLength(1);
+      expect(calls.queries[0]).toContain('"sha1:docs/a.md"');
+      expect(calls.queries[0]).toContain('"headA:docs/b.md"');
+      expect(calls.queries[0]).not.toContain("gone.md");
+      expect(calls.queries[0]).not.toContain("src/x.md");
+      expect(snap.docs).toEqual([{ path: "docs/a.md", content: "body of docs/a.md" }]);
+      expect(snap.changeRequests).toHaveLength(1);
+      const [cr] = snap.changeRequests;
+      expect(cr.docs).toEqual([{ path: "docs/b.md", content: "body of docs/b.md" }]);
+      expect(cr.filesTruncated).toBe(false);
+      expect(cr.changeRequest).toMatchObject({
+        id: "7", state: "open", headSha: "headA", headBranch: "pm/fr-002-abcd", baseBranch: "feat/x",
+        author: "kim", labels: ["pm:requirement"], mergeable: false,
+        changedPaths: ["docs/b.md", "docs/gone.md", "src/x.md"],
+      });
+    });
+
+    it("memo key changes when change request head moves", async () => {
+      const repo = { owner: "acme", name: "prs-memo" };
+      let head = "h1";
+      const calls = mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [pull(head, [{ path: "docs/b.md" }])],
+      });
+      const c = createGithubClient("t-docs-pr-2");
+      await c.readDocs(repo, "feat/x");
+      await c.readDocs(repo, "feat/x");
+      expect(calls.queries).toHaveLength(1);
+      head = "h2";
+      const moved = await c.readDocs(repo, "feat/x");
+      expect(calls.queries).toHaveLength(2);
+      expect(calls.queries[1]).toContain('"h2:docs/b.md"');
+      expect(moved.changeRequests[0].changeRequest.headSha).toBe("h2");
+    });
+
+    it("flags filesTruncated over 20", async () => {
+      const repo = { owner: "acme", name: "prs-trunc" };
+      mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [pull("h1", [{ path: "docs/b.md" }], 21)],
+      });
+      const snap = await createGithubClient("t-docs-pr-3").readDocs(repo, "feat/x");
+      expect(snap.changeRequests[0].filesTruncated).toBe(true);
     });
   });
 });

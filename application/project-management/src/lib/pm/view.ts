@@ -1,5 +1,6 @@
 import { compareIds } from "@/lib/pm/compare";
 import type { Summary, TraceRow } from "@/lib/pm/graph";
+import { reviewBadge, type ReviewBadge } from "@/lib/pm/review";
 
 export type TagState = "found" | "missing" | "unknown";
 
@@ -10,6 +11,8 @@ export interface TraceView {
   path: string;
   kind: "fr" | "nfr";
   approved: boolean;
+  review: { id: string; url: string } | null;
+  badge: ReviewBadge;
   req: string | null;
   tasks: { done: number; total: number };
   tests: { passed: number; failed: number; total: number };
@@ -35,6 +38,10 @@ export function toTraceViews(rows: TraceRow[]): TraceView[] {
     path: r.requirement.path,
     kind: r.requirement.type === "non-functional-requirement" ? "nfr" : "fr",
     approved: r.approved,
+    review: r.requirement.review
+      ? { id: r.requirement.review.changeRequestId, url: r.requirement.review.url }
+      : null,
+    badge: reviewBadge(r.requirement),
     req: r.req ? (r.req.id ?? r.req.path) : null,
     tasks: { done: r.tasks.done, total: r.tasks.total },
     tests: { passed: r.tests.passed, failed: r.tests.failed, total: r.tests.total },
@@ -78,7 +85,7 @@ export interface Attention {
 
 export function attention(summary: Summary, views: TraceView[], warningCount: number, truncated: boolean): Attention {
   return {
-    pendingApproval: Math.max(0, summary.fr + summary.nfr - summary.approved),
+    pendingApproval: Math.max(0, summary.fr + summary.nfr - summary.approved) + summary.staleApproved,
     failedTests: views.reduce((n, v) => n + v.tests.failed, 0),
     warnings: warningCount + (truncated ? 1 : 0),
   };

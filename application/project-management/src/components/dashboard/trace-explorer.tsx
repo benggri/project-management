@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
-import { APPROVAL_LABEL, TAG_LABEL, failedLabel } from "@/components/dashboard/status-labels";
+import { APPROVAL_LABEL, REVIEW_BADGE_LABEL, TAG_LABEL, failedLabel } from "@/components/dashboard/status-labels";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { ProgressMeter } from "@/components/shared/progress-meter";
 import { StateMessage } from "@/components/shared/state-message";
@@ -44,7 +45,7 @@ const ROW_HEIGHT = 64;
 const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
   (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
-const COLUMNS: DataGridColumnDef<TraceView>[] = [
+const makeColumns = (repoPath: string): DataGridColumnDef<TraceView>[] => [
   {
     id: "requirement",
     size: 280,
@@ -83,10 +84,23 @@ const COLUMNS: DataGridColumnDef<TraceView>[] = [
     accessorFn: (v) => v.approved,
     cell: ({ row: { original: v } }) => {
       const a = APPROVAL_LABEL[v.approved ? "approved" : "pending"];
-      return (
-        <StatusBadge tone={a.tone} icon={a.icon}>
-          {a.label}
+      const rb = v.badge ? REVIEW_BADGE_LABEL[v.badge] : null;
+      const badge = rb ? (
+        <StatusBadge tone={rb.tone} icon={rb.icon}>
+          {rb.label}
         </StatusBadge>
+      ) : null;
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge tone={a.tone} icon={a.icon}>
+            {a.label}
+          </StatusBadge>
+          {badge && v.review ? (
+            <Link href={`/repos/${repoPath}/reviews/${encodeURIComponent(v.review.id)}`}>{badge}</Link>
+          ) : (
+            badge
+          )}
+        </div>
       );
     },
   },
@@ -168,15 +182,18 @@ const getRowId = (v: TraceView) => v.key;
 
 export function TraceExplorer({
   views,
+  repoPath,
   filter,
   onFilterChange,
 }: {
   views: TraceView[];
+  repoPath: string;
   filter: TraceFilter;
   onFilterChange: (f: TraceFilter) => void;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
 
+  const columns = useMemo(() => makeColumns(repoPath), [repoPath]);
   const shown = useMemo(() => filterTraces(views, filter), [views, filter]);
   const active = isFilterActive(filter);
   const reset = () => onFilterChange(EMPTY_FILTER);
@@ -265,7 +282,7 @@ export function TraceExplorer({
               gridId="trace"
               label="추적표"
               data={shown}
-              columns={COLUMNS}
+              columns={columns}
               getRowId={getRowId}
               sorting={sorting}
               onSortingChange={setSorting}

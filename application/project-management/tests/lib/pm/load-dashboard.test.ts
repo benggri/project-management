@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
-import { VcsAuthError, VcsForbiddenError, type Permission, type RepoSummary, type VcsClient } from "@/lib/vcs/types";
+import { VcsAuthError, VcsForbiddenError, type DocsSnapshot, type Permission, type RepoSummary, type VcsClient } from "@/lib/vcs/types";
 
 const ref = { owner: "o", name: "r" };
 const repo = (permission: Permission): RepoSummary => ({
@@ -15,13 +15,17 @@ const docs = [
   { path: "docs/members.md", content: "---\ntype: members\nx-pm-members:\n  - login: ghost\n    roles: [qa]\n---\n" },
 ];
 
-function fake(permission: Permission | null, snapshotDocs = docs): VcsClient {
+function fake(
+  permission: Permission | null,
+  snapshotDocs = docs,
+  changeRequests: DocsSnapshot["changeRequests"] = [],
+): VcsClient {
   return {
     getViewer: vi.fn(),
     listRepositories: vi.fn(),
     getRepository: vi.fn(async () => (permission ? repo(permission) : null)),
     listMembers: vi.fn(async () => [{ login: "kim", avatarUrl: "a", permission: "write" as const }]),
-    readDocs: vi.fn(async () => ({ commitSha: "x", docs: snapshotDocs, truncated: false })),
+    readDocs: vi.fn(async () => ({ commitSha: "x", docs: snapshotDocs, truncated: false, changeRequests })),
     tagExists: vi.fn(async () => true),
     listCommitDates: vi.fn(async () => ({ dates: [], truncated: false })),
     getBranchHead: vi.fn(),
@@ -67,6 +71,30 @@ describe("loadDashboard", () => {
     expect(r.commitSha).toBe("x");
     expect(Number.isNaN(Date.parse(r.fetchedAt))).toBe(false);
     expect(new Date(r.fetchedAt).toISOString()).toBe(r.fetchedAt);
+  });
+
+  it("counts stale approvals as pending and merges open change requests", async () => {
+    const stale = {
+      path: "docs/requirements/functional/FR-002.md",
+      content: '---\ntype: functional-requirement\nx-pm-status: approved\nx-pm-review:\n  body-hash: "sha256:0"\n---\n# 오래됨\n',
+    };
+    const inReview = {
+      path: "docs/requirements/functional/FR-003.md",
+      content: "---\ntype: functional-requirement\nx-pm-status: in-review\n---\n# 새 문서\n",
+    };
+    const changeRequest = {
+      id: "5", url: "https://x/pr/5", title: "t", body: "", state: "open" as const, baseBranch: "main",
+      headBranch: "pm/fr-003-abcd", headSha: "h5", author: "a", labels: ["pm:requirement"],
+      changedPaths: [inReview.path], mergeable: true, createdAt: "", updatedAt: "",
+    };
+    const r = await loadDashboard(
+      fake("read", [...docs, stale], [{ changeRequest, docs: [inReview], filesTruncated: false }]),
+      ref,
+    );
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.summary).toMatchObject({ fr: 3, approved: 2, staleApproved: 1 });
+    const row = r.rows.find((x) => x.requirement.path === inReview.path);
+    expect(row?.requirement.review).toMatchObject({ changeRequestId: "5", isNew: true });
   });
 
   it("includes chart aggregates and work items", async () => {

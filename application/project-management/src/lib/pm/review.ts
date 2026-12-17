@@ -1,0 +1,83 @@
+import { bodyHash } from "@/lib/pm/okf-write";
+import type { DocReview, ParsedDoc } from "@/lib/pm/okf";
+import type { ChangeRequest } from "@/lib/vcs/types";
+
+export interface OpenChangeRequestParsed {
+  changeRequest: ChangeRequest;
+  docs: ParsedDoc[];
+  filesTruncated?: boolean;
+}
+
+export function mergeOpenChangeRequests(
+  main: ParsedDoc[],
+  open: OpenChangeRequestParsed[],
+): { docs: ParsedDoc[]; warnings: { path: string; message: string }[] } {
+  const warnings: { path: string; message: string }[] = [];
+  const claimed = new Map<string, { doc: ParsedDoc; changeRequest: ChangeRequest; ids: string[] }>();
+
+  for (const { changeRequest, docs, filesTruncated } of open) {
+    if (filesTruncated) {
+      warnings.push({
+        path: "",
+        message: `변경 요청 #${changeRequest.id}의 파일이 20개를 넘어 일부만 읽었습니다`,
+      });
+    }
+    for (const doc of docs) {
+      const hit = claimed.get(doc.path);
+      if (hit) hit.ids.push(changeRequest.id);
+      else claimed.set(doc.path, { doc, changeRequest, ids: [changeRequest.id] });
+    }
+  }
+
+  for (const [path, { ids }] of claimed) {
+    if (ids.length > 1) {
+      warnings.push({
+        path,
+        message: `여러 변경 요청이 같은 문서를 수정 중: ${ids.map((id) => `#${id}`).join(", ")}`,
+      });
+    }
+  }
+
+  const reviewOf = (cr: ChangeRequest, isNew: boolean): DocReview => ({
+    changeRequestId: cr.id,
+    url: cr.url,
+    isNew,
+    headSha: cr.headSha,
+  });
+
+  const mainPaths = new Set(main.map((d) => d.path));
+  const docs: ParsedDoc[] = main.map((d) => {
+    const hit = claimed.get(d.path);
+    return hit ? { ...d, review: reviewOf(hit.changeRequest, false) } : d;
+  });
+  for (const [path, { doc, changeRequest }] of claimed) {
+    if (!mainPaths.has(path)) docs.push({ ...doc, review: reviewOf(changeRequest, true) });
+  }
+  return { docs, warnings };
+}
+
+export function isApprovalStale(doc: ParsedDoc): boolean {
+  if (doc.status !== "approved") return false;
+  const review = doc.fields["x-pm-review"];
+  if (review === null || typeof review !== "object" || Array.isArray(review)) return false;
+  const hash = (review as Record<string, unknown>)["body-hash"];
+  return typeof hash === "string" && hash !== bodyHash(doc.body);
+}
+
+export type ReviewBadge =
+  | "in-review"
+  | "changes-requested"
+  | "approved-pending-merge"
+  | "change-in-review"
+  | "approval-stale"
+  | null;
+
+export function reviewBadge(doc: ParsedDoc): ReviewBadge {
+  if (doc.review) {
+    if (!doc.review.isNew) return "change-in-review";
+    if (doc.status === "approved") return "approved-pending-merge";
+    if (doc.status === "changes-requested") return "changes-requested";
+    return "in-review";
+  }
+  return isApprovalStale(doc) ? "approval-stale" : null;
+}

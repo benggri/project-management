@@ -4,7 +4,11 @@ import type { Summary } from "@/lib/pm/graph";
 
 export function PipelineCards({ summary: s }: { summary: Summary }) {
   const cards = [
-    { label: "REQ", value: `${s.req}`, note: "상위 요구" },
+    {
+      label: "REQ",
+      value: `${s.req}`,
+      note: ["상위 요구", `검토 중 ${s.reqDraft}`, ...(s.reqRejected > 0 ? [`반려 ${s.reqRejected}`] : [])].join(" · "),
+    },
     { label: "요구사항", value: `FR ${s.fr} · NFR ${s.nfr}`, note: "기능·비기능" },
     { label: "승인", value: `${s.approved}/${s.fr + s.nfr}`, note: "승인된 요구사항" },
     { label: "Task", value: `${s.tasks}`, note: "작업 문서" },

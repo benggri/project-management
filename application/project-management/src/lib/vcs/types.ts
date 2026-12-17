@@ -30,10 +30,19 @@ export interface RawDoc {
   content: string;
 }
 
+export const PM_LABELS = ["pm:request", "pm:requirement", "pm:members", "pm:init", "pm:direct"] as const;
+
+export interface OpenChangeRequestDocs {
+  changeRequest: ChangeRequest;
+  docs: RawDoc[];
+  filesTruncated: boolean;
+}
+
 export interface DocsSnapshot {
   commitSha: string | null;
   docs: RawDoc[];
   truncated: boolean;
+  changeRequests: OpenChangeRequestDocs[];
 }
 
 export interface TokenSet {

@@ -15,6 +15,13 @@ export type DocType =
   | "members"
   | "index";
 
+export interface DocReview {
+  changeRequestId: string;
+  url: string;
+  isNew: boolean;
+  headSha: string;
+}
+
 export interface ParsedDoc {
   path: string;
   id: string | null;
@@ -24,6 +31,7 @@ export interface ParsedDoc {
   fields: Record<string, unknown>;
   body: string;
   warnings: string[];
+  review?: DocReview;
 }
 
 export const STATUSES: Record<string, readonly string[]> = {

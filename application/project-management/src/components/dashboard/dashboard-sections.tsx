@@ -8,6 +8,7 @@ import { EMPTY_FILTER, type Attention, type TraceFilter, type TraceView } from "
 
 export function DashboardSections({
   views,
+  repoPath,
   attention,
   workCount,
   memberCount,
@@ -15,6 +16,7 @@ export function DashboardSections({
   work,
 }: {
   views: TraceView[];
+  repoPath: string;
   attention: Attention;
   workCount: number;
   memberCount: number | null;
@@ -34,7 +36,7 @@ export function DashboardSections({
       <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-14 flex-col gap-3">
         {charts}
       </section>
-      <TraceExplorer views={views} filter={filter} onFilterChange={setFilter} />
+      <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} />
       <section id="work" aria-labelledby="work-heading" className="flex scroll-mt-14 flex-col gap-3">
         {work}
       </section>

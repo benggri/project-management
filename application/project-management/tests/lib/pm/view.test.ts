@@ -15,7 +15,7 @@ const row = (o: Partial<TraceRow> = {}, d: Partial<ParsedDoc> = {}): TraceRow =>
   tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 }, releases: [], ...o,
 });
 const view = (o: Partial<TraceView> = {}): TraceView => ({
-  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, req: null,
+  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null,
   tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], ...o,
 });
 
@@ -84,10 +84,11 @@ describe("isFilterActive", () => {
 });
 
 describe("attention", () => {
-  const summary = { req: 0, fr: 2, nfr: 1, approved: 1, tasks: 0, testsPassed: 0, testsTotal: 0, released: 0 };
+  const summary = { req: 0, reqDraft: 0, reqRejected: 0, staleApproved: 0, fr: 2, nfr: 1, approved: 1, tasks: 0, testsPassed: 0, testsTotal: 0, released: 0 };
   it("counts pending, failed and warnings", () => {
     const vs = [view({ tests: { passed: 0, failed: 2, total: 2 } }), view({ tests: { passed: 0, failed: 1, total: 1 } })];
     expect(attention(summary, vs, 3, true)).toEqual({ pendingApproval: 2, failedTests: 3, warnings: 4 });
+    expect(attention({ ...summary, staleApproved: 2 }, [], 0, false).pendingApproval).toBe(4);
     expect(attention({ ...summary, approved: 5 }, [], 0, false)).toEqual({ pendingApproval: 0, failedTests: 0, warnings: 0 });
   });
 });

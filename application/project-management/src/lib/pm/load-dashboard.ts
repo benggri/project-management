@@ -2,6 +2,7 @@ import { buildChartData, type ChartData } from "@/lib/pm/charts";
 import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
+import { mergeOpenChangeRequests } from "@/lib/pm/review";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
   VcsAuthError,
@@ -46,9 +47,18 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   }
   if (snapshot.docs.length === 0) return { kind: "empty", repo };
 
-  const parsed = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
+  const mainDocs = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
+  const merged = mergeOpenChangeRequests(
+    mainDocs,
+    snapshot.changeRequests.map((cr) => ({
+      changeRequest: cr.changeRequest,
+      docs: cr.docs.flatMap((raw) => parseDocument(raw) ?? []),
+      filesTruncated: cr.filesTruncated,
+    })),
+  );
+  const parsed = merged.docs;
   const graph = buildGraph(parsed);
-  const warnings = [...graph.warnings];
+  const warnings = [...graph.warnings, ...merged.warnings];
 
   const membersDoc: ParsedDoc | undefined =
     graph.byPath.get(MEMBERS_PATH) ?? parsed.find((d) => d.type === "members");

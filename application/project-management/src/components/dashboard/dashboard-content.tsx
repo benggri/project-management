@@ -75,6 +75,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
       <PipelineCards summary={result.summary} />
       <DashboardSections
         views={views}
+        repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
         attention={attention(result.summary, views, result.warnings.length, result.truncated)}
         workCount={result.work.length}
         memberCount={result.members ? result.members.length : null}
