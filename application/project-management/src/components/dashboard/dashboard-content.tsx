@@ -70,14 +70,14 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
           action={
             <>
               <SkeletonOffer
-        owner={owner}
-        repo={repo}
-        init={result.ops.init.map((c) => ({ id: c.id, url: c.url }))}
-        offer={result.skeleton.offer}
-        decision={skeletonDecision(result.repo.permission, result.commitSha)}
-        action={initSkeletonAction}
-        variant="empty"
-      />
+                owner={owner}
+                repo={repo}
+                init={result.ops.init.map((c) => ({ id: c.id, url: c.url }))}
+                offer={result.skeleton.offer}
+                decision={skeletonDecision(result.repo.permission, result.commitSha)}
+                action={initSkeletonAction}
+                variant="empty"
+              />
               {backToList}
             </>
           }
