@@ -36,7 +36,7 @@ export async function readDocs(
     token,
     `${base}/ref/heads/${encodedBranch}`,
   );
-  if (ref.status === 404 || !ref.data) return { commitSha: null, docs: [], truncated: false };
+  if (ref.status === 404 || ref.status === 409 || !ref.data) return { commitSha: null, docs: [], truncated: false };
   const sha = ref.data.object.sha;
 
   const key = `${repo.owner}/${repo.name}@${sha}`;

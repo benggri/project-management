@@ -147,4 +147,17 @@ describe("githubGraphql", () => {
     expect(await githubGraphql("t", "good")).toEqual({ x: 1 });
     await expect(githubGraphql("t", "bad")).rejects.toThrow(/boom/);
   });
+
+  it("does not store /git/trees/ responses in the ETag cache", async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/repos/o/r/git/trees/abc`, ({ request }) => {
+        seen.push(request.headers.get("if-none-match"));
+        return HttpResponse.json({ tree: [] }, { headers: { ETag: '"tree"' } });
+      }),
+    );
+    await githubFetch("tok-tree", "/repos/o/r/git/trees/abc?recursive=1");
+    await githubFetch("tok-tree", "/repos/o/r/git/trees/abc?recursive=1");
+    expect(seen).toEqual([null, null]);
+  });
 });

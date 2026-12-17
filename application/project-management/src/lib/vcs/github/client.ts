@@ -42,7 +42,8 @@ async function paginate<T>(token: string, first: string, maxPages: number): Prom
   let path: string | null = first;
   for (let page = 0; path && page < maxPages; page++) {
     const res: Awaited<ReturnType<typeof githubFetch<T[]>>> = await githubFetch<T[]>(token, path);
-    if (res.status === 404 || !res.data) break;
+    if (res.status === 404 && page > 0) break;
+    if (!res.data) throw new Error(`GitHub resource not found: ${path}`);
     items.push(...res.data);
     path = nextPath(res.link);
   }

@@ -189,4 +189,17 @@ describe("github client: readDocs", () => {
     expect(full.docs).toHaveLength(2);
     expect(ok.queries).toHaveLength(1);
   });
+
+  it("treats 409 (empty repository) as an empty snapshot", async () => {
+    server.use(
+      http.get(`${API}/repos/acme/empty/git/ref/heads/main`, () =>
+        HttpResponse.json({ message: "Git Repository is empty." }, { status: 409 }),
+      ),
+    );
+    expect(await createGithubClient("t-empty").readDocs({ owner: "acme", name: "empty" }, "main")).toEqual({
+      commitSha: null,
+      docs: [],
+      truncated: false,
+    });
+  });
 });

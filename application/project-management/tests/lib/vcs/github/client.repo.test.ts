@@ -128,6 +128,13 @@ describe("github client: repository, members, tags", () => {
     expect(await createGithubClient("t-origin").listMembers(repo)).toHaveLength(1);
   });
 
+  it("listMembers throws when the first page is 404", async () => {
+    server.use(
+      http.get(`${API}/repos/acme/app/collaborators`, () => new HttpResponse(null, { status: 404 })),
+    );
+    await expect(createGithubClient("t-m404").listMembers(repo)).rejects.toThrow();
+  });
+
   it("listMembers throws VcsForbiddenError on 403", async () => {
     server.use(
       http.get(`${API}/repos/acme/app/collaborators`, () => new HttpResponse(null, { status: 403 })),

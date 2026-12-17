@@ -60,12 +60,15 @@ export async function githubFetch<T>(
   if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
   if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
   if (res.status === 404) return { status: 404, data: null, link: null };
+  // 커밋이 없는 빈 저장소는 git ref/tree 조회에서 409를 반환한다.
+  if (res.status === 409 && path.includes("/git/")) return { status: 409, data: null, link: null };
   if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
 
   const data = (await res.json()) as T;
   const link = res.headers.get("link");
   const etag = res.headers.get("etag");
-  if (isGet) {
+  // 트리 응답은 크고 스냅샷 메모가 이미 재사용을 담당하므로 ETag 캐시에 넣지 않는다.
+  if (isGet && !path.includes("/git/trees/")) {
     if (etag) remember(key, { etag, data, link });
     else cache.delete(key);
   }
