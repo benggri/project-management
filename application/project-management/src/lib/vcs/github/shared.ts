@@ -1,0 +1,50 @@
+import { githubApiUrl } from "@/lib/env";
+import { githubFetch } from "@/lib/vcs/github/http";
+import { toPermission } from "@/lib/vcs/github/permission";
+import type { RepoSummary } from "@/lib/vcs/types";
+
+export interface GhRepo {
+  name: string;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  owner: { login: string };
+  permissions?: Parameters<typeof toPermission>[0];
+}
+
+export function nextPath(link: string | null): string | null {
+  const m = link?.match(/<([^>]+)>\s*;\s*rel="next"/);
+  if (!m) return null;
+  try {
+    const url = new URL(m[1]);
+    const api = new URL(githubApiUrl());
+    if (url.origin !== api.origin) return null;
+    const prefix = api.pathname.replace(/\/+$/, "");
+    const path = url.pathname.startsWith(`${prefix}/`) ? url.pathname.slice(prefix.length) : url.pathname;
+    return path + url.search;
+  } catch {
+    return null;
+  }
+}
+
+export async function paginate<T>(token: string, first: string, maxPages: number): Promise<T[]> {
+  const items: T[] = [];
+  let path: string | null = first;
+  for (let page = 0; path && page < maxPages; page++) {
+    const res: Awaited<ReturnType<typeof githubFetch<T[]>>> = await githubFetch<T[]>(token, path);
+    if (res.status === 404 && page > 0) break;
+    if (!res.data) throw new Error(`GitHub resource not found: ${path}`);
+    items.push(...res.data);
+    path = nextPath(res.link);
+  }
+  return items;
+}
+
+export const toRepoSummary = (r: GhRepo): RepoSummary => ({
+  owner: r.owner.login,
+  name: r.name,
+  fullName: r.full_name,
+  private: r.private,
+  defaultBranch: r.default_branch,
+  permission: toPermission(r.permissions),
+});

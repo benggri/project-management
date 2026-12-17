@@ -1,23 +1,15 @@
-import { githubApiUrl } from "@/lib/env";
 import * as cr from "@/lib/vcs/github/change-requests";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
+import { createRepository, listCreatableOwners } from "@/lib/vcs/github/repos";
+import { nextPath, paginate, toRepoSummary, type GhRepo } from "@/lib/vcs/github/shared";
 import { commitFiles, createBranch, deleteBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
-import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
+import type { Member, RepoRef, VcsClient, VcsUser } from "@/lib/vcs/types";
 
 const MAX_REPO_PAGES = 5;
 const MAX_MEMBER_PAGES = 50;
 const MAX_COMMIT_PAGES = 3;
-
-interface GhRepo {
-  name: string;
-  full_name: string;
-  private: boolean;
-  default_branch: string;
-  owner: { login: string };
-  permissions?: Parameters<typeof toPermission>[0];
-}
 
 interface GhCollaborator {
   login: string;
@@ -31,43 +23,6 @@ interface GhCommit {
 
 const seg = encodeURIComponent;
 const repoPath = (r: RepoRef) => `/repos/${seg(r.owner)}/${seg(r.name)}`;
-
-function nextPath(link: string | null): string | null {
-  const m = link?.match(/<([^>]+)>\s*;\s*rel="next"/);
-  if (!m) return null;
-  try {
-    const url = new URL(m[1]);
-    const api = new URL(githubApiUrl());
-    if (url.origin !== api.origin) return null;
-    const prefix = api.pathname.replace(/\/+$/, "");
-    const path = url.pathname.startsWith(`${prefix}/`) ? url.pathname.slice(prefix.length) : url.pathname;
-    return path + url.search;
-  } catch {
-    return null;
-  }
-}
-
-async function paginate<T>(token: string, first: string, maxPages: number): Promise<T[]> {
-  const items: T[] = [];
-  let path: string | null = first;
-  for (let page = 0; path && page < maxPages; page++) {
-    const res: Awaited<ReturnType<typeof githubFetch<T[]>>> = await githubFetch<T[]>(token, path);
-    if (res.status === 404 && page > 0) break;
-    if (!res.data) throw new Error(`GitHub resource not found: ${path}`);
-    items.push(...res.data);
-    path = nextPath(res.link);
-  }
-  return items;
-}
-
-const toRepoSummary = (r: GhRepo): RepoSummary => ({
-  owner: r.owner.login,
-  name: r.name,
-  fullName: r.full_name,
-  private: r.private,
-  defaultBranch: r.default_branch,
-  permission: toPermission(r.permissions),
-});
 
 export function createGithubClient(token: string): VcsClient {
   return {
@@ -88,6 +43,9 @@ export function createGithubClient(token: string): VcsClient {
       );
       return repos.map(toRepoSummary);
     },
+
+    listCreatableOwners: () => listCreatableOwners(token),
+    createRepository: (input) => createRepository(token, input),
 
     async getRepository(repo) {
       const { status, data } = await githubFetch<GhRepo>(token, repoPath(repo));

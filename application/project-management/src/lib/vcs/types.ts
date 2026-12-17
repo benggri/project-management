@@ -101,8 +101,26 @@ export interface ReviewEntry {
   verdict: "approve" | "request-changes" | "comment";
 }
 
+export interface CreatableOwner {
+  login: string;
+  kind: "user" | "org";
+  // user는 항상 true
+  admin: boolean;
+}
+
+export interface CreateRepositoryInput {
+  owner: CreatableOwner;
+  name: string;
+  description: string;
+  private: boolean;
+}
+
 export interface VcsClient {
   getViewer(): Promise<VcsUser>;
+  // [본인, ...조직(login 오름차순)]
+  listCreatableOwners(): Promise<CreatableOwner[]>;
+  // 기본 브랜치가 생기도록 초기 커밋 포함
+  createRepository(input: CreateRepositoryInput): Promise<RepoSummary>;
   listRepositories(): Promise<RepoSummary[]>;
   // 404 → null
   getRepository(repo: RepoRef): Promise<RepoSummary | null>;

@@ -22,6 +22,8 @@ function fake(
 ): VcsClient {
   return {
     getViewer: vi.fn(),
+    listCreatableOwners: vi.fn(),
+    createRepository: vi.fn(),
     listRepositories: vi.fn(),
     getRepository: vi.fn(async () => (permission ? repo(permission) : null)),
     listMembers: vi.fn(async () => [{ login: "kim", avatarUrl: "a", permission: "write" as const }]),

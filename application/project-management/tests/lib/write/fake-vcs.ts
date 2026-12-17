@@ -4,6 +4,8 @@ import {
   VcsForbiddenError,
   VcsProtectedError,
   type ChangeRequest,
+  type CreatableOwner,
+  type RepoSummary,
   type Conversation,
   type Permission,
   type ReviewEntry,
@@ -46,6 +48,16 @@ export interface FakeOptions {
   protectCommits?: boolean;
   // 병합에 작성자가 아닌 사람의 승인 리뷰가 필요
   requireApproval?: boolean;
+  owners?: CreatableOwner[];
+  // 새로 만든 저장소의 getBranchHead가 null을 이 횟수만큼 준 뒤 sha를 준다
+  headAppearsAfter?: number;
+}
+
+export interface CreatedRepo {
+  summary: RepoSummary;
+  files: Map<string, string>;
+  head: string;
+  nullsLeft: number;
 }
 
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
@@ -67,6 +79,9 @@ export function createFakeVcs(opts: FakeOptions = {}) {
   const issues = new Map<string, FakeIssue>();
   const calls: { method: string; args: unknown[] }[] = [];
   const failures = new Map<string, Error[]>();
+  const createdRepos: CreatedRepo[] = [];
+  const createdOf = (r: { owner: string; name: string }) =>
+    createdRepos.find((c) => c.summary.owner === r.owner && c.summary.name === r.name);
 
   const commit = (files: Map<string, string>) => {
     const sha = `c${++counter}`;
@@ -121,6 +136,22 @@ export function createFakeVcs(opts: FakeOptions = {}) {
 
   const impl: VcsClient = {
     getViewer: async () => ({ login: viewer, name: null, avatarUrl: "" }),
+    listCreatableOwners: async () => opts.owners ?? [{ login: viewer, kind: "user", admin: true }],
+    createRepository: async (input) => {
+      const summary: RepoSummary = {
+        owner: input.owner.login,
+        name: input.name,
+        fullName: `${input.owner.login}/${input.name}`,
+        private: input.private,
+        defaultBranch: base,
+        permission: "admin",
+      };
+      if (createdOf(summary) || (summary.owner === ref.owner && summary.name === ref.name)) {
+        throw new VcsConflictError("repository exists");
+      }
+      createdRepos.push({ summary, files: new Map(), head: commit(new Map()), nullsLeft: opts.headAppearsAfter ?? 0 });
+      return summary;
+    },
     listRepositories: async () => [],
     getRepository: async () => ({
       ...ref,
@@ -147,7 +178,18 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     },
     tagExists: async () => false,
     listCommitDates: async () => ({ dates: [], truncated: false }),
-    getBranchHead: async (_r, name) => branches.get(name)?.head ?? null,
+    getBranchHead: async (r, name) => {
+      const created = createdOf(r);
+      if (created) {
+        if (name !== base) return null;
+        if (created.nullsLeft > 0) {
+          created.nullsLeft -= 1;
+          return null;
+        }
+        return created.head;
+      }
+      return branches.get(name)?.head ?? null;
+    },
     readFile: async (_r, name, path) => {
       const content = branches.get(name)?.files.get(path);
       return content === undefined ? null : { content, blobSha: sha1(content) };
@@ -162,7 +204,24 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       if (name === base) throw new Error("cannot delete the default branch");
       branches.delete(name);
     },
-    commitFiles: async (_r, name, input) => {
+    commitFiles: async (r, name, input) => {
+      const created = createdOf(r);
+      if (created) {
+        if (name !== base || created.nullsLeft > 0) throw new Error(`no branch ${name}`);
+        if (input.expectedHeadSha && input.expectedHeadSha !== created.head) throw new VcsConflictError("head moved");
+        const next = new Map(created.files);
+        for (const f of input.files) {
+          const cur = created.files.get(f.path);
+          if (f.baseBlobSha === null ? cur !== undefined : cur === undefined || sha1(cur) !== f.baseBlobSha) {
+            throw new VcsConflictError(`blob mismatch ${f.path}`);
+          }
+          if (f.content === null) next.delete(f.path);
+          else next.set(f.path, f.content);
+        }
+        created.files = next;
+        created.head = commit(next);
+        return { commitSha: created.head };
+      }
       if (opts.protectCommits && name === base) throw new VcsProtectedError("protected");
       const b = branch(name);
       if (input.expectedHeadSha && input.expectedHeadSha !== b.head) throw new VcsConflictError("head moved");
@@ -275,6 +334,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     ref,
     viewer,
     calls,
+    createdRepos,
     prs,
     issues,
     branches,
