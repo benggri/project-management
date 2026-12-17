@@ -152,7 +152,7 @@ export function TraceExplorer({
           추적표
         </h2>
         {views.length === 0 ? (
-          <StateMessage icon={SearchX} title="FR/NFR 문서가 없습니다" description="docs/requirements/ 아래에 FR 또는 NFR 문서를 추가하세요." />
+          <StateMessage as="h3" icon={SearchX} title="FR/NFR 문서가 없습니다" description="docs/requirements/ 아래에 FR 또는 NFR 문서를 추가하세요." />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -196,11 +196,11 @@ export function TraceExplorer({
                 </SelectContent>
               </Select>
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={filter.failedOnly} onCheckedChange={(c) => setFilter({ ...filter, failedOnly: c === true })} />
+                <Checkbox aria-label="실패 테스트만" checked={filter.failedOnly} onCheckedChange={(c) => setFilter({ ...filter, failedOnly: c === true })} />
                 실패 테스트만
               </label>
               <span role="status" className="ml-auto text-sm text-muted-foreground">
-                {shown.length}건 / 전체 {views.length}건
+                {views.length}건 중 {shown.length}건
               </span>
               {active ? (
                 <Button type="button" variant="outline" size="sm" onClick={reset}>
@@ -211,6 +211,7 @@ export function TraceExplorer({
 
             {shown.length === 0 ? (
               <StateMessage
+                as="h3"
                 icon={SearchX}
                 title="조건에 맞는 요구사항이 없습니다"
                 description="검색어나 필터를 바꿔 보세요."

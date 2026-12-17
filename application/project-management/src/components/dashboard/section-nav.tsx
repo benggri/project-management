@@ -2,7 +2,7 @@ export function SectionNav({ warnings, members }: { warnings: number; members: n
   const links = [
     { href: "#trace", label: "추적표" },
     { href: "#warnings", label: `경고 ${warnings}` },
-    ...(members !== null ? [{ href: "#members", label: `멤버 ${members}` }] : []),
+    { href: "#members", label: members !== null ? `멤버 ${members}` : "멤버" },
   ];
   return (
     <nav aria-label="섹션" className="sticky top-0 z-10 -mx-6 border-b bg-background/95 px-6 py-2 backdrop-blur">

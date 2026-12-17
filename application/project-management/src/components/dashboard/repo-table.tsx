@@ -43,7 +43,7 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
           className="w-full sm:w-64"
         />
         <span className="text-sm text-muted-foreground" aria-live="polite">
-          {q ? `${repos.length}개 중 ${shown.length}개` : `${repos.length}개`}
+          {q ? `${repos.length}건 중 ${shown.length}건` : `${repos.length}개`}
         </span>
       </div>
       {shown.length === 0 ? (

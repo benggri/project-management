@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FolderOpen, Lock, ShieldX } from "lucide-react";
+import { RetryButton } from "@/components/dashboard/retry-button";
 import { MembersPanel } from "@/components/dashboard/members-panel";
 import { PipelineCards } from "@/components/dashboard/pipeline-cards";
 import { RepoMeta } from "@/components/dashboard/repo-meta";
@@ -12,9 +13,12 @@ import { attention, toTraceViews } from "@/lib/pm/view";
 import { withVcs } from "@/lib/with-vcs";
 
 const backToList = (
-  <Button render={<Link href="/repos" />} nativeButton={false} variant="outline">
-    저장소 목록으로
-  </Button>
+  <div className="flex gap-2">
+    <RetryButton />
+    <Button render={<Link href="/repos" />} nativeButton={false} variant="outline">
+      저장소 목록으로
+    </Button>
+  </div>
 );
 
 export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
@@ -24,6 +28,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
   if (result.kind === "no-access") {
     return (
       <StateMessage
+        as="h1"
         icon={Lock}
         tone="danger"
         title="접근 권한 없음"
@@ -35,6 +40,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
   if (result.kind === "forbidden") {
     return (
       <StateMessage
+        as="h1"
         icon={ShieldX}
         tone="danger"
         title="접근이 거부되었습니다"
@@ -46,6 +52,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
   if (result.kind === "empty") {
     return (
       <StateMessage
+        as="h1"
         icon={FolderOpen}
         title="docs/ 골격이 없습니다"
         description={`${result.repo.fullName}에 docs/ 폴더가 없거나 비어 있습니다. index.md, members.md, requirements/ 등 골격을 만든 뒤 다시 확인하세요.`}

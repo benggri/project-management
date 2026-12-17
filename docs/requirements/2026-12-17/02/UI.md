@@ -101,7 +101,7 @@
 | 멤버 | role-required | 역할 지정 필요 | UserCog | warning |
 | 멤버 | no-access | 접근 불가 | Ban | danger |
 
-- 톤 색은 `globals.css`에 `--success`, `--warning`(및 `-foreground`) 시맨틱 토큰으로 추가하고, `danger`는 기존 `--destructive`, `neutral`은 `--muted`를 쓴다. 라이트/다크 모두 정의한다.
+- 톤 색은 `globals.css`에 `--success`, `--warning`(및 `-foreground`) 시맨틱 토큰으로 추가하고, `danger`는 `--danger`/`--danger-foreground` 토큰(기존 `--destructive`는 배경 위 텍스트 대비가 부족해 별도 토큰으로 분리), `neutral`은 `--muted`를 쓴다. 라이트/다크 모두 정의한다.
 
 ## 4. 제약
 

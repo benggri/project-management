@@ -23,7 +23,7 @@ export function MembersPanel({ members }: { members: ReconciledMember[] | null }
         <h2 id="members-heading" className="text-lg font-semibold">
           멤버
         </h2>
-        <StateMessage icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
+        <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
       </section>
     );
   }

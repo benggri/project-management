@@ -9,6 +9,7 @@ export default function ReposError({ reset }: { error: Error & { digest?: string
   return (
     <main id="main" className="p-6">
       <StateMessage
+        as="h1"
         icon={TriangleAlert}
         tone="danger"
         title="화면을 불러오지 못했습니다"

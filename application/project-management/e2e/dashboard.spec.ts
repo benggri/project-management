@@ -130,7 +130,7 @@ test("10 요구사항 검색은 일치하는 행만 남긴다", async ({ page })
   await page.getByLabel("요구사항 검색").fill("응답");
   await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^FR-001/ })).toHaveCount(0);
-  await expect(page.getByText("1건 / 전체 2건")).toBeVisible();
+  await expect(page.getByText("2건 중 1건")).toBeVisible();
   await shot(page, "10-trace-search");
 });
 
@@ -140,11 +140,24 @@ test("11 실패 테스트 카드로 필터하고 초기화한다", async ({ page
   await page.getByRole("button", { name: /실패 테스트/ }).first().click();
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^NFR-001/ })).toHaveCount(0);
+  await expect(page.getByText("2건 중 1건")).toBeVisible();
   const reset = page.getByRole("button", { name: "필터 초기화" });
   await expect(reset).toBeVisible();
   await shot(page, "11-trace-filter-failed");
   await reset.click();
-  await expect(page.getByText("2건 / 전체 2건")).toBeVisible();
+  await expect(page.getByText("2건 중 2건")).toBeVisible();
+});
+
+test("11b 실패 테스트만 체크박스로 필터한다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const box = page.getByRole("checkbox", { name: "실패 테스트만" });
+  await box.click();
+  await expect(box).toBeChecked();
+  await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toHaveCount(0);
+  await box.click();
+  await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
 });
 
 test("12 검색 결과가 없으면 안내를 보여준다", async ({ page }) => {
@@ -182,7 +195,13 @@ test("15 모바일에서는 표 래퍼만 가로 스크롤된다", async ({ page
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
+  await expect(page.getByRole("link", { name: "저장소", exact: true })).toBeVisible();
+  await expect(page.getByText("acme/app").first()).toBeVisible();
   await shot(page, "15-dashboard-mobile");
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("link", { name: "저장소", exact: true })).toBeVisible();
+  await shot(page, "15-dashboard-mobile-320");
 });
 
 test("16 저장소 검색은 일치하는 저장소만 남긴다", async ({ page }) => {
