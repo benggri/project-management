@@ -168,6 +168,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   return json(res, 404, { message: `Not Found: ${method} ${path}` });
 }
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   handle(req, res).catch((e) => json(res, 500, { message: String(e) }));
-}).listen(PORT, () => console.log(`mock github listening on ${PORT}`));
+});
+// 기본 5초 keep-alive는 undici가 재사용하려는 유휴 소켓을 먼저 닫아 "other side closed"를 낸다.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.listen(PORT, () => console.log(`mock github listening on ${PORT}`));
