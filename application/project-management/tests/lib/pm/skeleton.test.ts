@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { parseMembers } from "@/lib/pm/members";
-import { opsChangeRequests, skeletonFiles, skeletonStatus, SKELETON_PATHS, type SkeletonStatus } from "@/lib/pm/skeleton";
+import { opsChangeRequests, skeletonFiles, skeletonDecision, skeletonStatus, SKELETON_PATHS, type SkeletonStatus } from "@/lib/pm/skeleton";
 import type { ChangeRequest } from "@/lib/vcs";
 
 const doc = (path: string, content: string) => parseDocument({ path, content })!;
@@ -91,5 +91,20 @@ describe("opsChangeRequests", () => {
     expect(out.init.map((c) => c.id)).toEqual(["1", "3"]);
     expect(out.members.map((c) => c.id)).toEqual(["2"]);
     expect(out.direct.map((c) => c.id)).toEqual(["4"]);
+  });
+});
+
+describe("skeletonDecision", () => {
+  it("denies read permission first", () => {
+    expect(skeletonDecision("read", null)).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
+  });
+  it("denies a repository without commits", () => {
+    expect(skeletonDecision("write", null)).toEqual({
+      allowed: false,
+      reason: "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요",
+    });
+  });
+  it("allows write with a commit", () => {
+    expect(skeletonDecision("write", "abc")).toEqual({ allowed: true });
   });
 });

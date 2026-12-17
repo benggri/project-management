@@ -1,0 +1,121 @@
+import { expect, loginAs, mockControl, seedChangeRequest, shot, test } from "./helpers";
+
+test.beforeEach(() => mockControl("reset"));
+test.afterEach(() => mockControl("reset"));
+
+const REQ_PATH = "docs/requirements/REQ-001-social-login.md";
+const REQ_STATUS_CHANGED = [
+  "---",
+  "type: requirement",
+  "title: 소셜 로그인",
+  "x-pm-status: rejected",
+  "---",
+  "# 소셜 로그인",
+  "",
+  "카카오로 로그인하고 싶습니다.",
+  "",
+].join("\n");
+const MEMBERS_CHANGED = [
+  "---",
+  "type: members",
+  "x-pm-members:",
+  "  - login: alice",
+  "    roles: [owner]",
+  "  - login: bob",
+  "    roles: [manager]",
+  "  - login: carol",
+  "    roles: [client]",
+  "  - login: dave",
+  "    roles: [developer, qa]",
+  "---",
+  "# 멤버",
+  "",
+].join("\n");
+
+test("skeleton init on blank repo", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/blank");
+  await expect(page.getByRole("heading", { name: "docs/ 골격이 없습니다" })).toBeVisible();
+  const button = page.getByRole("button", { name: "골격 초기화 PR 만들기" });
+  await expect(button).toBeEnabled();
+  await shot(page, "33-skeleton-offer");
+  await button.click();
+  const pending = page.getByRole("link", { name: /^골격 초기화 PR #\d+ 대기 중 ↗$/ });
+  await expect(pending).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await shot(page, "34-skeleton-pending");
+  await page.reload();
+  await expect(pending).toBeVisible();
+  await expect(page.getByRole("button", { name: "골격 초기화 PR 만들기" })).toHaveCount(0);
+});
+
+test("read user sees disabled skeleton button", async ({ page }) => {
+  await loginAs(page, "dave");
+  await page.goto("/repos/acme/blank");
+  const button = page.getByRole("button", { name: "골격 초기화 PR 만들기" });
+  await expect(button).toBeDisabled();
+  await expect(page.getByText("저장소 쓰기 권한이 없습니다")).toBeVisible();
+  const reasonId = await button.getAttribute("aria-describedby");
+  await expect(page.locator(`[id="${reasonId}"]`)).toHaveText("저장소 쓰기 권한이 없습니다");
+  await shot(page, "35-skeleton-disabled-read");
+});
+
+test("no-commit repo disables skeleton", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/empty");
+  const button = page.getByRole("button", { name: "골격 초기화 PR 만들기" });
+  await expect(button).toBeDisabled();
+  await expect(page.getByText("첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요")).toBeVisible();
+  await shot(page, "36-skeleton-disabled-empty");
+});
+
+test("direct banner from seeded PR", async ({ page }) => {
+  await loginAs(page, "carol");
+  await page.goto("/repos/acme/write");
+  const reviewsLink = page.getByRole("link", { name: /^검토 중/ });
+  const before = await reviewsLink.textContent();
+  await expect(page.getByText(/브랜치 보호로 PR 경유 중/)).toHaveCount(0);
+  const { id } = await seedChangeRequest({
+    repo: "acme/write",
+    label: "pm:direct",
+    author: "bob",
+    title: "상태 변경",
+    files: { [REQ_PATH]: REQ_STATUS_CHANGED },
+  });
+  await page.goto("/repos/acme/write");
+  await expect(page.getByText("브랜치 보호로 PR 경유 중 — 병합 대기 1건")).toBeVisible();
+  await expect(page.getByRole("link", { name: `#${id} 상태 변경 ↗` })).toBeVisible();
+  await expect(reviewsLink).toHaveText(before ?? "");
+  await shot(page, "37-direct-banner");
+});
+
+test("members section shows edit entry and pending PR", async ({ page }) => {
+  const { id } = await seedChangeRequest({
+    repo: "acme/write",
+    label: "pm:members",
+    author: "bob",
+    title: "역할 변경",
+    files: { "docs/members.md": MEMBERS_CHANGED },
+  });
+  const pending = `역할 변경 PR #${id} 대기 중(작성자 bob) ↗`;
+
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write");
+  const members = page.locator("#members");
+  await expect(members.getByRole("link", { name: "역할 편집" })).toBeVisible();
+  await expect(members.getByRole("link", { name: pending })).toBeVisible();
+  await shot(page, "38-members-entry", members);
+
+  await mockControl("viewer", { login: "carol" });
+  await page.goto("/repos/acme/write");
+  const carolButton = page.locator("#members").getByRole("button", { name: "역할 편집" });
+  await expect(carolButton).toBeDisabled();
+  await expect(page.locator("#members").getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
+
+  await mockControl("viewer", { login: "dave" });
+  await page.goto("/repos/acme/write");
+  const daveButton = page.locator("#members").getByRole("button", { name: "역할 편집" });
+  await expect(daveButton).toBeDisabled();
+  await expect(page.locator("#members").getByText("저장소 쓰기 권한이 없습니다")).toBeVisible();
+  await expect(page.locator("#members").getByRole("link", { name: pending })).toBeVisible();
+});

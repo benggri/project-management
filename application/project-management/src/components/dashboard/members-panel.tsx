@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Users } from "lucide-react";
 import { MEMBER_LABEL } from "@/components/dashboard/status-labels";
 import { StateMessage } from "@/components/shared/state-message";
@@ -7,6 +8,8 @@ import {
   AvatarFallback,
   AvatarImage,
   Badge,
+  Button,
+  buttonVariants,
   Table,
   TableBody,
   TableCell,
@@ -15,19 +18,99 @@ import {
   TableRow,
 } from "@/components/shared/ui";
 import type { ReconciledMember } from "@/lib/pm/members";
+import type { Decision } from "@/lib/pm/permissions";
+import type { ChangeRequest } from "@/lib/vcs";
+import { DisabledReason } from "@/components/write/disabled-reason";
 
-export function MembersPanel({ members }: { members: ReconciledMember[] | null }) {
-  if (members === null) {
-    return (
-      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
+function MembersHeader({
+  owner,
+  repo,
+  editDecision,
+  pendingMembers,
+}: {
+  owner: string;
+  repo: string;
+  editDecision: Decision;
+  pendingMembers: ChangeRequest[];
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 id="members-heading" className="text-lg font-semibold">
           멤버
         </h2>
-        <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
+        <DisabledReason decision={editDecision}>
+          {editDecision.allowed ? (
+            <Link
+              href={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/members/edit`}
+              prefetch={false}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              역할 편집
+            </Link>
+          ) : (
+            <Button variant="outline" size="sm" type="button">
+              역할 편집
+            </Button>
+          )}
+        </DisabledReason>
+      </div>
+      {pendingMembers.map((c) => (
+        <p key={c.id} className="text-sm">
+          <a
+            href={c.url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            역할 변경 PR #{c.id} 대기 중(작성자 {c.author}) ↗
+          </a>
+        </p>
+      ))}
+    </>
+  );
+}
+
+export function MembersPanel({
+  owner,
+  repo,
+  members,
+  editDecision,
+  pendingMembers,
+}: {
+  owner: string;
+  repo: string;
+  members: ReconciledMember[] | null;
+  editDecision: Decision;
+  pendingMembers: ChangeRequest[];
+}) {
+  const header = (
+    <MembersHeader
+      owner={owner}
+      repo={repo}
+      editDecision={editDecision}
+      pendingMembers={pendingMembers}
+    />
+  );
+  if (members === null) {
+    return (
+      <section
+        id="members"
+        aria-labelledby="members-heading"
+        className="flex scroll-mt-14 flex-col gap-3"
+      >
+        {header}
+        <StateMessage
+          as="h3"
+          icon={Users}
+          title="멤버 정보를 불러올 수 없습니다"
+          description="권한이 없거나 조회에 실패했습니다."
+        />
       </section>
     );
   }
-  const count = (s: ReconciledMember["state"]) => members.filter((m) => m.state === s).length;
+  const count = (s: ReconciledMember["state"]) =>
+    members.filter((m) => m.state === s).length;
   const parts = [
     `${members.length}명`,
     ...[
@@ -39,10 +122,12 @@ export function MembersPanel({ members }: { members: ReconciledMember[] | null }
       .map(([l, n]) => `${l} ${n}`),
   ];
   return (
-    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
-      <h2 id="members-heading" className="text-lg font-semibold">
-        멤버
-      </h2>
+    <section
+      id="members"
+      aria-labelledby="members-heading"
+      className="flex scroll-mt-14 flex-col gap-3"
+    >
+      {header}
       <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p>
       <div className="overflow-x-auto">
         <Table>
@@ -63,8 +148,12 @@ export function MembersPanel({ members }: { members: ReconciledMember[] | null }
                   <TableCell>
                     <span className="flex items-center gap-2">
                       <Avatar size="sm">
-                        {m.avatarUrl ? <AvatarImage src={m.avatarUrl} alt="" /> : null}
-                        <AvatarFallback>{m.login.slice(0, 1).toUpperCase()}</AvatarFallback>
+                        {m.avatarUrl ? (
+                          <AvatarImage src={m.avatarUrl} alt="" />
+                        ) : null}
+                        <AvatarFallback>
+                          {m.login.slice(0, 1).toUpperCase()}
+                        </AvatarFallback>
                       </Avatar>
                       {m.login}
                     </span>
@@ -82,7 +171,9 @@ export function MembersPanel({ members }: { members: ReconciledMember[] | null }
                       "-"
                     )}
                   </TableCell>
-                  <TableCell>{m.layers.length ? m.layers.join(", ") : "-"}</TableCell>
+                  <TableCell>
+                    {m.layers.length ? m.layers.join(", ") : "-"}
+                  </TableCell>
                   <TableCell>{m.permission}</TableCell>
                   <TableCell>
                     <StatusBadge tone={s.tone} icon={s.icon}>

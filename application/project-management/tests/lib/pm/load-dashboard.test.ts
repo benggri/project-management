@@ -60,6 +60,31 @@ describe("loadDashboard", () => {
     expect((await loadDashboard(fake("read", []), ref)).kind).toBe("empty");
   });
 
+  it("empty carries skeleton, ops and commitSha", async () => {
+    const op = {
+      id: "7", url: "https://x/pr/7", title: "init", body: "", state: "open" as const, baseBranch: "main",
+      headBranch: "pm/init-abcd", headSha: "h7", author: "a", labels: ["pm:init"],
+      changedPaths: [], addedPaths: [], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
+    };
+    const r = await loadDashboard(fake("write", [], [{ changeRequest: op, docs: [], filesTruncated: false }]), ref);
+    if (r.kind !== "empty") throw new Error("expected empty");
+    expect(r.commitSha).toBe("x");
+    expect(r.skeleton.offer).toBe(true);
+    expect(r.ops.init.map((c) => c.id)).toEqual(["7"]);
+  });
+
+  it("ok carries ops.direct", async () => {
+    const op = {
+      id: "8", url: "https://x/pr/8", title: "direct", body: "", state: "open" as const, baseBranch: "main",
+      headBranch: "pm/d", headSha: "h8", author: "a", labels: ["pm:direct"],
+      changedPaths: [], addedPaths: [], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
+    };
+    const r = await loadDashboard(fake("read", docs, [{ changeRequest: op, docs: [], filesTruncated: false }]), ref);
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.ops.direct.map((c) => c.id)).toEqual(["8"]);
+    expect(r.skeleton.offer).toBe(true);
+  });
+
   it("members null for read permission", async () => {
     const vcs = fake("read");
     const r = await loadDashboard(vcs, ref);

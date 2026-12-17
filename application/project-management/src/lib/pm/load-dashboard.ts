@@ -3,7 +3,7 @@ import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
-import { MEMBERS_PATH } from "@/lib/pm/skeleton";
+import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
   VcsAuthError,
@@ -18,7 +18,7 @@ import {
 export type DashboardResult =
   | { kind: "no-access" }
   | { kind: "forbidden" }
-  | { kind: "empty"; repo: RepoSummary }
+  | { kind: "empty"; repo: RepoSummary; commitSha: string | null; skeleton: SkeletonStatus; ops: OpsChangeRequests }
   | {
       kind: "ok";
       repo: RepoSummary;
@@ -31,6 +31,8 @@ export type DashboardResult =
       members: ReconciledMember[] | null;
       truncated: boolean;
       commitSha: string | null;
+      skeleton: SkeletonStatus;
+      ops: OpsChangeRequests;
       fetchedAt: string;
     };
 
@@ -45,9 +47,17 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     if (e instanceof VcsForbiddenError) return { kind: "forbidden" };
     throw e;
   }
-  if (snapshot.docs.length === 0) return { kind: "empty", repo };
-
   const mainDocs = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
+  const skeleton = skeletonStatus(
+    snapshot.docs.map((d) => d.path),
+    mainDocs,
+  );
+  const ops = opsChangeRequests(
+    snapshot.changeRequests.map((c) => c.changeRequest),
+    repo.defaultBranch,
+  );
+  if (snapshot.docs.length === 0) return { kind: "empty", repo, commitSha: snapshot.commitSha, skeleton, ops };
+
   const merged = mergeOpenChangeRequests(
     mainDocs,
     snapshot.changeRequests.map((cr) => ({
@@ -128,6 +138,8 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     members,
     truncated: snapshot.truncated,
     commitSha: snapshot.commitSha,
+    skeleton,
+    ops,
     fetchedAt: new Date().toISOString(),
   };
 }
