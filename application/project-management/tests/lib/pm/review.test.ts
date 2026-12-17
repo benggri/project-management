@@ -73,4 +73,9 @@ describe("reviewBadge", () => {
     expect(reviewBadge(parse(FR1, "approved", 'x-pm-review:\n  body-hash: "sha256:0"\n'))).toBe("approval-stale");
     expect(reviewBadge(parse(FR1, "approved"))).toBeNull();
   });
+
+  it("names the change request in the truncated-files warning", () => {
+    const { warnings } = mergeOpenChangeRequests([], [{ changeRequest: cr("7"), docs: [], filesTruncated: true }]);
+    expect(warnings[0].path).toBe("#7");
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VcsConflictError } from "@/lib/vcs";
+import { VcsConflictError, VcsProtectedError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -70,5 +70,43 @@ describe("createRequest", () => {
     const issue = [...f.issues.values()][0];
     expect(r.links.map((l) => l.url)).toContain(issue.url);
     expect(r.links.some((l) => l.url.includes("/tree/pm/req-002-"))).toBe(true);
+  });
+
+  it("gives up after three conflicting attempts and links the branch", async () => {
+    const f = setup(["client"]);
+    for (let n = 0; n < 3; n++) f.failNext("commitFiles", new VcsConflictError("exists"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "Busy", body: "b" });
+    expect(r).toMatchObject({ ok: false, code: "conflict" });
+    expect(f.callsOf("commitFiles")).toHaveLength(3);
+    expect(r.links.some((l) => l.url.includes("/tree/pm/req-"))).toBe(true);
+  });
+
+  it("does not create a branch for a path that already exists on the default branch", async () => {
+    const f = setup(["client"]);
+    const stale = (await f.state())!;
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: "docs/requirements/REQ-002-clash.md", content: REQ1, baseBlobSha: null }],
+    });
+    const r = await createRequest(f.client, stale, { title: "Clash", body: "b" });
+    expect(r.ok).toBe(true);
+    expect(f.callsOf("createBranch")).toHaveLength(1);
+    expect([...f.prs.values()][0].title).toBe("[REQ-003] Clash");
+  });
+
+  it("links the branch when a non-conflict failure happens after it was created", async () => {
+    const f = setup(["client"]);
+    f.failNext("commitFiles", new VcsProtectedError("protected"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "Blocked", body: "b" });
+    expect(r).toMatchObject({ ok: false, code: "protected" });
+    expect(r.links.some((l) => l.url.includes("/tree/pm/req-002-"))).toBe(true);
+  });
+
+  it("reports partial failures in Korean without leaking the raw error", async () => {
+    const f = setup(["client"]);
+    f.failNext("createChangeRequest", new Error("GitHub request failed: 500 POST /repos/o/r/pulls"));
+    const r = await createRequest(f.client, (await f.state())!, { title: "Partial", body: "b" });
+    expect(r.message).not.toContain("GitHub request failed");
+    expect(r.message).toContain("일부만 완료되었습니다");
   });
 });

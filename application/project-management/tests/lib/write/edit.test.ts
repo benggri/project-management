@@ -23,6 +23,19 @@ describe("editDocument", () => {
     });
   });
 
+  it("does not create a branch when the base blob is stale", async () => {
+    const f = setup();
+    await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: "stale", body: "x", title: "t" });
+    expect(f.callsOf("createBranch")).toHaveLength(0);
+  });
+
+  it("returns invalid instead of throwing for a doc without front-matter", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["manager"] }), [FR]: "front-matter 없음\n" } });
+    const blobSha = (await f.client.readFile(f.ref, "main", FR))!.blobSha;
+    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: blobSha, body: "x", title: "t" });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+  });
+
   it("on merged FR opens new change request and sets in-review", async () => {
     const f = setup();
     const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "새 본문", title: "새 제목" });

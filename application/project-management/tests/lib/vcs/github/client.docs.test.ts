@@ -212,6 +212,7 @@ describe("github client: readDocs", () => {
   });
 
   describe("open change requests", () => {
+    let updatedAt = "2026-12-17T01:00:00Z";
     const pull = (head: string, files: { path: string; changeType?: string }[], totalCount = files.length) => ({
       number: 7,
       url: "https://github.com/acme/prs/pull/7",
@@ -225,7 +226,8 @@ describe("github client: readDocs", () => {
       files: { totalCount, nodes: files },
       mergeable: "CONFLICTING",
       createdAt: "2026-12-17T00:00:00Z",
-      updatedAt: "2026-12-17T01:00:00Z",
+      updatedAt,
+      isCrossRepository: false,
     });
 
     it("readDocs includes open pm change request docs in same blob batch", async () => {
@@ -272,6 +274,43 @@ describe("github client: readDocs", () => {
       expect(calls.queries).toHaveLength(2);
       expect(calls.queries[1]).toContain('"h2:docs/b.md"');
       expect(moved.changeRequests[0].changeRequest.headSha).toBe("h2");
+    });
+
+    it("memo key changes when change request metadata changes without a new commit", async () => {
+      const repo = { owner: "acme", name: "prs-meta" };
+      updatedAt = "2026-12-17T01:00:00Z";
+      const calls = mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [pull("h1", [{ path: "docs/b.md" }])],
+      });
+      const c = createGithubClient("t-docs-pr-meta");
+      await c.readDocs(repo, "feat/x");
+      updatedAt = "2026-12-17T02:00:00Z";
+      await c.readDocs(repo, "feat/x");
+      expect(calls.queries).toHaveLength(2);
+    });
+
+    it("assigns change request docs to the right owner when blobs spill into a second chunk", async () => {
+      const repo = { owner: "acme", name: "prs-spill" };
+      const tree = Array.from({ length: 99 }, (_, i) => ({ path: `docs/f${i}.md`, type: "blob" }));
+      const calls = mockRepo(repo, tree, {
+        pulls: () => [pull("h1", [{ path: "docs/p1.md" }, { path: "docs/p2.md" }, { path: "docs/p3.md" }])],
+      });
+      const snap = await createGithubClient("t-docs-pr-spill").readDocs(repo, "feat/x");
+      expect(calls.queries).toHaveLength(2);
+      expect(snap.docs).toHaveLength(99);
+      expect(snap.changeRequests[0].docs.map((d) => d.path)).toEqual(["docs/p1.md", "docs/p2.md", "docs/p3.md"]);
+    });
+
+    it("derives addedPaths and fromFork", async () => {
+      const repo = { owner: "acme", name: "prs-added" };
+      mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [
+          { ...pull("h1", [{ path: "docs/b.md", changeType: "ADDED" }, { path: "docs/a.md", changeType: "MODIFIED" }]), isCrossRepository: true },
+        ],
+      });
+      const [cr] = (await createGithubClient("t-docs-pr-added").readDocs(repo, "feat/x")).changeRequests;
+      expect(cr.changeRequest.addedPaths).toEqual(["docs/b.md"]);
+      expect(cr.changeRequest.fromFork).toBe(true);
     });
 
     it("flags filesTruncated over 20", async () => {

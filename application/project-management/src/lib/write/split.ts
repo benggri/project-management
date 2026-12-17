@@ -3,7 +3,7 @@ import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { branchLink, branchName, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
-import { forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
   kind: "FR" | "NFR";
@@ -64,6 +64,7 @@ export async function splitRequirement(
       let path = "";
       let branch = "";
       for (let attempt = 1; ; attempt++) {
+        created.length = 0;
         id = nextDocId(item.kind, used);
         path = newDocPath(item.kind, id, item.title);
         branch = branchName(id);
@@ -79,7 +80,10 @@ export async function splitRequirement(
           item.body,
         );
         try {
+          // 이미 존재하는 경로는 브랜치를 만들기 전에 걸러 고아 브랜치를 남기지 않는다.
+          if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
           await vcs.createBranch(ref, branch, head);
+          created.push(branchLink(ref, branch));
           await vcs.commitFiles(ref, branch, { message: `docs: ${id} 분리 등록`, files: [{ path, content, baseBlobSha: null }] });
           break;
         } catch (e) {
@@ -88,7 +92,6 @@ export async function splitRequirement(
         }
       }
       used.push(path);
-      created.push(branchLink(ref, branch));
       try {
         const pr = await vcs.createChangeRequest(ref, {
           head: branch,
@@ -108,8 +111,8 @@ export async function splitRequirement(
         });
       } catch (e) {
         if (e instanceof VcsAuthError) throw e;
-        const reason = e instanceof Error ? e.message : String(e);
-        results.push({ item, result: { ok: false, code: "partial", message: `${id} 등록이 일부만 완료되었습니다: ${reason}`, links: created } });
+        console.error(`split partial failure for ${id}`, e);
+        results.push({ item, result: { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created } });
       }
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
@@ -117,8 +120,8 @@ export async function splitRequirement(
       try {
         result = toWriteError(e, created);
       } catch {
-        const reason = e instanceof Error ? e.message : String(e);
-        result = { ok: false, code: "partial", message: `${id || item.title} 등록에 실패했습니다: ${reason}`, links: created };
+        console.error(`split failure for ${id || item.title}`, e);
+        result = { ok: false, code: "partial", message: `${id || item.title} 등록에 실패했습니다. 서버 로그를 확인하세요.`, links: created };
       }
       results.push({ item, result });
     }

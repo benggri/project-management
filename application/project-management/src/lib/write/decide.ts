@@ -108,15 +108,14 @@ async function run(
     patch["verified"] = [...existing, { by: `human:${viewer.login}`, at }];
   }
 
-  if (verdict === "request-changes") {
-    await vcs.reviewChangeRequest(ref, cr.id, { verdict: isSelf ? "comment" : "request-changes", body: comment! });
-  }
   const committed = await vcs.commitFiles(ref, cr.headBranch, {
     message: `docs: ${id} ${VERBS[verdict]}`,
     files: [{ path, content: setFields(headFile.content, patch), baseBlobSha: headFile.blobSha }],
     expectedHeadSha: cr.headSha,
   });
   if (verdict === "request-changes") {
+    // 상태 커밋이 성공한 뒤에 리뷰를 남겨야 충돌 후 재시도에서 리뷰가 중복되지 않는다.
+    await vcs.reviewChangeRequest(ref, cr.id, { verdict: isSelf ? "comment" : "request-changes", body: comment! });
     return { ok: true, message: `${id} 수정을 요청했습니다`, links };
   }
 

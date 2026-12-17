@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { createGithubClient } from "@/lib/vcs/github/client";
 import { githubFetch } from "@/lib/vcs/github/http";
-import { VcsConflictError, VcsProtectedError } from "@/lib/vcs/types";
+import { VcsConflictError, VcsNotFoundError, VcsProtectedError } from "@/lib/vcs/types";
 
 const API = "https://api.github.com";
 const R = `${API}/repos/acme/app`;
@@ -12,13 +12,14 @@ const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
 
 interface Calls {
   order: string[];
+  refs: (string | null)[];
   tree?: Record<string, unknown>;
   commit?: Record<string, unknown>;
   ref?: Record<string, unknown>;
 }
 
 function mockCommit(opts: { head?: string; blobs?: Record<string, string | null>; patch?: () => Response }): Calls {
-  const calls: Calls = { order: [] };
+  const calls: Calls = { order: [], refs: [] };
   const head = opts.head ?? "head1";
   server.use(
     http.get(`${R}/git/ref/heads/feat`, () => {
@@ -29,7 +30,7 @@ function mockCommit(opts: { head?: string; blobs?: Record<string, string | null>
     http.get(`${R}/contents/*`, ({ request, params }) => {
       const path = decodeURIComponent(params["0"] as string);
       calls.order.push(`contents:${path}`);
-      expect(new URL(request.url).searchParams.get("ref")).toBe(head);
+      calls.refs.push(new URL(request.url).searchParams.get("ref"));
       const sha = opts.blobs?.[path];
       return sha ? HttpResponse.json({ sha, content: b64("x"), encoding: "base64" }) : new HttpResponse(null, { status: 404 });
     }),
@@ -65,6 +66,7 @@ describe("commitFiles", () => {
       ],
     });
     expect(res).toEqual({ commitSha: "commit2" });
+    expect(calls.refs.every((r) => r === "head1")).toBe(true);
     expect(calls.order).toEqual([
       "ref",
       "contents:docs/a.md",
@@ -155,6 +157,24 @@ describe("readFile / branches / labels", () => {
     const c = createGithubClient("t-r1");
     expect(await c.readFile(repo, "main", "docs/a.md")).toEqual({ content: "한글\n", blobSha: "b1" });
     expect(await c.readFile(repo, "main", "docs/none.md")).toBeNull();
+  });
+
+  it("readFile falls back to the blob API for files over 1MB", async () => {
+    server.use(
+      http.get(`${R}/contents/*`, () => HttpResponse.json({ sha: "big1", content: "", encoding: "none" })),
+      http.get(`${R}/git/blobs/big1`, () => HttpResponse.json({ sha: "big1", content: b64("큰 파일\n"), encoding: "base64" })),
+    );
+    expect(await createGithubClient("t-big").readFile(repo, "main", "docs/big.md")).toEqual({
+      content: "큰 파일\n",
+      blobSha: "big1",
+    });
+  });
+
+  it("commitFiles on a missing branch throws VcsNotFoundError", async () => {
+    server.use(http.get(`${R}/git/ref/heads/gone`, () => new HttpResponse(null, { status: 404 })));
+    await expect(
+      createGithubClient("t-gone").commitFiles(repo, "gone", { message: "m", files: [] }),
+    ).rejects.toBeInstanceOf(VcsNotFoundError);
   });
 
   it("getBranchHead returns sha or null; createBranch posts the ref", async () => {

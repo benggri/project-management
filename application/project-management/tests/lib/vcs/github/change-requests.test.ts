@@ -128,6 +128,18 @@ describe("change requests", () => {
     expect(seen.merge?.merge_method).toBe("merge");
   });
 
+  it("merge falls back to rebase when only rebase is allowed", async () => {
+    const seen = mockMerge({ repoFlags: { allow_squash_merge: false, allow_merge_commit: false, allow_rebase_merge: true } });
+    await client().mergeChangeRequest(repo, "34", { expectedHeadSha: "sha1" });
+    expect(seen.merge?.merge_method).toBe("rebase");
+  });
+
+  it("merge defaults to squash when the repo reports no merge flags", async () => {
+    const seen = mockMerge({ repoFlags: {} });
+    await client().mergeChangeRequest(repo, "34", { expectedHeadSha: "sha1" });
+    expect(seen.merge?.merge_method).toBe("squash");
+  });
+
   it("merge 409 → VcsConflictError", async () => {
     mockMerge({ mergeStatus: 409 });
     await expect(client().mergeChangeRequest(repo, "34", { expectedHeadSha: "old" })).rejects.toBeInstanceOf(
@@ -166,6 +178,15 @@ describe("change requests", () => {
     await expect(
       client().reviewChangeRequest(repo, "34", { verdict: "approve", body: "" }),
     ).rejects.toBeInstanceOf(VcsForbiddenError);
+  });
+
+  it("review 422 for a validation problem is not reported as forbidden", async () => {
+    server.use(
+      http.post(`${R}/pulls/34/reviews`, () => HttpResponse.json({ message: "Review body can't be blank" }, { status: 422 })),
+    );
+    const err = await client().reviewChangeRequest(repo, "34", { verdict: "request-changes", body: "" }).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(VcsForbiddenError);
   });
 
   it("updateChangeRequest patches fields", async () => {

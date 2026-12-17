@@ -18,7 +18,7 @@ export function mergeOpenChangeRequests(
   for (const { changeRequest, docs, filesTruncated } of open) {
     if (filesTruncated) {
       warnings.push({
-        path: "",
+        path: `#${changeRequest.id}`,
         message: `변경 요청 #${changeRequest.id}의 파일이 20개를 넘어 일부만 읽었습니다`,
       });
     }

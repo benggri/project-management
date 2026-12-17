@@ -1,8 +1,10 @@
+import { FrontMatterError } from "@/lib/pm/okf-write";
 import {
   VcsAuthError,
   VcsConflictError,
   VcsForbiddenError,
   VcsMergeConflictError,
+  VcsNotFoundError,
   VcsProtectedError,
 } from "@/lib/vcs";
 
@@ -23,6 +25,8 @@ export type WriteResult =
 export const CONFLICT_MESSAGE = "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.";
 export const PROTECTED_MESSAGE = "승인했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
 export const PROTECTED_REJECT_MESSAGE = "반려했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
+export const PARTIAL_MESSAGE = (id: string) =>
+  `${id} 등록이 일부만 완료되었습니다. 만들어진 항목은 아래 링크에서 확인하고 GitHub에서 이어서 처리하세요.`;
 export const MERGE_CONFLICT_MESSAGE = "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 
@@ -49,5 +53,7 @@ export function toWriteError(e: unknown, links: ResultLink[] = []): WriteResult 
     return { ok: false, code: "merge-conflict", message: MERGE_CONFLICT_MESSAGE, links };
   }
   if (e instanceof VcsForbiddenError) return forbidden("권한이 없습니다", links);
+  if (e instanceof FrontMatterError) return invalid("front-matter가 없는 문서는 앱에서 수정할 수 없습니다", links);
+  if (e instanceof VcsNotFoundError) return invalid("대상을 찾을 수 없습니다. 이미 삭제되었는지 확인하세요.", links);
   throw e;
 }

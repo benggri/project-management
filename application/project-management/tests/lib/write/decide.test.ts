@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { bodyHash } from "@/lib/pm/okf-write";
+import { VcsConflictError, VcsMergeConflictError, VcsProtectedError } from "@/lib/vcs";
 import { decide } from "@/lib/write/decide";
 import { createRequest } from "@/lib/write/requests";
 import { createFakeVcs, membersFile, type FakeOptions, type FakeVcs } from "./fake-vcs";
@@ -228,5 +229,37 @@ describe("decide", () => {
     const r = await run(f, cr, "accept");
     expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
     expect([...f.issues.values()][0].comments.at(-1)).toContain("수락됨");
+  });
+
+  it("does not post a request-changes review when the status commit conflicts", async () => {
+    const f = setup(["owner"]);
+    const cr = await openPr(f, FR, FR_DOC);
+    f.prs.get(cr.id)!.author = "someone";
+    f.failNext("commitFiles", new VcsConflictError("head moved"));
+    const r = await run(f, cr, "request-changes", "고치세요");
+    expect(r).toMatchObject({ ok: false, code: "conflict" });
+    expect(f.callsOf("reviewChangeRequest")).toHaveLength(0);
+  });
+
+  it("returns merge-conflict when the merge reports conflicts", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    f.failNext("mergeChangeRequest", new VcsMergeConflictError("conflict"));
+    expect(await run(f, cr, "accept")).toMatchObject({
+      ok: false,
+      code: "merge-conflict",
+      message: "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.",
+    });
+  });
+
+  it("returns protected when the merge is still blocked after the app review", async () => {
+    const f = setup(["owner"]);
+    const cr = await openPr(f, FR, FR_DOC);
+    f.prs.get(cr.id)!.author = "someone";
+    f.failNext("mergeChangeRequest", new VcsProtectedError("blocked"));
+    f.failNext("mergeChangeRequest", new VcsProtectedError("blocked"));
+    const r = await run(f, cr, "approve");
+    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
+    expect(f.callsOf("reviewChangeRequest")).toHaveLength(1);
   });
 });

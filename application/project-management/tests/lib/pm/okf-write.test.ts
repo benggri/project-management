@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyHash, createDocument, kstIso, replaceBody, setFields } from "@/lib/pm/okf-write";
+import { FrontMatterError, bodyHash, createDocument, kstIso, replaceBody, setFields } from "@/lib/pm/okf-write";
 import { parseDocument } from "@/lib/pm/okf";
 
 describe("okf-write", () => {
@@ -46,6 +46,14 @@ describe("okf-write", () => {
     expect(doc.endsWith("---\n\n본문\n")).toBe(true);
     const p = parseDocument({ path: "docs/requirements/REQ-001.md", content: doc, sha: "x" } as never);
     expect(p).toMatchObject({ type: "requirement", title: "제목: 값", status: "draft" });
+  });
+
+  it("createDocument does not add a second trailing newline", () => {
+    expect(createDocument([["type", "a"]], "본문\n")).toBe("---\ntype: a\n---\n\n본문\n");
+  });
+
+  it("setFields throws FrontMatterError without front-matter", () => {
+    expect(() => setFields("본문만\n", { a: 1 })).toThrow(FrontMatterError);
   });
 
   it("bodyHash ignores CRLF and surrounding whitespace", () => {

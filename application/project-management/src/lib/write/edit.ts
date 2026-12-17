@@ -1,6 +1,6 @@
 import { can } from "@/lib/pm/permissions";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import type { VcsClient } from "@/lib/vcs";
+import { VcsConflictError, type VcsClient } from "@/lib/vcs";
 import {
   branchLink,
   branchName,
@@ -50,6 +50,8 @@ export async function editDocument(
     }
     const file = await vcs.readFile(ref, branch, input.path);
     if (!file) return invalid("문서를 찾을 수 없습니다");
+    // 새 브랜치를 만들기 전에 기준이 낡았는지 확인해 고아 브랜치를 남기지 않는다.
+    if (file.blobSha !== input.baseBlobSha) throw new VcsConflictError("base blob changed");
     const content = setFields(replaceBody(file.content, input.body), {
       title,
       ...(kind === "REQ" ? {} : { "x-pm-status": "in-review" }),

@@ -111,7 +111,12 @@ export interface VcsClient {
   readDocs(repo: RepoRef, branch: string): Promise<DocsSnapshot>;
   tagExists(repo: RepoRef, tag: string): Promise<boolean>;
   // 커밋 시각(ISO) 목록. 최대 300건까지만 읽고 더 있으면 truncated.
-  listCommitDates(repo: RepoRef, branch: string, path: string, since: Date): Promise<{ dates: string[]; truncated: boolean }>;
+  listCommitDates(
+    repo: RepoRef,
+    branch: string,
+    path: string,
+    since: Date,
+  ): Promise<{ dates: string[]; truncated: boolean }>;
   // 브랜치가 없으면 null
   getBranchHead(repo: RepoRef, branch: string): Promise<string | null>;
   // 404 → null
@@ -130,11 +135,19 @@ export interface VcsClient {
   ): Promise<ChangeRequest>;
   // 404 → null
   getChangeRequest(repo: RepoRef, id: string): Promise<ChangeRequest | null>;
-  updateChangeRequest(repo: RepoRef, id: string, input: { title?: string; body?: string; state?: "closed" }): Promise<void>;
+  updateChangeRequest(
+    repo: RepoRef,
+    id: string,
+    input: { title?: string; body?: string; state?: "closed" },
+  ): Promise<void>;
   // 리뷰 + 일반 댓글, 시간순, 최대 100
   listReviews(repo: RepoRef, id: string): Promise<ReviewEntry[]>;
   // 자기 변경 요청 승인·수정 요청 불가 → VcsForbiddenError
-  reviewChangeRequest(repo: RepoRef, id: string, input: { verdict: ReviewEntry["verdict"]; body: string }): Promise<void>;
+  reviewChangeRequest(
+    repo: RepoRef,
+    id: string,
+    input: { verdict: ReviewEntry["verdict"]; body: string },
+  ): Promise<void>;
   // head 이동 → VcsConflictError, 병합 충돌 → VcsMergeConflictError, 보호 → VcsProtectedError
   mergeChangeRequest(repo: RepoRef, id: string, input: { expectedHeadSha: string }): Promise<void>;
   createConversation(repo: RepoRef, input: { title: string; body: string; labels: string[] }): Promise<Conversation>;
@@ -145,7 +158,10 @@ export interface VcsClient {
   ): Promise<void>;
   commentConversation(repo: RepoRef, id: string, body: string): Promise<void>;
   // 권한이 없어 확인 못 하면 "unknown"
-  getBranchProtection(repo: RepoRef, branch: string): Promise<{ directCommit: boolean; reviewRequired: boolean } | "unknown">;
+  getBranchProtection(
+    repo: RepoRef,
+    branch: string,
+  ): Promise<{ directCommit: boolean; reviewRequired: boolean } | "unknown">;
 }
 
 export interface OAuthProvider {
@@ -159,6 +175,9 @@ export class VcsAuthError extends Error {}
 
 // 403
 export class VcsForbiddenError extends Error {}
+
+// 쓰기 대상(변경 요청·Issue·브랜치 등)이 없음(404)
+export class VcsNotFoundError extends Error {}
 
 // 기준 blob SHA 불일치, 경로 이미 존재, head 이동, non-fast-forward
 export class VcsConflictError extends Error {}

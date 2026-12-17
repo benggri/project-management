@@ -3,7 +3,7 @@ import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { branchLink, branchName, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
-import { forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 const MAX_ATTEMPTS = 3;
 
@@ -36,6 +36,7 @@ export async function createRequest(
     if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
     const used = [...state.allDocPaths];
     for (let attempt = 1; ; attempt++) {
+      created.length = 0;
       id = nextDocId("REQ", used);
       path = newDocPath("REQ", id, title);
       branch = branchName(id);
@@ -50,7 +51,10 @@ export async function createRequest(
         input.body,
       );
       try {
+        // 이미 존재하는 경로는 브랜치를 만들기 전에 걸러 고아 브랜치를 남기지 않는다.
+        if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
         await vcs.createBranch(ref, branch, head);
+        created.push(branchLink(ref, branch));
         await vcs.commitFiles(ref, branch, { message: `docs: ${id} 요청 등록`, files: [{ path, content, baseBlobSha: null }] });
         break;
       } catch (e) {
@@ -59,10 +63,9 @@ export async function createRequest(
       }
     }
   } catch (e) {
-    return toWriteError(e);
+    return toWriteError(e, created);
   }
 
-  created.push(branchLink(ref, branch));
   try {
     const summary = input.body.slice(0, 200);
     const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
@@ -86,7 +89,7 @@ export async function createRequest(
     return { ok: true, message: `${id} 요청을 등록했습니다`, links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
     if (e instanceof VcsAuthError) throw e;
-    const reason = e instanceof Error ? e.message : String(e);
-    return { ok: false, code: "partial", message: `${id} 등록이 일부만 완료되었습니다: ${reason}`, links: created };
+    console.error(`createRequest partial failure for ${id}`, e);
+    return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
   }
 }

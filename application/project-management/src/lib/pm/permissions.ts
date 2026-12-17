@@ -37,6 +37,9 @@ export function can(action: WriteAction, ctx: PermissionContext): Decision {
     return { allowed: false, reason: "저장소 쓰기 권한이 없습니다" };
   }
   if (isComment) {
+    if (!ctx.membersKnown && ctx.roles.every((r) => r === "stakeholder")) {
+      return { allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" };
+    }
     return ctx.roles.some((r) => r !== "stakeholder")
       ? { allowed: true }
       : { allowed: false, reason: "stakeholder 역할은 댓글을 작성할 수 없습니다" };

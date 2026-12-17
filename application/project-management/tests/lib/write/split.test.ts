@@ -58,6 +58,18 @@ describe("splitRequirement", () => {
     expect([...f.prs.values()][0].title).toBe("[FR-003] 카카오 로그인");
   });
 
+  it("does not create a branch for a path that already exists on the default branch", async () => {
+    const f = setup();
+    const stale = (await f.state())!;
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: "docs/requirements/functional/FR-002-kakao.md", content: FR1, baseBlobSha: null }],
+    });
+    const { results } = await splitRequirement(f.client, stale, { reqPath: REQ_PATH, items: [{ kind: "FR", title: "kakao", body: "a" }] });
+    expect(results[0].result.ok).toBe(true);
+    expect(f.callsOf("createBranch")).toHaveLength(1);
+  });
+
   it("rejects non-accepted REQ", async () => {
     const f = setup("draft");
     const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });

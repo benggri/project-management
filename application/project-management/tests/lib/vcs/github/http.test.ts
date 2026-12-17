@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
-import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
+import { VcsAuthError, VcsForbiddenError, VcsNotFoundError } from "@/lib/vcs/types";
 
 const API = "https://api.github.com";
 
@@ -130,6 +130,13 @@ describe("githubFetch", () => {
   it("throws VcsForbiddenError on 403", async () => {
     server.use(http.get(`${API}/a403`, () => new HttpResponse(null, { status: 403 })));
     await expect(githubFetch("t", "/a403")).rejects.toBeInstanceOf(VcsForbiddenError);
+  });
+
+  it("throws VcsNotFoundError on a 404 for a write request", async () => {
+    server.use(http.post(`${API}/missing-target`, () => new HttpResponse(null, { status: 404 })));
+    await expect(githubFetch("tok-nf", "/missing-target", { method: "POST", body: {} })).rejects.toBeInstanceOf(
+      VcsNotFoundError,
+    );
   });
 
   it("returns null data on 404", async () => {

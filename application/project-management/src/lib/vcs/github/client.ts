@@ -1,9 +1,9 @@
 import { githubApiUrl } from "@/lib/env";
+import * as cr from "@/lib/vcs/github/change-requests";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
-import * as cr from "@/lib/vcs/github/change-requests";
-import { commitFiles, createBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
 import { toPermission } from "@/lib/vcs/github/permission";
+import { commitFiles, createBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
 
 const MAX_REPO_PAGES = 5;

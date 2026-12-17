@@ -1,6 +1,7 @@
 import { githubFetch } from "@/lib/vcs/github/http";
 import {
   VcsConflictError,
+  VcsNotFoundError,
   VcsProtectedError,
   type CommitResult,
   type FileChange,
@@ -36,7 +37,14 @@ export async function readFile(token: string, repo: RepoRef, ref: string, path: 
     `${repoPath(repo)}/contents/${slashed(path)}?ref=${seg(ref)}`,
   );
   if (status === 404 || !data || typeof data.content !== "string") return null;
-  return { content: Buffer.from(data.content, "base64").toString("utf8"), blobSha: data.sha };
+  let encoded = data.content;
+  // 1MB를 넘는 파일은 contents API가 본문을 비워 보내므로 blob API로 읽는다.
+  if (data.encoding === "none" || (encoded === "" && data.encoding !== "base64")) {
+    const blob = await githubFetch<GhContent>(token, `${repoPath(repo)}/git/blobs/${seg(data.sha)}`);
+    if (!blob.data || typeof blob.data.content !== "string") return null;
+    encoded = blob.data.content;
+  }
+  return { content: Buffer.from(encoded, "base64").toString("utf8"), blobSha: data.sha };
 }
 
 export async function createBranch(token: string, repo: RepoRef, name: string, fromSha: string): Promise<void> {
@@ -56,7 +64,7 @@ export async function commitFiles(
 ): Promise<CommitResult> {
   const base = repoPath(repo);
   const head = await getBranchHead(token, repo, branch);
-  if (!head) throw new Error(`Branch not found: ${branch}`);
+  if (!head) throw new VcsNotFoundError(`Branch not found: ${branch}`);
   if (input.expectedHeadSha !== undefined && input.expectedHeadSha !== head) {
     throw new VcsConflictError("Branch head moved");
   }

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { githubApiUrl, githubGraphqlUrl } from "@/lib/env";
-import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs/types";
+import { VcsAuthError, VcsForbiddenError, VcsNotFoundError } from "@/lib/vcs/types";
 
 const MAX_CACHE = 500;
 
@@ -64,7 +64,10 @@ export async function githubFetch<T>(
   }
   if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
   if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
-  if (res.status === 404) return { status: 404, data: null, link: null };
+  if (res.status === 404) {
+    if (!isGet) throw new VcsNotFoundError(`GitHub target not found: ${method} ${path}`);
+    return { status: 404, data: null, link: null };
+  }
   // 커밋이 없는 빈 저장소는 git ref/tree 조회에서 409를 반환한다.
   if (res.status === 409 && path.includes("/git/ref")) return { status: 409, data: null, link: null };
   if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);

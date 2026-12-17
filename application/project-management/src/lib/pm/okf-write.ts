@@ -3,9 +3,11 @@ import { Document, parseDocument } from "yaml";
 
 const FM_RE = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$))/m;
 
+export class FrontMatterError extends Error {}
+
 function split(content: string): { head: string; yaml: string; tail: string } {
   const m = FM_RE.exec(content);
-  if (!m || m.index !== 0) throw new Error("front-matter가 없습니다");
+  if (!m || m.index !== 0) throw new FrontMatterError("front-matter가 없습니다");
   return { head: m[1], yaml: m[2], tail: content.slice(m[0].length - m[3].length) };
 }
 
@@ -30,7 +32,7 @@ export function replaceBody(content: string, body: string): string {
 export function createDocument(fields: [string, unknown][], body: string): string {
   const doc = new Document();
   for (const [key, value] of fields) if (value !== undefined) doc.set(key, value);
-  return `---\n${fields.length ? doc.toString({ lineWidth: 0 }) : ""}---\n\n${body}\n`;
+  return `---\n${fields.length ? doc.toString({ lineWidth: 0 }) : ""}---\n\n${body.replace(/\n+$/, "")}\n`;
 }
 
 export function bodyHash(body: string): string {

@@ -27,6 +27,13 @@ describe("can()", () => {
     expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true, isAuthor: true })).toEqual({ allowed: true });
     expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true }).allowed).toBe(false);
   });
+  it("review.comment without a members file asks for the roles file instead of blaming stakeholder", () => {
+    expect(can("review.comment", { roles: ["stakeholder"], permission: "read", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "역할 파일이 필요합니다(골격 초기화)",
+    });
+  });
+
   it("review.comment", () => {
     expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: true })).toEqual({ allowed: true });
     expect(can("review.comment", { roles: ["stakeholder"], permission: "read", membersKnown: true }).allowed).toBe(false);

@@ -149,7 +149,12 @@ export async function reviewChangeRequest(
     body: { event: EVENT_FROM_VERDICT[input.verdict], body: input.body },
     allowStatus: [422],
   });
-  if (res.status === 422) throw new VcsForbiddenError("Cannot review own change request");
+  if (res.status === 422) {
+    const message = (res.data as { message?: string } | null)?.message ?? "";
+    // 자기 변경 요청 승인·수정 요청만 권한 문제로 본다. 나머지 422는 입력 오류다.
+    if (/own/i.test(message)) throw new VcsForbiddenError("Cannot review own change request");
+    throw new Error(`GitHub rejected the review: ${message}`);
+  }
 }
 
 export async function mergeChangeRequest(
