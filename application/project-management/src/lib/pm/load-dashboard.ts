@@ -61,7 +61,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   const warnings = [...graph.warnings, ...merged.warnings];
 
   const membersDoc: ParsedDoc | undefined =
-    graph.byPath.get(MEMBERS_PATH) ?? parsed.find((d) => d.type === "members");
+    mainDocs.find((d) => d.path === MEMBERS_PATH) ?? mainDocs.find((d) => d.type === "members");
   const { entries, warnings: memberWarnings } = parseMembers(membersDoc);
   // parseDocument 경고는 이미 graph.warnings에 있으므로 members 고유 경고만 추가한다.
   for (const message of memberWarnings) warnings.push({ path: membersDoc?.path ?? MEMBERS_PATH, message });

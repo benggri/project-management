@@ -20,7 +20,7 @@ const ghPull = (over: Record<string, unknown> = {}) => ({
   body: "B",
   state: "open",
   merged_at: null,
-  base: { ref: "main" },
+  base: { ref: "main", repo: { full_name: "acme/app" } },
   head: { ref: "pm/req-001-abcd", sha: "sha1", repo: { full_name: "acme/app" } },
   user: { login: "kim" },
   labels: [{ name: "pm:request" }],

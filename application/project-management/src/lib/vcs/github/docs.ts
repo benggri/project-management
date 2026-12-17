@@ -49,6 +49,7 @@ interface PullNode {
   baseRefName: string;
   author: { login: string } | null;
   labels: { nodes: { name: string }[] } | null;
+  isCrossRepository?: boolean;
   files: { totalCount: number; nodes: { path: string; changeType?: string }[] } | null;
   mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN" | null;
   createdAt: string;
@@ -59,7 +60,7 @@ function pullRequestsQuery(repo: RepoRef, branch: string): string {
   const labels = JSON.stringify([...PM_LABELS]);
   return `query { repository(owner:${JSON.stringify(repo.owner)}, name:${JSON.stringify(repo.name)}) {
 pullRequests(states: OPEN, labels: ${labels}, baseRefName: ${JSON.stringify(branch)}, first: 100) {
-nodes { number url title body headRefName headRefOid baseRefName author { login } labels(first: 20) { nodes { name } } files(first: ${MAX_CR_FILES}) { totalCount nodes { path changeType } } mergeable createdAt updatedAt }
+nodes { number url title body headRefName headRefOid baseRefName isCrossRepository author { login } labels(first: 20) { nodes { name } } files(first: ${MAX_CR_FILES}) { totalCount nodes { path changeType } } mergeable createdAt updatedAt }
 } } }`;
 }
 
@@ -78,6 +79,8 @@ function toChangeRequest(n: PullNode): ChangeRequest {
     author: n.author?.login ?? "",
     labels: (n.labels?.nodes ?? []).map((l) => l.name),
     changedPaths: (n.files?.nodes ?? []).map((f) => f.path),
+    addedPaths: (n.files?.nodes ?? []).filter((f) => f.changeType === "ADDED").map((f) => f.path),
+    fromFork: n.isCrossRepository === true,
     mergeable: n.mergeable === "MERGEABLE" ? true : n.mergeable === "CONFLICTING" ? false : null,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,

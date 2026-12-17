@@ -23,7 +23,7 @@ interface GhPull {
   body: string | null;
   state: string;
   merged_at: string | null;
-  base: { ref: string };
+  base: { ref: string; repo?: { full_name: string } | null };
   head: { ref: string; sha: string; repo?: { full_name: string } | null };
   user: { login: string } | null;
   labels?: { name: string }[];
@@ -39,7 +39,7 @@ interface GhIssue {
 }
 
 async function toChangeRequest(token: string, repo: RepoRef, p: GhPull): Promise<ChangeRequest> {
-  const files = await githubFetch<{ filename: string }[]>(
+  const files = await githubFetch<{ filename: string; status?: string }[]>(
     token,
     `${repoPath(repo)}/pulls/${p.number}/files?per_page=100`,
   );
@@ -55,6 +55,8 @@ async function toChangeRequest(token: string, repo: RepoRef, p: GhPull): Promise
     author: p.user?.login ?? "",
     labels: (p.labels ?? []).map((l) => l.name),
     changedPaths: (files.data ?? []).map((f) => f.filename),
+    addedPaths: (files.data ?? []).filter((f) => f.status === "added").map((f) => f.filename),
+    fromFork: (p.head.repo?.full_name ?? null) !== (p.base.repo?.full_name ?? null),
     mergeable: p.mergeable ?? null,
     createdAt: p.created_at,
     updatedAt: p.updated_at,

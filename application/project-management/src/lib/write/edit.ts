@@ -7,6 +7,7 @@ import {
   kindOfPath,
   permissionContext,
   reviewPath,
+  targetProblem,
   validateTitleBody,
   type RepoState,
 } from "./context";
@@ -21,7 +22,10 @@ export async function editDocument(
   const kind = kindOfPath(input.path);
   const doc = state.docs.find((d) => d.path === input.path);
   if (!kind || !doc) return invalid("문서를 찾을 수 없습니다");
-  const author = typeof doc.fields["x-pm-author"] === "string" ? doc.fields["x-pm-author"] : undefined;
+  // 작성자 예외는 "검토 중인 자기 REQ"에만: 열린 변경 요청이 새로 추가한 문서일 때.
+  const authorField = doc.fields["x-pm-author"];
+  const underReview = doc.review?.isNew === true && doc.review.changeRequestId === input.changeRequestId;
+  const author = underReview && typeof authorField === "string" ? authorField : undefined;
   const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author));
   if (!d.allowed) return forbidden(d.reason);
   const title = input.title.trim();
@@ -35,6 +39,9 @@ export async function editDocument(
     if (input.changeRequestId) {
       const cr = await vcs.getChangeRequest(ref, input.changeRequestId);
       if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
+      const problem = targetProblem(cr, repo.defaultBranch);
+      if (problem) return invalid(problem);
+      if (!cr.changedPaths.includes(input.path)) return invalid("이 변경 요청에 포함된 문서가 아닙니다");
       branch = cr.headBranch;
       existingId = cr.id;
       links = [{ label: "PR", url: cr.url }];

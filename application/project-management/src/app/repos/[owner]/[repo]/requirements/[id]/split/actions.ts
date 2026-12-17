@@ -4,6 +4,7 @@ import { splitRequirement, type SplitItem } from "@/lib/write/split";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { forbidden, invalid, type WriteResult } from "@/lib/write/result";
 import { can } from "@/lib/pm/permissions";
+import { revalidateRepoLayout } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 
 export type SplitActionState = { results: { title: string; result: WriteResult }[] } | { error: WriteResult };
@@ -31,6 +32,7 @@ export async function splitAction(_prev: SplitActionState | null, form: FormData
     if (!req) return { error: invalid("원본 요구사항을 찾을 수 없습니다") };
     const out = await splitRequirement(vcs, state, { reqPath: req.path, items });
     if (out.error) return { error: out.error };
+    if (out.results.some((r) => r.result.ok)) revalidateRepoLayout();
     return { results: out.results.map((r) => ({ title: r.item.title, result: r.result })) };
   });
 }

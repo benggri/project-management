@@ -28,6 +28,7 @@ export interface FakePr {
   headBranch: string;
   author: string;
   labels: string[];
+  fromFork?: boolean;
   reviews: ReviewEntry[];
 }
 interface Branch {
@@ -97,6 +98,8 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     author: pr.author,
     labels: pr.labels,
     changedPaths: changedPaths(pr),
+    addedPaths: changedPaths(pr).filter((p) => !branches.get(pr.headBranch)?.origin.has(p)),
+    fromFork: pr.fromFork ?? false,
     mergeable: true,
     createdAt: "2026-12-17T00:00:00Z",
     updatedAt: "2026-12-17T00:00:00Z",

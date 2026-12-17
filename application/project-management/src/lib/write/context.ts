@@ -5,6 +5,7 @@ import { mergeOpenChangeRequests } from "@/lib/pm/review";
 import type { PermissionContext } from "@/lib/pm/permissions";
 import {
   VcsForbiddenError,
+  type ChangeRequest,
   type OpenChangeRequestDocs,
   type RepoRef,
   type RepoSummary,
@@ -47,7 +48,9 @@ export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: s
       filesTruncated: cr.filesTruncated,
     })),
   );
-  const membersDoc = merged.docs.find((d) => d.path === MEMBERS_PATH) ?? merged.docs.find((d) => d.type === "members");
+  // 역할은 기본 브랜치 내용만 믿는다. 열린 PR에 있는 members.md는 병합 전에는 효력이 없다.
+  const mainDocs = parse(snapshot.docs);
+  const membersDoc = mainDocs.find((d) => d.path === MEMBERS_PATH) ?? mainDocs.find((d) => d.type === "members");
   const { entries } = parseMembers(membersDoc);
   const allDocPaths = [
     ...new Set([...snapshot.docs.map((d) => d.path), ...snapshot.changeRequests.flatMap((cr) => cr.docs.map((d) => d.path))]),
@@ -71,6 +74,16 @@ export function permissionContext(state: RepoState, authorLogin?: string): Permi
     membersKnown: state.membersKnown,
     isAuthor: authorLogin !== undefined && authorLogin.toLowerCase() === state.viewer.login.toLowerCase(),
   };
+}
+
+const APP_LABELS = ["pm:request", "pm:requirement"];
+
+// 앱이 결정·수정할 수 있는 변경 요청인지: 같은 저장소의 pm 요청 PR이며 기본 브랜치로 향해야 한다.
+export function targetProblem(cr: ChangeRequest, defaultBranch: string): string | null {
+  if (cr.fromFork) return "포크에서 온 변경 요청은 앱에서 처리할 수 없습니다";
+  if (cr.baseBranch !== defaultBranch) return "기본 브랜치로 향하지 않는 변경 요청입니다";
+  if (!cr.labels.some((l) => APP_LABELS.includes(l))) return "앱이 만든 요구사항 변경 요청이 아닙니다";
+  return null;
 }
 
 export type DocKind = "REQ" | "FR" | "NFR";

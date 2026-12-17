@@ -22,6 +22,7 @@ export type WriteResult =
 
 export const CONFLICT_MESSAGE = "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.";
 export const PROTECTED_MESSAGE = "승인했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
+export const PROTECTED_REJECT_MESSAGE = "반려했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
 export const MERGE_CONFLICT_MESSAGE = "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 

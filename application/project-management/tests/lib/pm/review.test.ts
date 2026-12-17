@@ -6,7 +6,7 @@ import type { ChangeRequest } from "@/lib/vcs/types";
 
 const cr = (id: string): ChangeRequest => ({
   id, url: `https://x/pr/${id}`, title: "t", body: "", state: "open", baseBranch: "main",
-  headBranch: `pm/${id}`, headSha: `sha${id}`, author: "a", labels: [], changedPaths: [],
+  headBranch: `pm/${id}`, headSha: `sha${id}`, author: "a", labels: [], changedPaths: [], addedPaths: [], fromFork: false,
   mergeable: true, createdAt: "", updatedAt: "",
 });
 const parse = (path: string, status: string, extra = "", body = "# T\n"): ParsedDoc =>

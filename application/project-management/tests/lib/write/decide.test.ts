@@ -177,4 +177,56 @@ describe("decide", () => {
     const cr = await openReq(f);
     expect(await run(f, cr, "approve")).toMatchObject({ ok: false, code: "invalid" });
   });
+
+  it("renumbers a same-path REQ created concurrently instead of treating it as an edit PR", async () => {
+    const f = setup();
+    const stale = (await f.state())!;
+    const input = { title: "로그인", body: "본문" };
+    await createRequest(f.client, stale, input);
+    await createRequest(f.client, stale, input);
+    const [first, second] = [...f.prs.values()];
+    expect(first.title).toBe(second.title);
+    const crOf = async (id: string) => (await f.client.getChangeRequest(f.ref, id))!;
+    expect((await run(f, await crOf(first.id), "accept")).ok).toBe(true);
+    const r = await run(f, await crOf(second.id), "reject", "중복");
+    expect(r).toMatchObject({ ok: true });
+    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+    expect(f.prs.get(second.id)!.state).toBe("merged");
+    expect(mainDoc(f, "docs/requirements/REQ-001.md").status).toBe("accepted");
+    expect(mainDoc(f, "docs/requirements/REQ-002.md").status).toBe("rejected");
+    expect([...f.issues.values()][1].body).toContain("문서: docs/requirements/REQ-002.md");
+  });
+
+  it.each([
+    ["fork", (f: FakeVcs, id: string) => void (f.prs.get(id)!.fromFork = true)],
+    ["non-default base", (f: FakeVcs, id: string) => void (f.prs.get(id)!.baseBranch = "dev")],
+    ["unrelated label", (f: FakeVcs, id: string) => void (f.prs.get(id)!.labels = ["bug"])],
+  ])("refuses to decide a %s change request", async (_n, mutate) => {
+    const f = setup();
+    const cr = await openReq(f);
+    mutate(f, cr.id);
+    expect(await run(f, (await f.client.getChangeRequest(f.ref, cr.id))!, "accept")).toMatchObject({ ok: false, code: "invalid" });
+    expect(f.callsOf("mergeChangeRequest")).toHaveLength(0);
+  });
+
+  it("reject on a protected branch gets a reject-specific message and still updates the Issue", async () => {
+    const f = setup(["owner"], { requireApproval: true });
+    const cr = await openReq(f);
+    const r = await run(f, cr, "reject", "범위 밖");
+    expect(r).toMatchObject({ ok: false, code: "protected", links: [{ url: cr.url }] });
+    expect(r.message).toContain("반려했지만");
+    expect(r.message).not.toContain("승인했지만");
+    const issue = [...f.issues.values()][0];
+    expect(issue.state).toBe("closed");
+    expect(issue.closeReason).toBe("not-planned");
+    expect(issue.comments.at(-1)).toContain("반려됨");
+  });
+
+  it("accept on a protected branch still comments on the Issue", async () => {
+    const f = setup(["owner"], { requireApproval: true });
+    const cr = await openReq(f);
+    const r = await run(f, cr, "accept");
+    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
+    expect([...f.issues.values()][0].comments.at(-1)).toContain("수락됨");
+  });
 });

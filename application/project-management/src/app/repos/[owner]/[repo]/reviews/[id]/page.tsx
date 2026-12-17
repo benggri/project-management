@@ -14,7 +14,7 @@ import { ReviewThread } from "@/components/write/review-thread";
 import { parseDocument } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { reviewBadge } from "@/lib/pm/review";
-import { kindOfPath, loadRepoState, permissionContext } from "@/lib/write/context";
+import { kindOfPath, loadRepoState, permissionContext, targetProblem } from "@/lib/write/context";
 import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
@@ -33,7 +33,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
     const path = docPaths[0] ?? null;
     const branch = cr.state === "open" ? cr.headBranch : state.repo.defaultBranch;
     const file = path ? await vcs.readFile(state.ref, branch, path) : null;
-    const isEdit = cr.state === "open" && path ? (await vcs.readFile(state.ref, state.repo.defaultBranch, path)) !== null : false;
+    const isEdit = path ? !cr.addedPaths.includes(path) : false;
     const entries = await vcs.listReviews(state.ref, id);
     return { state, cr, docPaths, path, file, isEdit, entries };
   });
@@ -49,13 +49,17 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   const requestedBy = text(fields["x-pm-requested-by"]);
   const author = text(fields["x-pm-author"]) ?? cr.author;
   const kind = path ? kindOfPath(path) : null;
-  const docAuthor = text(fields["x-pm-author"]) ?? undefined;
+  // 작성자 예외는 열린 변경 요청이 새로 추가한 (검토 중인) REQ에만 적용한다.
+  const underReview = cr.state === "open" && stateDoc?.path === path && stateDoc.review?.isNew === true;
+  const docAuthor = underReview ? (text(fields["x-pm-author"]) ?? undefined) : undefined;
+  const problem = targetProblem(cr, state.repo.defaultBranch);
   const ctx = permissionContext(state);
   const dashboard = `/repos/${owner}/${repo}`;
   const singleDoc = docPaths.length === 1;
 
   const decision = can(kind === "REQ" ? "request.decide" : "requirement.decide", ctx);
-  const editable = kind !== null && file !== null && path !== null && (cr.state === "open" || (cr.state === "merged" && kind === "REQ"));
+  const editable =
+    kind !== null && file !== null && path !== null && (cr.state === "open" ? problem === null : cr.state === "merged" && kind === "REQ");
   const editDecision = kind
     ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor))
     : null;
@@ -80,7 +84,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
           <a href={cr.url} target="_blank" rel="noreferrer" className="underline">
             PR ↗
           </a>
-          {issue ? (
+          {issue && /^https?:\/\//i.test(issue) ? (
             <a href={issue} target="_blank" rel="noreferrer" className="underline">
               Issue ↗
             </a>
@@ -125,23 +129,26 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         <SplitLink href={`${dashboard}/requirements/${encodeURIComponent(parsed.id)}/split`} decision={can("requirement.split", ctx)} />
       ) : null}
 
-      {cr.state === "open" ? (
-        singleDoc && kind ? (
-          <ReviewActions
-            owner={owner}
-            repo={repo}
-            changeRequestId={cr.id}
-            expectedHeadSha={cr.headSha}
-            kind={kind}
-            isEdit={isEdit}
-            decision={decision}
-            action={decideAction}
-          />
-        ) : (
-          <Alert>
-            <AlertDescription>{MULTI_DOC_MESSAGE}</AlertDescription>
-          </Alert>
-        )
+      {cr.state === "open" && problem ? (
+        <Alert>
+          <AlertDescription>{problem}</AlertDescription>
+        </Alert>
+      ) : singleDoc && kind ? (
+        <ReviewActions
+          owner={owner}
+          repo={repo}
+          changeRequestId={cr.id}
+          expectedHeadSha={cr.headSha}
+          kind={kind}
+          isEdit={isEdit}
+          decision={decision}
+          action={decideAction}
+          done={cr.state !== "open"}
+        />
+      ) : cr.state === "open" ? (
+        <Alert>
+          <AlertDescription>{MULTI_DOC_MESSAGE}</AlertDescription>
+        </Alert>
       ) : null}
 
       <ReviewThread

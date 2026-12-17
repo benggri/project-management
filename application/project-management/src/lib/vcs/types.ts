@@ -79,6 +79,10 @@ export interface ChangeRequest {
   author: string;
   labels: string[];
   changedPaths: string[];
+  // 이 변경 요청이 새로 추가하는 파일(수정·삭제 제외)
+  addedPaths: string[];
+  // 다른 저장소(포크)에서 온 변경 요청
+  fromFork: boolean;
   mergeable: boolean | null;
   createdAt: string;
   updatedAt: string;

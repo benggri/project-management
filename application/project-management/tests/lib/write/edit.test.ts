@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseDocument } from "@/lib/pm/okf";
+import { createRequest } from "@/lib/write/requests";
 import { editDocument } from "@/lib/write/edit";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -54,5 +56,48 @@ describe("editDocument", () => {
     const f = setup(["client"]);
     const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
     expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
+  });
+
+  it("refuses to edit through a change request that is not for the same single doc", async () => {
+    const f = setup();
+    await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "수정", title: "T" });
+    const pr = [...f.prs.values()][0];
+    const other = "docs/requirements/functional/FR-002.md";
+    const r = await editDocument(f.client, (await f.state())!, { path: other, baseBlobSha: "x", body: "b", title: "t", changeRequestId: pr.id });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+  });
+
+  it.each([
+    ["fork", (pr: { fromFork?: boolean }) => (pr.fromFork = true)],
+    ["unrelated label", (pr: { labels: string[] }) => (pr.labels = ["bug"])],
+  ])("refuses to edit a %s change request", async (_n, mutate) => {
+    const f = setup();
+    await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "수정", title: "T" });
+    const pr = [...f.prs.values()][0];
+    mutate(pr as never);
+    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f, pr.headBranch), body: "x", title: "T", changeRequestId: pr.id });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(f.file(pr.headBranch, FR)).not.toContain("x\n");
+  });
+
+  describe("REQ author exception", () => {
+    const REQ = "docs/requirements/REQ-001.md";
+    const REQ_DOC = "---\ntype: requirement\ntitle: r\nx-pm-status: accepted\nx-pm-author: kim\n---\n\n본문\n";
+    it("does not let the author edit a merged REQ", async () => {
+      const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["developer"] }), [REQ]: REQ_DOC } });
+      const blobSha = (await f.client.readFile(f.ref, "main", REQ))!.blobSha;
+      const r = await editDocument(f.client, (await f.state())!, { path: REQ, baseBlobSha: blobSha, body: "x", title: "r" });
+      expect(r).toMatchObject({ ok: false, code: "forbidden" });
+    });
+    it("lets the author edit their own REQ while it is under review", async () => {
+      const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["developer"] }) } });
+      await createRequest(f.client, (await f.state())!, { title: "r", body: "본문" });
+      const pr = [...f.prs.values()][0];
+      const path = "docs/requirements/REQ-001-r.md";
+      expect(parseDocument({ path, content: f.file(pr.headBranch, path)! })!.id).toBe("REQ-001");
+      const blobSha = (await f.client.readFile(f.ref, pr.headBranch, path))!.blobSha;
+      const r = await editDocument(f.client, (await f.state())!, { path, baseBlobSha: blobSha, body: "수정", title: "r", changeRequestId: pr.id });
+      expect(r.ok).toBe(true);
+    });
   });
 });

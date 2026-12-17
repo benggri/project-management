@@ -85,7 +85,7 @@ describe("loadDashboard", () => {
     const changeRequest = {
       id: "5", url: "https://x/pr/5", title: "t", body: "", state: "open" as const, baseBranch: "main",
       headBranch: "pm/fr-003-abcd", headSha: "h5", author: "a", labels: ["pm:requirement"],
-      changedPaths: [inReview.path], mergeable: true, createdAt: "", updatedAt: "",
+      changedPaths: [inReview.path], addedPaths: [inReview.path], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
     };
     const r = await loadDashboard(
       fake("read", [...docs, stale], [{ changeRequest, docs: [inReview], filesTruncated: false }]),
@@ -110,6 +110,23 @@ describe("loadDashboard", () => {
     if (r.kind !== "ok") throw new Error("expected ok");
     expect(r.members?.map((m) => [m.login, m.state])).toEqual([["ghost", "no-access"], ["kim", "role-required"]]);
     expect(r.summary.fr).toBe(1);
+  });
+
+  it("ignores a members file that exists only in an open change request", async () => {
+    const membersPr = {
+      path: "docs/members.md",
+      content: "---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [owner]\n---\n",
+    };
+    const changeRequest = {
+      id: "9", url: "https://x/pr/9", title: "t", body: "", state: "open" as const, baseBranch: "main",
+      headBranch: "pm/x", headSha: "h9", author: "kim", labels: ["pm:request"],
+      changedPaths: [membersPr.path], addedPaths: [membersPr.path], fromFork: false,
+      mergeable: true, createdAt: "", updatedAt: "",
+    };
+    const mainDocs = docs.filter((d) => d.path !== "docs/members.md");
+    const r = await loadDashboard(fake("write", mainDocs, [{ changeRequest, docs: [membersPr], filesTruncated: false }]), ref);
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.members?.map((m) => [m.login, m.state])).toEqual([["kim", "role-required"]]);
   });
 
   it("falls back to null members when listing is forbidden", async () => {

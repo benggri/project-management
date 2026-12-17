@@ -27,6 +27,7 @@ export function ReviewActions({
   isEdit,
   decision,
   action,
+  done = false,
 }: {
   owner: string;
   repo: string;
@@ -36,6 +37,8 @@ export function ReviewActions({
   isEdit: boolean;
   decision: Decision;
   action: Action;
+  // 결정 후 병합·닫힘 상태: 버튼 없이 결과 메시지만 남긴다
+  done?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
@@ -61,6 +64,8 @@ export function ReviewActions({
       <input type="hidden" name="expectedHeadSha" value={expectedHeadSha} />
     </>
   );
+
+  if (done) return <WriteResultView result={result} />;
 
   if (!decision.allowed) {
     return (

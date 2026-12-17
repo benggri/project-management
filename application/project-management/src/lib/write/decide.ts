@@ -10,9 +10,10 @@ import {
   type ChangeRequest,
   type VcsClient,
 } from "@/lib/vcs";
-import { issueIdOf, kindOfPath, permissionContext, type DocKind, type RepoState } from "./context";
+import { issueIdOf, kindOfPath, permissionContext, targetProblem, type DocKind, type RepoState } from "./context";
 import {
   PROTECTED_MESSAGE,
+  PROTECTED_REJECT_MESSAGE,
   MULTI_DOC_MESSAGE,
   forbidden,
   invalid,
@@ -61,6 +62,8 @@ async function run(
   if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
   const links = [{ label: "PR", url: cr.url }];
   setLinks(links);
+  const problem = targetProblem(cr, repo.defaultBranch);
+  if (problem) return invalid(problem, links);
   if (cr.headSha !== input.expectedHeadSha) throw new VcsConflictError("head moved");
 
   const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
@@ -78,7 +81,8 @@ async function run(
 
   const headFile = await vcs.readFile(ref, cr.headBranch, path);
   if (!headFile) return invalid("문서를 찾을 수 없습니다", links);
-  const isEditPr = (await vcs.readFile(ref, repo.defaultBranch, path)) !== null;
+  // 같은 경로가 기본 브랜치에 생겼어도 이 PR이 새로 추가한 문서면 신규 문서(번호 충돌 대상)다.
+  const isEditPr = !cr.addedPaths.includes(path);
   const isSelf = cr.author.toLowerCase() === viewer.login.toLowerCase();
   const id = docIdFromPath(path) ?? kind;
 
@@ -128,10 +132,11 @@ async function run(
     }
   }
 
-  const merged = await mergeWithProtection(vcs, state, cr, headSha, isSelf);
-  if (merged) return merged;
+  const merged = await mergeWithProtection(vcs, state, cr, headSha, isSelf, verdict);
 
+  // 결정은 브랜치에 기록됐으므로 병합이 막혀도 Issue에는 결과를 남긴다.
   let message = `${finalId} 문서를 ${VERBS[verdict]}하고 병합했습니다.${note}`;
+  let issueFailed = false;
   const issueId = kind === "REQ" && !isEditPr ? issueIdOf(fields) : null;
   if (issueId) {
     try {
@@ -143,9 +148,11 @@ async function run(
       }
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
-      message += " (Issue 갱신은 실패했습니다)";
+      issueFailed = true;
     }
   }
+  if (merged) return issueFailed ? { ...merged, message: `${merged.message} (Issue 갱신은 실패했습니다)` } : merged;
+  if (issueFailed) message += " (Issue 갱신은 실패했습니다)";
   return { ok: true, message, links };
 }
 
@@ -155,11 +162,12 @@ async function mergeWithProtection(
   cr: ChangeRequest,
   headSha: string,
   isSelf: boolean,
+  verdict: Verdict,
 ): Promise<WriteResult | null> {
   const protectedResult: WriteResult = {
     ok: false,
     code: "protected",
-    message: PROTECTED_MESSAGE,
+    message: verdict === "reject" ? PROTECTED_REJECT_MESSAGE : PROTECTED_MESSAGE,
     links: [{ label: "PR", url: cr.url }],
   };
   try {
@@ -192,7 +200,7 @@ async function renumberIfCollides(
   const { ref, repo } = state;
   const id = docIdFromPath(path);
   const snapshot = await vcs.readDocs(ref, repo.defaultBranch);
-  if (!id || !snapshot.docs.some((d) => d.path !== path && docIdFromPath(d.path) === id)) return { headSha };
+  if (!id || !snapshot.docs.some((d) => docIdFromPath(d.path) === id)) return { headSha };
 
   const paths = [
     path,
@@ -214,6 +222,13 @@ async function renumberIfCollides(
   });
   await vcs.updateChangeRequest(ref, cr.id, { title: cr.title.replace(`[${id}]`, `[${newId}]`) });
   const issueId = kind === "REQ" ? issueIdOf(fields) : null;
-  if (issueId) await vcs.updateConversation(ref, issueId, { title: `[${newId}] ${title}` });
+  if (issueId) {
+    const body = parseDocument({ path: newPath, content: file.content })?.body ?? "";
+    const requestedBy = fields["x-pm-requested-by"];
+    const issueBody =
+      `${body.trim().slice(0, 200)}\n\n문서: ${newPath}` +
+      `${typeof requestedBy === "string" && requestedBy ? `\n요청자: ${requestedBy}` : ""}\nPR: ${cr.url}`;
+    await vcs.updateConversation(ref, issueId, { title: `[${newId}] ${title}`, body: issueBody });
+  }
   return { headSha: result.commitSha, newId };
 }

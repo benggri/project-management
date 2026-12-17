@@ -5,6 +5,7 @@ import { can } from "@/lib/pm/permissions";
 import { createRequest } from "@/lib/write/requests";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { forbidden, invalid, type WriteResult } from "@/lib/write/result";
+import { revalidateRepoLayout } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 
 export async function createRequestAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
@@ -26,6 +27,7 @@ export async function createRequestAction(_prev: WriteResult | null, form: FormD
       requestedBy: proxy ? text("requestedBy") : undefined,
     });
   });
+  if (result.ok) revalidateRepoLayout();
   if (result.ok && result.redirectTo) redirect(result.redirectTo);
   return result;
 }
