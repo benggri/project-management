@@ -4,10 +4,10 @@ import {
   VcsForbiddenError,
   VcsProtectedError,
   type ChangeRequest,
-  type CreatableOwner,
-  type RepoSummary,
   type Conversation,
+  type CreatableOwner,
   type Permission,
+  type RepoSummary,
   type ReviewEntry,
   type VcsClient,
 } from "@/lib/vcs";
@@ -149,17 +149,22 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       if (createdOf(summary) || (summary.owner === ref.owner && summary.name === ref.name)) {
         throw new VcsConflictError("repository exists");
       }
-      createdRepos.push({ summary, files: new Map(), head: commit(new Map()), nullsLeft: opts.headAppearsAfter ?? 0 });
+      const files = new Map([["README.md", `# ${input.name}\n`]]);
+      createdRepos.push({ summary, files, head: commit(files), nullsLeft: opts.headAppearsAfter ?? 0 });
       return summary;
     },
     listRepositories: async () => [],
-    getRepository: async () => ({
-      ...ref,
-      fullName: "o/r",
-      private: false,
-      defaultBranch: base,
-      permission: opts.permission ?? "admin",
-    }),
+    getRepository: async (r) => {
+      const created = createdOf(r);
+      if (created) return created.summary;
+      return {
+        ...ref,
+        fullName: "o/r",
+        private: false,
+        defaultBranch: base,
+        permission: opts.permission ?? "admin",
+      };
+    },
     listMembers: async () => [],
     readDocs: async (_r, name) => {
       const b = branch(name);
@@ -190,7 +195,12 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       }
       return branches.get(name)?.head ?? null;
     },
-    readFile: async (_r, name, path) => {
+    readFile: async (r, name, path) => {
+      const created = createdOf(r);
+      if (created) {
+        const text = name === base ? created.files.get(path) : undefined;
+        return text === undefined ? null : { content: text, blobSha: sha1(text) };
+      }
       const content = branches.get(name)?.files.get(path);
       return content === undefined ? null : { content, blobSha: sha1(content) };
     },
