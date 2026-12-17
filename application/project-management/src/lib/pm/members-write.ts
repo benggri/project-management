@@ -1,7 +1,7 @@
-import { isMap, isSeq, parseDocument as parseYaml, YAMLMap, YAMLSeq } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument as parseYaml, stringify, type Scalar, type YAMLMap, type YAMLSeq } from "yaml";
 import { parseMembers, ROLES, type Role } from "@/lib/pm/members";
 import { parseDocument } from "@/lib/pm/okf";
-import { splitFrontMatter } from "@/lib/pm/okf-write";
+import { FrontMatterError, splitFrontMatter } from "@/lib/pm/okf-write";
 
 export const LAYERS = ["frontend", "bff", "backend", "db", "infra"] as const;
 
@@ -44,6 +44,41 @@ export function readEditorRows(content: string): EditorRow[] {
   return rows;
 }
 
+type Range = [number, number, number];
+type Pair = { key: unknown; value: unknown };
+
+const rng = (n: unknown): Range => {
+  const r = (n as { range?: Range | null } | null)?.range;
+  if (!r) throw new FrontMatterError("YAML 위치를 찾을 수 없습니다");
+  return r;
+};
+const lineStart = (s: string, i: number) => s.lastIndexOf("\n", i - 1) + 1;
+const lineEndAfter = (s: string, i: number) => {
+  const n = s.indexOf("\n", i);
+  return n < 0 ? s.length : n + 1;
+};
+const trimBack = (s: string, i: number) => {
+  while (i > 0 && /\s/.test(s[i - 1])) i--;
+  return i;
+};
+const splice = (s: string, a: number, b: number, t: string) => s.slice(0, a) + t + s.slice(b);
+const fmt = (v: string) => stringify(v).trimEnd();
+const isStr = (n: unknown): n is Scalar<string> => isScalar(n) && typeof n.value === "string";
+
+function insertLinesAfter(s: string, endOfLine: number, lines: string[], eol: string): string {
+  if (endOfLine > 0 && s[endOfLine - 1] === "\n") return splice(s, endOfLine, endOfLine, lines.map((l) => l + eol).join(""));
+  return s + eol + lines.join(eol);
+}
+
+function parseYamlDoc(yaml: string) {
+  const doc = parseYaml(yaml);
+  if (doc.errors.length) {
+    throw new FrontMatterError(`front-matter YAML을 해석할 수 없습니다: ${doc.errors[0].message.split("\n")[0]}`);
+  }
+  if (doc.contents !== null && !isMap(doc.contents)) throw new FrontMatterError("front-matter가 객체가 아닙니다");
+  return doc;
+}
+
 function findIndex(seq: YAMLSeq, login: string): number {
   return seq.items.findIndex((it) => {
     if (!isMap(it)) return false;
@@ -52,58 +87,164 @@ function findIndex(seq: YAMLSeq, login: string): number {
   });
 }
 
-const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+const findPair = (map: YAMLMap, key: string) =>
+  (map.items as Pair[]).findIndex((p) => isScalar(p.key) && p.key.value === key);
 
-function setList(doc: ReturnType<typeof parseYaml>, map: YAMLMap, key: string, next: unknown[], dropWhenEmpty: boolean) {
-  const node = map.get(key, true);
-  const current = isSeq(node) ? (node.toJSON() as unknown[]) : [];
-  if (isSeq(node) && same(current, next)) return;
-  if (!isSeq(node) && next.length === 0 && (node === undefined || node === null)) return;
-  if (dropWhenEmpty && next.length === 0) {
-    map.delete(key);
-    return;
+function dashBefore(s: string, nodeStart: number): number {
+  let j = nodeStart - 1;
+  while (j >= 0 && /\s/.test(s[j])) j--;
+  return j;
+}
+
+function setList(s: string, eol: string, map: YAMLMap, key: string, desired: string[], isKnown: (v: string) => boolean): string {
+  const idx = findPair(map, key);
+  const pair = idx >= 0 ? (map.items[idx] as Pair) : undefined;
+  const node = pair?.value;
+  const text = `[${desired.map(fmt).join(", ")}]`;
+
+  if (isSeq(node)) {
+    const knownItem = (it: unknown): it is Scalar<string> => isStr(it) && isKnown(it.value);
+    const have = new Set(node.items.filter(knownItem).map((it) => it.value));
+    const want = new Set(desired);
+    if (want.size === have.size && [...want].every((v) => have.has(v))) return s;
+    const toAdd = desired.filter((v) => !have.has(v));
+    const dropped = node.items.filter((it) => knownItem(it) && !want.has(it.value));
+    if (node.flow) {
+      const [a, b] = rng(node);
+      const parts = node.items
+        .filter((it) => !dropped.includes(it))
+        .map((it) => s.slice(rng(it)[0], rng(it)[1]))
+        .concat(toAdd.map(fmt));
+      const pad = s.slice(a, b).startsWith("[ ") ? " " : "";
+      return splice(s, a, b, parts.length ? `[${pad}${parts.join(", ")}${pad}]` : "[]");
+    }
+    let out = s;
+    const last = node.items[node.items.length - 1];
+    if (toAdd.length && last) {
+      const dash = dashBefore(s, rng(last)[0]);
+      const pre = s.slice(lineStart(s, dash), dash);
+      out = insertLinesAfter(out, lineEndAfter(s, trimBack(s, rng(last)[1])), toAdd.map((v) => `${pre}- ${fmt(v)}`), eol);
+    }
+    for (const it of [...dropped].reverse()) {
+      const dash = dashBefore(s, rng(it)[0]);
+      out = splice(out, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(it)[1])), "");
+    }
+    return out;
   }
-  const seq = doc.createNode(next) as YAMLSeq;
-  seq.flow = isSeq(node) ? node.flow === true : true;
-  map.set(key, seq);
+
+  if (pair && node && rng(node)[1] > rng(node)[0]) return splice(s, rng(node)[0], rng(node)[1], text);
+  if (pair) {
+    const colon = s.indexOf(":", rng(pair.key)[1]);
+    return splice(s, colon + 1, colon + 1, ` ${text}`);
+  }
+  if (map.flow) throw new FrontMatterError("flow 형식 항목에는 키를 추가할 수 없습니다");
+  const first = rng((map.items[0] as Pair).key)[0];
+  const col = first - lineStart(s, first);
+  return insertLinesAfter(s, lineEndAfter(s, trimBack(s, rng(map)[1])), [`${" ".repeat(col)}${key}: ${text}`], eol);
+}
+
+function deleteKey(s: string, map: YAMLMap, key: string): string {
+  const idx = findPair(map, key);
+  if (idx < 0) return s;
+  const pair = map.items[idx] as Pair;
+  const kStart = rng(pair.key)[0];
+  const valueEnd = pair.value && rng(pair.value)[1] > rng(pair.value)[0] ? rng(pair.value)[1] : s.indexOf(":", rng(pair.key)[1]) + 1;
+  const ls = lineStart(s, kStart);
+  if (/^\s*$/.test(s.slice(ls, kStart))) return splice(s, ls, lineEndAfter(s, trimBack(s, valueEnd)), "");
+  const next = map.items[idx + 1] as Pair | undefined;
+  if (!next) throw new FrontMatterError("항목에서 키를 삭제할 수 없습니다");
+  return splice(s, kStart, rng(next.key)[0], "");
+}
+
+function layersHaveValue(map: YAMLMap): boolean {
+  const idx = findPair(map, "layers");
+  if (idx < 0) return false;
+  const node = (map.items[idx] as Pair).value;
+  if (isSeq(node)) return node.items.some(isStr);
+  return node !== null && node !== undefined && rng(node)[1] > rng(node)[0];
+}
+
+function rootSeq(doc: ReturnType<typeof parseYamlDoc>): { map: YAMLMap | null; node: unknown; pairIdx: number } {
+  const map = isMap(doc.contents) ? doc.contents : null;
+  const pairIdx = map ? findPair(map, KEY) : -1;
+  return { map, node: map && pairIdx >= 0 ? (map.items[pairIdx] as Pair).value : undefined, pairIdx };
+}
+
+function applyOne(s: string, edit: MemberEdit, eol: string): string {
+  const doc = parseYamlDoc(s);
+  const { map: root, node, pairIdx } = rootSeq(doc);
+  const seq = isSeq(node) ? node : null;
+  if (node && !seq && !(isScalar(node) && node.value === null)) throw new FrontMatterError("x-pm-members가 배열이 아닙니다");
+  const idx = seq ? findIndex(seq, edit.login) : -1;
+
+  if (edit.op === "remove") {
+    if (!seq || idx < 0) return s;
+    if (seq.flow) throw new FrontMatterError("flow 형식 x-pm-members는 편집할 수 없습니다");
+    const item = seq.items[idx];
+    const dash = dashBefore(s, rng(item)[0]);
+    return splice(s, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(item)[1])), "");
+  }
+
+  if (edit.op === "update") {
+    if (!seq || idx < 0) return s;
+    const roles = ROLES.filter((r) => edit.roles.includes(r)) as string[];
+    let out = setList(s, eol, seq.items[idx] as YAMLMap, "roles", roles, isRole);
+    const map2 = () => {
+      const again = rootSeq(parseYamlDoc(out)).node as YAMLSeq;
+      return again.items[idx] as YAMLMap;
+    };
+    const layers = [...new Set(edit.layers)];
+    if (layers.length === 0) {
+      if (layersHaveValue(map2())) out = deleteKey(out, map2(), "layers");
+    } else {
+      out = setList(out, eol, map2(), "layers", layers, () => true);
+    }
+    return out;
+  }
+
+  if (idx >= 0) return s;
+  const roles = ROLES.filter((r) => edit.roles.includes(r));
+  const layers = [...new Set(edit.layers)];
+  const lines = (pre: string) => [
+    `${pre}- login: ${fmt(edit.login)}`,
+    `${pre}  roles: [${roles.join(", ")}]`,
+    ...(layers.length ? [`${pre}  layers: [${layers.map(fmt).join(", ")}]`] : []),
+  ];
+  if (seq) {
+    if (seq.flow && seq.items.length) throw new FrontMatterError("flow 형식 x-pm-members는 편집할 수 없습니다");
+    if (!seq.flow) {
+      const last = seq.items[seq.items.length - 1];
+      const dash = dashBefore(s, rng(last)[0]);
+      const pre = s.slice(lineStart(s, dash), dash);
+      return insertLinesAfter(s, lineEndAfter(s, trimBack(s, rng(last)[1])), lines(pre), eol);
+    }
+    const [a, b] = rng(seq);
+    let from = a;
+    while (from > 0 && /[ \t]/.test(s[from - 1])) from--;
+    const cleared = splice(s, from, b, "");
+    return insertLinesAfter(cleared, lineEndAfter(cleared, from), lines("  "), eol);
+  }
+  if (root && pairIdx >= 0) {
+    const pair = root.items[pairIdx] as Pair;
+    const colon = s.indexOf(":", rng(pair.key)[1]);
+    return insertLinesAfter(s, lineEndAfter(s, colon), lines("  "), eol);
+  }
+  const base = s === "" || s.endsWith("\n") ? s : s + eol;
+  return base + [`${KEY}:`, ...lines("  ")].map((l) => l + eol).join("");
 }
 
 export function applyMemberEdits(content: string, edits: MemberEdit[]): string {
   const { head, yaml, tail } = splitFrontMatter(content);
-  const doc = parseYaml(yaml);
-  let seq = doc.get(KEY, true);
-  if (!isSeq(seq)) {
-    if (seq !== undefined && seq !== null) throw new Error("x-pm-members가 배열이 아닙니다");
-    seq = doc.createNode([]) as YAMLSeq;
-    doc.set(KEY, seq);
-  }
-  const items = seq as YAMLSeq;
-
-  for (const edit of edits) {
-    const idx = findIndex(items, edit.login);
-    if (edit.op === "remove") {
-      if (idx >= 0) items.items.splice(idx, 1);
-    } else if (edit.op === "add") {
-      if (idx >= 0) continue;
-      const entry = doc.createNode({ login: edit.login, roles: ROLES.filter((r) => edit.roles.includes(r)) }) as YAMLMap;
-      (entry.get("roles", true) as unknown as YAMLSeq).flow = true;
-      if (edit.layers.length) setList(doc, entry, "layers", edit.layers, true);
-      items.items.push(entry);
-    } else if (idx >= 0) {
-      const map = items.items[idx] as YAMLMap;
-      const orig = isSeq(map.get("roles", true)) ? (map.get("roles", true) as unknown as YAMLSeq).toJSON() as unknown[] : [];
-      const next = [...ROLES.filter((r) => edit.roles.includes(r)), ...orig.filter((r) => !isRole(r))];
-      setList(doc, map, "roles", next, false);
-      setList(doc, map, "layers", edit.layers, true);
-    }
-  }
-
-  let out = doc.toString({ lineWidth: 0, flowCollectionPadding: false });
-  if (head.includes("\r\n")) out = out.replace(/\r?\n/g, "\r\n");
+  const eol = head.includes("\r\n") || yaml.includes("\r\n") ? "\r\n" : "\n";
+  let out = yaml;
+  for (const edit of edits) out = applyOne(out, edit, eol);
   return head + out + tail;
 }
 
 export function validateMemberEdits(before: string, after: string, edits: MemberEdit[]): string | null {
+  const existing = new Set(readEditorRows(before).map((r) => lower(r.login)));
+  const dup = edits.find((e) => e.op === "add" && existing.has(lower(e.login)));
+  if (dup) return `이미 명단에 있는 멤버입니다: ${dup.login}`;
   if (after === before) return "변경 사항이 없습니다";
   if (edits.some((e) => e.op !== "remove" && !e.roles.some(isRole))) return "역할을 하나 이상 고르거나 행을 삭제하세요";
   const parsed = parseDocument({ path: "docs/members.md", content: after });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FrontMatterError } from "@/lib/pm/okf-write";
 import { parseDocument } from "@/lib/pm/okf";
 import { parseMembers } from "@/lib/pm/members";
 import { applyMemberEdits, type MemberEdit, readEditorRows, validateMemberEdits } from "@/lib/pm/members-write";
@@ -29,10 +30,70 @@ describe("applyMemberEdits", () => {
     expect(entries(out).find((e) => e.login === "dave")?.roles).toEqual(["developer", "qa"]);
     expect(out).toContain("layers: [frontend, mobile]");
   });
-  it("matches login case-insensitively and keeps flow style", () => {
+  it("matches login case-insensitively and keeps flow style and login spelling", () => {
     const out = applyMemberEdits(FIXTURE, [{ op: "update", login: "alice", roles: ["owner", "manager"], layers: [] }]);
     expect(out).toContain("login: Alice");
-    expect(out).toContain("roles: [owner, manager, ownr]");
+    expect(out).toContain("roles: [owner, ownr, manager]");
+  });
+  it("keeps everything else byte-identical when editing another entry", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: Alice  # c\n    roles: [ owner ]\n  - login: bob\n    roles: [client] # tail\n---\nbody\n";
+    const out = applyMemberEdits(src, [{ op: "update", login: "bob", roles: ["client", "qa"], layers: [] }]);
+    expect(out).toBe(src.replace("roles: [client] # tail", "roles: [client, qa] # tail"));
+  });
+  it("is a no-op for unordered, duplicate or unknown-first roles", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [developer, owner]\n  - login: b\n    roles: [ownr, owner, owner]\n    layers: [infra, db]\n---\n";
+    const edits: MemberEdit[] = [
+      { op: "update", login: "a", roles: ["owner", "developer"], layers: [] },
+      { op: "update", login: "b", roles: ["owner"], layers: ["db", "infra"] },
+    ];
+    const out = applyMemberEdits(src, edits);
+    expect(out).toBe(src);
+    expect(validateMemberEdits(src, out, edits)).toBe("변경 사항이 없습니다");
+  });
+  it("keeps surviving order and appends new roles in ROLES order", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [qa, owner, x]\n---\n";
+    const out = applyMemberEdits(src, [{ op: "update", login: "a", roles: ["owner", "qa", "client", "manager"], layers: [] }]);
+    expect(out).toContain("roles: [qa, owner, x, client, manager]");
+  });
+  it("edits block lists in place, keeping style and item comments", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: d\n    roles:\n      - developer # dev\n      - qa\n    layers: [db]\n  - login: z\n    roles: [owner]\n---\n";
+    const out = applyMemberEdits(src, [{ op: "update", login: "d", roles: ["developer", "manager"], layers: [] }]);
+    expect(out).toBe("---\ntype: members\nx-pm-members:\n  - login: d\n    roles:\n      - developer # dev\n      - manager\n  - login: z\n    roles: [owner]\n---\n");
+  });
+  it("sets roles when absent or not a list, and adds layers", () => {
+    const src = "---\ntype: members\nx-pm-members:\n  - login: a\n  - login: b\n    roles: owner\n  - login: c\n    roles:  # none\n---\n";
+    const out = applyMemberEdits(src, [
+      { op: "update", login: "a", roles: ["client"], layers: ["db"] },
+      { op: "update", login: "b", roles: ["owner", "qa"], layers: [] },
+      { op: "update", login: "c", roles: ["qa"], layers: [] },
+    ]);
+    expect(out).toBe(
+      "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [client]\n    layers: [db]\n  - login: b\n    roles: [owner, qa]\n  - login: c\n    roles: [qa]  # none\n---\n",
+    );
+  });
+  it("adds to a missing, null or empty x-pm-members", () => {
+    const add: MemberEdit[] = [{ op: "add", login: "a", roles: ["owner"], layers: ["db"] }];
+    const want = "x-pm-members:\n  - login: a\n    roles: [owner]\n    layers: [db]\n";
+    expect(applyMemberEdits("---\ntype: members\n---\n", add)).toBe("---\ntype: members\n" + want + "---\n");
+    expect(applyMemberEdits("---\ntype: members\nx-pm-members:\n---\n", add)).toBe("---\ntype: members\n" + want + "---\n");
+    expect(applyMemberEdits("---\ntype: members\nx-pm-members: []\n---\n", add)).toBe("---\ntype: members\n" + want + "---\n");
+  });
+  it("works with CRLF front-matter", () => {
+    const src = "---\r\ntype: members\r\nx-pm-members:\r\n  - login: a\r\n    roles: [owner]\r\n---\r\nbody\r\n";
+    const out = applyMemberEdits(src, [
+      { op: "add", login: "b", roles: ["qa"], layers: [] },
+      { op: "update", login: "a", roles: ["owner", "manager"], layers: ["db"] },
+    ]);
+    expect(out).toBe(
+      "---\r\ntype: members\r\nx-pm-members:\r\n  - login: a\r\n    roles: [owner, manager]\r\n    layers: [db]\r\n  - login: b\r\n    roles: [qa]\r\n---\r\nbody\r\n",
+    );
+  });
+  it("ignores add of an existing login", () => {
+    expect(applyMemberEdits(FIXTURE, [{ op: "add", login: "ALICE", roles: ["qa"], layers: [] }])).toBe(FIXTURE);
+  });
+  it("throws FrontMatterError on unparsable YAML", () => {
+    const bad = "---\ntype: members\nx-pm-members: [a\n---\n";
+    expect(() => applyMemberEdits(bad, [{ op: "remove", login: "a" }])).toThrow(FrontMatterError);
   });
   it("leaves unchanged values untouched", () => {
     const out = applyMemberEdits(FIXTURE, [{ op: "update", login: "dave", roles: ["developer"], layers: ["frontend", "mobile"] }]);
@@ -70,6 +131,10 @@ describe("validateMemberEdits", () => {
     const edits: MemberEdit[] = [{ op: "update", login: "Alice", roles: ["manager"], layers: [] }];
     const after = applyMemberEdits(FIXTURE, edits);
     expect(validateMemberEdits(FIXTURE, after, edits)).toBe("owner가 한 명 이상 있어야 합니다");
+  });
+  it("rejects adding an existing login", () => {
+    const edits: MemberEdit[] = [{ op: "add", login: "alice", roles: ["qa"], layers: [] }];
+    expect(validateMemberEdits(FIXTURE, applyMemberEdits(FIXTURE, edits), edits)).toBe("이미 명단에 있는 멤버입니다: alice");
   });
   it("accepts a valid edit", () => {
     const edits: MemberEdit[] = [{ op: "add", login: "erin", roles: ["client"], layers: [] }];
