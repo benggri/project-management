@@ -160,7 +160,7 @@ test("edit conflict keeps typed body", async ({ page }) => {
   const url = await createReq(page, "carol", "수정할 요청", "원래 본문");
   await page.getByRole("button", { name: "수정" }).click();
   await page.getByRole("textbox", { name: "본문" }).fill("내가 고친 본문");
-  await mockControl("conflict-next-commit");
+  await mockControl("conflict-next-commit", { repo: "acme/write" });
   await page.getByRole("button", { name: "저장" }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.");
   await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue("내가 고친 본문");

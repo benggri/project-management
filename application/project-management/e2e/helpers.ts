@@ -48,7 +48,17 @@ export async function mockControl(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`mock ${action} failed: ${res.status}`);
-  return (await res.json()) as { id?: number };
+  return res.json() as Promise<unknown>;
+}
+
+export async function seedChangeRequest(input: {
+  repo: string;
+  label: string;
+  author: string;
+  title: string;
+  files: Record<string, string>;
+}): Promise<{ id: number }> {
+  return (await mockControl("seed-change-request", input)) as { id: number };
 }
 
 export async function loginAs(page: Page, loginName: MockViewer) {

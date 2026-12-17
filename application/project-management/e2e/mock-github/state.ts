@@ -69,6 +69,7 @@ export class RepoState {
   items = new Map<number, Item>();
   counter = 0;
   seq = 0;
+  seedCount = 0;
 
   full: string;
   collaborators: Collaborator[] = [];

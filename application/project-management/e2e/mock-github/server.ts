@@ -182,7 +182,8 @@ async function handleWriteRepo(
     return json(res, 200, r.collaborators.map((c) => ({ ...c, avatar_url: "" })));
   }
   if (rest === "/commits" && method === "GET") {
-    const head = r.branches.get("main") as string;
+    const head = r.branches.get("main");
+    if (!head) return json(res, 409, { message: "Git Repository is empty." });
     const list = [];
     for (let s: string | undefined = head; s; s = r.commits.get(s)?.parents[0]) {
       list.push({ sha: s, commit: { committer: { date: (r.commits.get(s) as { date: string }).date } } });
@@ -193,7 +194,7 @@ async function handleWriteRepo(
   if (rest.startsWith("/git/ref/heads/") && method === "GET") {
     const name = refName(rest, "/git/ref/heads/");
     const sha = r.branches.get(name);
-    if (!sha) return notFound();
+    if (!sha) return r.branches.size === 0 ? json(res, 409, { message: "Git Repository is empty." }) : notFound();
     return json(res, 200, { ref: `refs/heads/${name}`, object: { sha, type: "commit" } });
   }
   if (rest.startsWith("/git/ref/tags/") && method === "GET") return notFound();
@@ -446,9 +447,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (!target || !body.label || !body.author || !body.title || !body.files) {
       return json(res, 400, { message: "invalid seed-change-request" });
     }
-    const suffix = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
-    const branch = `pm/seed-${suffix}`;
-    target.branches.set(branch, target.branches.get("main") as string);
+    const mainHead = target.branches.get("main");
+    if (!mainHead) return json(res, 400, { message: "repository has no commits" });
+    const branch = `pm/seed-${String(++target.seedCount).padStart(4, "0")}`;
+    target.branches.set(branch, mainHead);
     target.commitChanges(branch, body.title, body.files);
     target.labels.add(body.label);
     const item = target.newItem("pull", body.author, { title: body.title, head: branch, base: "main", labels: [body.label] });
@@ -495,7 +497,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   let created: RegExpExecArray | null = null;
   if (method === "POST" && (path === "/user/repos" || (created = /^\/orgs\/([^/]+)\/repos$/.exec(path)))) {
     const owner = created ? decodeURIComponent(created[1]) : write.viewer;
-    if (owner === "beta") return json(res, 403, { message: "You are not allowed to create repositories" });
+    if (created && (owner === "beta" || !ORGS[write.viewer]?.some((o) => o.org === owner))) {
+      return json(res, 403, { message: "You are not allowed to create repositories" });
+    }
     const body = JSON.parse((await readBody(req)) || "{}") as {
       name?: string;
       description?: string;
