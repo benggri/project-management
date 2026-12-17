@@ -103,7 +103,7 @@ export function createGithubClient(token: string): VcsClient {
     async tagExists(repo, tag) {
       const encoded = tag.split("/").map(seg).join("/");
       const { status } = await githubFetch(token, `${repoPath(repo)}/git/ref/tags/${encoded}`);
-      return status !== 404;
+      return status === 200;
     },
   };
 }

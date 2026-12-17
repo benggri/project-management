@@ -61,7 +61,7 @@ export async function githubFetch<T>(
   if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
   if (res.status === 404) return { status: 404, data: null, link: null };
   // 커밋이 없는 빈 저장소는 git ref/tree 조회에서 409를 반환한다.
-  if (res.status === 409 && path.includes("/git/")) return { status: 409, data: null, link: null };
+  if (res.status === 409 && path.includes("/git/ref")) return { status: 409, data: null, link: null };
   if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
 
   const data = (await res.json()) as T;

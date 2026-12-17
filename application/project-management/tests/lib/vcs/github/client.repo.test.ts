@@ -153,4 +153,13 @@ describe("github client: repository, members, tags", () => {
     expect(await c.tagExists(repo, "v1.0 x/y")).toBe(true);
     expect(await c.tagExists(repo, "none")).toBe(false);
   });
+
+  it("tagExists false on 409 (empty repository has no tags)", async () => {
+    server.use(
+      http.get(`${API}/repos/acme/app/git/ref/tags/v1`, () =>
+        HttpResponse.json({ message: "Git Repository is empty." }, { status: 409 }),
+      ),
+    );
+    expect(await createGithubClient("t-tag-409").tagExists(repo, "v1")).toBe(false);
+  });
 });
