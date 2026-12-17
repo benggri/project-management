@@ -35,4 +35,12 @@ describe("import rules", { timeout: 30_000 }, () => {
     );
     expect(r.messages.filter((m) => m.ruleId === "no-restricted-imports")).toHaveLength(0);
   });
+
+  it("blocks lib/vcs/github import from lib/write", async () => {
+    const [r] = await eslint.lintText(
+      `import { x } from "@/lib/vcs/github/client";\nexport const y = x;\n`,
+      { filePath: "src/lib/write/requests.ts" },
+    );
+    expect(r.messages.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+  });
 });

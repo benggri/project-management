@@ -1,0 +1,78 @@
+import { can } from "@/lib/pm/permissions";
+import { replaceBody, setFields } from "@/lib/pm/okf-write";
+import type { VcsClient } from "@/lib/vcs";
+import {
+  branchLink,
+  branchName,
+  kindOfPath,
+  permissionContext,
+  reviewPath,
+  validateTitleBody,
+  type RepoState,
+} from "./context";
+import { forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+
+export async function editDocument(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { path: string; baseBlobSha: string; body: string; title: string; changeRequestId?: string },
+): Promise<WriteResult> {
+  const { ref, repo } = state;
+  const kind = kindOfPath(input.path);
+  const doc = state.docs.find((d) => d.path === input.path);
+  if (!kind || !doc) return invalid("문서를 찾을 수 없습니다");
+  const author = typeof doc.fields["x-pm-author"] === "string" ? doc.fields["x-pm-author"] : undefined;
+  const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author));
+  if (!d.allowed) return forbidden(d.reason);
+  const title = input.title.trim();
+  const problem = validateTitleBody(title, input.body);
+  if (problem) return invalid(problem);
+
+  let links: ResultLink[] = [];
+  try {
+    let branch: string;
+    let existingId: string | undefined;
+    if (input.changeRequestId) {
+      const cr = await vcs.getChangeRequest(ref, input.changeRequestId);
+      if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
+      branch = cr.headBranch;
+      existingId = cr.id;
+      links = [{ label: "PR", url: cr.url }];
+    } else {
+      branch = repo.defaultBranch;
+    }
+    const file = await vcs.readFile(ref, branch, input.path);
+    if (!file) return invalid("문서를 찾을 수 없습니다");
+    const content = setFields(replaceBody(file.content, input.body), {
+      title,
+      ...(kind === "REQ" ? {} : { "x-pm-status": "in-review" }),
+    });
+    const files = [{ path: input.path, content, baseBlobSha: input.baseBlobSha }];
+    const id = doc.id ?? kind;
+
+    if (existingId) {
+      await vcs.commitFiles(ref, branch, { message: `docs: ${id} 수정`, files });
+      return { ok: true, message: `${id} 문서를 저장했습니다`, links, redirectTo: reviewPath(ref, existingId) };
+    }
+
+    const head = await vcs.getBranchHead(ref, repo.defaultBranch);
+    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    const label = kind === "REQ" ? "pm:request" : "pm:requirement";
+    await vcs.ensureLabels(ref, [label]);
+    branch = branchName(id);
+    await vcs.createBranch(ref, branch, head);
+    links = [branchLink(ref, branch)];
+    await vcs.commitFiles(ref, branch, { message: `docs: ${id} 수정`, files });
+    const issue = doc.fields["x-pm-issue"];
+    const pr = await vcs.createChangeRequest(ref, {
+      head: branch,
+      base: repo.defaultBranch,
+      title: `[${id}] ${title} 수정`,
+      body: typeof issue === "string" ? `Refs ${issue}` : "",
+      labels: [label],
+    });
+    return { ok: true, message: `${id} 수정 요청을 만들었습니다`, links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
+  } catch (e) {
+    return toWriteError(e, links);
+  }
+}

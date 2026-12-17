@@ -1,0 +1,92 @@
+import { can } from "@/lib/pm/permissions";
+import { createDocument, setFields } from "@/lib/pm/okf-write";
+import { nextDocId, newDocPath } from "@/lib/pm/ids";
+import { VcsAuthError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { branchLink, branchName, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import { forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+
+const MAX_ATTEMPTS = 3;
+
+export async function createRequest(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { title: string; body: string; requestedBy?: string },
+): Promise<WriteResult> {
+  const { ref, repo, viewer } = state;
+  const ctx = permissionContext(state);
+  const proxy = input.requestedBy !== undefined;
+  for (const action of proxy ? (["request.create", "request.proxy"] as const) : (["request.create"] as const)) {
+    const d = can(action, ctx);
+    if (!d.allowed) return forbidden(d.reason);
+  }
+  const title = input.title.trim();
+  const problem = validateTitleBody(title, input.body);
+  if (problem) return invalid(problem);
+  const requestedBy = input.requestedBy?.trim();
+  if (proxy && !requestedBy) return invalid("대리 작성 시 요청자를 입력하세요");
+
+  const created: ResultLink[] = [];
+  let id = "";
+  let path = "";
+  let branch = "";
+  let content = "";
+  try {
+    await vcs.ensureLabels(ref, ["pm:request"]);
+    const head = await vcs.getBranchHead(ref, repo.defaultBranch);
+    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    const used = [...state.allDocPaths];
+    for (let attempt = 1; ; attempt++) {
+      id = nextDocId("REQ", used);
+      path = newDocPath("REQ", id, title);
+      branch = branchName(id);
+      content = createDocument(
+        [
+          ["type", "requirement"],
+          ["title", title],
+          ["x-pm-status", "draft"],
+          ["x-pm-author", viewer.login],
+          ["x-pm-requested-by", requestedBy],
+        ],
+        input.body,
+      );
+      try {
+        await vcs.createBranch(ref, branch, head);
+        await vcs.commitFiles(ref, branch, { message: `docs: ${id} 요청 등록`, files: [{ path, content, baseBlobSha: null }] });
+        break;
+      } catch (e) {
+        if (!(e instanceof VcsConflictError) || attempt >= MAX_ATTEMPTS) throw e;
+        used.push(path);
+      }
+    }
+  } catch (e) {
+    return toWriteError(e);
+  }
+
+  created.push(branchLink(ref, branch));
+  try {
+    const summary = input.body.slice(0, 200);
+    const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
+    const issue = await vcs.createConversation(ref, { title: `[${id}] ${title}`, body: issueBody, labels: ["pm:request"] });
+    created.push({ label: "Issue", url: issue.url });
+    const file = await vcs.readFile(ref, branch, path);
+    if (!file) throw new Error("커밋한 문서를 읽을 수 없습니다");
+    await vcs.commitFiles(ref, branch, {
+      message: `docs: ${id} Issue 링크 추가`,
+      files: [{ path, content: setFields(content, { "x-pm-issue": issue.url }), baseBlobSha: file.blobSha }],
+    });
+    const pr = await vcs.createChangeRequest(ref, {
+      head: branch,
+      base: repo.defaultBranch,
+      title: `[${id}] ${title}`,
+      body: `Refs ${issue.url}`,
+      labels: ["pm:request"],
+    });
+    created.push({ label: "PR", url: pr.url });
+    await vcs.updateConversation(ref, issue.id, { body: `${issueBody}\nPR: ${pr.url}` });
+    return { ok: true, message: `${id} 요청을 등록했습니다`, links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
+  } catch (e) {
+    if (e instanceof VcsAuthError) throw e;
+    const reason = e instanceof Error ? e.message : String(e);
+    return { ok: false, code: "partial", message: `${id} 등록이 일부만 완료되었습니다: ${reason}`, links: created };
+  }
+}

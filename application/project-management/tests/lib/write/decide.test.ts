@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { parseDocument } from "@/lib/pm/okf";
+import { bodyHash } from "@/lib/pm/okf-write";
+import { decide } from "@/lib/write/decide";
+import { createRequest } from "@/lib/write/requests";
+import { createFakeVcs, membersFile, type FakeOptions, type FakeVcs } from "./fake-vcs";
+
+const FR = "docs/requirements/functional/FR-001.md";
+const FR_BODY = "# 로그인\n\n본문\n";
+const FR_DOC = `---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: in-review\nverified:\n  - by: human:old\n    at: 2026-01-01T00:00:00+09:00\n---\n\n${FR_BODY}`;
+const MERGE_PROTECTED = "승인했지만 브랜치 보호 때문에 병합하지 못했습니다. GitHub에서 병합하세요.";
+
+const setup = (roles = ["owner"], opts: FakeOptions = {}, files: Record<string, string> = {}) =>
+  createFakeVcs({ ...opts, files: { "docs/members.md": membersFile({ kim: roles }), ...files } });
+
+async function openPr(f: FakeVcs, path: string, content: string, labels = ["pm:requirement"]) {
+  const head = (await f.client.getBranchHead(f.ref, "main"))!;
+  const branch = `pm/test-${f.prs.size}`;
+  await f.client.createBranch(f.ref, branch, head);
+  const existing = await f.client.readFile(f.ref, branch, path);
+  await f.client.commitFiles(f.ref, branch, { message: "m", files: [{ path, content, baseBlobSha: existing?.blobSha ?? null }] });
+  return f.client.createChangeRequest(f.ref, { head: branch, base: "main", title: "[FR-001] 로그인", body: "", labels });
+}
+
+async function openReq(f: FakeVcs) {
+  const r = await createRequest(f.client, (await f.state())!, { title: "Social login", body: "본문" });
+  expect(r.ok).toBe(true);
+  return (await f.client.getChangeRequest(f.ref, [...f.prs.keys()].at(-1)!))!;
+}
+
+const run = async (f: FakeVcs, cr: { id: string; headSha: string }, verdict: Parameters<typeof decide>[2]["verdict"], comment?: string) =>
+  decide(f.client, (await f.state())!, { changeRequestId: cr.id, expectedHeadSha: cr.headSha, verdict, comment });
+
+const mainDoc = (f: FakeVcs, path: string) => parseDocument({ path, content: f.file("main", path)! })!;
+
+describe("decide", () => {
+  it("accept merges and comments", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    const r = await run(f, cr, "accept", "좋아요");
+    expect(r.ok).toBe(true);
+    expect(f.prs.get(cr.id)!.state).toBe("merged");
+    const doc = mainDoc(f, cr.changedPaths[0]);
+    expect(doc.status).toBe("accepted");
+    expect(doc.fields["x-pm-review"]).toMatchObject({ result: "accepted", by: "kim", comment: "좋아요" });
+    expect(String((doc.fields["x-pm-review"] as { at: string }).at)).toMatch(/\+09:00$/);
+    expect([...f.issues.values()][0].comments.join()).toContain("수락됨");
+    expect([...f.issues.values()][0].state).toBe("open");
+  });
+
+  it("reject merges rejected and closes conversation not-planned", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    expect(await run(f, cr, "reject")).toMatchObject({ ok: false, code: "invalid" });
+    const r = await run(f, cr, "reject", "범위 밖");
+    expect(r.ok).toBe(true);
+    expect(mainDoc(f, cr.changedPaths[0]).status).toBe("rejected");
+    const issue = [...f.issues.values()][0];
+    expect(issue).toMatchObject({ state: "closed", closeReason: "not-planned" });
+    expect(issue.comments.join()).toContain("범위 밖");
+  });
+
+  it("approve writes verified, review, body-hash, change-request url", async () => {
+    const f = setup();
+    const cr = await openPr(f, FR, FR_DOC);
+    const r = await run(f, cr, "approve", "OK");
+    expect(r.ok).toBe(true);
+    const doc = mainDoc(f, FR);
+    expect(doc.status).toBe("approved");
+    expect(doc.fields["x-pm-change-request"]).toBe(cr.url);
+    expect(doc.fields["x-pm-review"]).toMatchObject({ result: "approved", by: "kim", comment: "OK", "body-hash": bodyHash(doc.body) });
+    const verified = doc.fields["verified"] as { by: string }[];
+    expect(verified.map((v) => v.by)).toEqual(["human:old", "human:kim"]);
+  });
+
+  it("request-changes keeps change request open", async () => {
+    const f = setup();
+    const cr = await openPr(f, FR, FR_DOC);
+    const r = await run(f, cr, "request-changes", "보완 필요");
+    expect(r.ok).toBe(true);
+    const pr = f.prs.get(cr.id)!;
+    expect(pr.state).toBe("open");
+    expect(pr.reviews).toEqual([expect.objectContaining({ verdict: "comment", body: "보완 필요" })]);
+    const doc = parseDocument({ path: FR, content: f.file(pr.headBranch, FR)! })!;
+    expect(doc.status).toBe("changes-requested");
+    expect(doc.fields["x-pm-review"]).toMatchObject({ result: "changes-requested" });
+    expect(f.file("main", FR)).toBeUndefined();
+  });
+
+  it("rejects moved head", async () => {
+    const f = setup();
+    const cr = await openPr(f, FR, FR_DOC);
+    const r = await decide(f.client, (await f.state())!, { changeRequestId: cr.id, expectedHeadSha: "old", verdict: "approve" });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요." });
+    expect(f.prs.get(cr.id)!.state).toBe("open");
+  });
+
+  it("rejects multi-document change requests", async () => {
+    const f = setup();
+    const cr = await openPr(f, FR, FR_DOC);
+    const branch = f.prs.get(cr.id)!.headBranch;
+    await f.client.commitFiles(f.ref, branch, { message: "m", files: [{ path: "docs/other.md", content: "---\ntype: task\n---\n", baseBlobSha: null }] });
+    const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
+    expect(await run(f, fresh, "approve")).toMatchObject({ ok: false, code: "invalid", message: "문서 1개짜리 PR만 앱에서 승인할 수 있습니다" });
+  });
+
+  it("renumbers on collision before merge", async () => {
+    const f = setup();
+    const cr = await openReq(f); // REQ-001
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: "docs/requirements/REQ-001-other.md", content: "---\ntype: requirement\ntitle: o\nx-pm-status: draft\n---\n", baseBlobSha: null }],
+    });
+    const r = await run(f, cr, "accept");
+    expect(r).toMatchObject({ ok: true });
+    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+    expect(f.file("main", "docs/requirements/REQ-002-social-login.md")).toContain("x-pm-status: accepted");
+    expect(f.file("main", "docs/requirements/REQ-001-social-login.md")).toBeUndefined();
+    expect([...f.issues.values()][0].title).toBe("[REQ-002] Social login");
+    expect(f.prs.get(cr.id)!.title).toBe("[REQ-002] Social login");
+  });
+
+  it("leaves approved when merge protected (author is viewer)", async () => {
+    const f = setup(["owner"], { requireApproval: true });
+    const cr = await openPr(f, FR, FR_DOC);
+    const r = await run(f, cr, "approve");
+    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED, links: [{ url: cr.url }] });
+    expect(f.callsOf("reviewChangeRequest")).toHaveLength(0);
+    const pr = f.prs.get(cr.id)!;
+    expect(pr.state).toBe("open");
+    expect(parseDocument({ path: FR, content: f.file(pr.headBranch, FR)! })!.status).toBe("approved");
+  });
+
+  it("approves review then retries when author differs", async () => {
+    const f = setup(["owner"], { requireApproval: true });
+    const cr = await openPr(f, FR, FR_DOC);
+    f.prs.get(cr.id)!.author = "someone";
+    const r = await run(f, cr, "approve");
+    expect(r.ok).toBe(true);
+    expect(f.callsOf("reviewChangeRequest")).toHaveLength(1);
+    expect(f.prs.get(cr.id)!.state).toBe("merged");
+  });
+
+  it("edit-PR reject closes without commit", async () => {
+    const f = setup(["owner"], {}, { [FR]: FR_DOC });
+    const cr = await openPr(f, FR, FR_DOC.replace("본문", "수정"));
+    const before = f.callsOf("commitFiles").length;
+    expect(await run(f, cr, "request-changes")).toMatchObject({ ok: false, code: "invalid" });
+    const r = await run(f, cr, "request-changes", "되돌리세요");
+    expect(r.ok).toBe(true);
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.prs.get(cr.id)!.state).toBe("closed");
+    expect(f.prs.get(cr.id)!.reviews[0].body).toBe("되돌리세요");
+    expect(f.file("main", FR)).toBe(FR_DOC);
+  });
+
+  it("edit-PR approve keeps doc and merges with review", async () => {
+    const f = setup(["owner"], {}, { [FR]: FR_DOC });
+    const cr = await openPr(f, FR, FR_DOC.replace("본문", "수정"));
+    expect((await run(f, cr, "approve")).ok).toBe(true);
+    const doc = mainDoc(f, FR);
+    expect(doc.body).toContain("수정");
+    expect(doc.fields["x-pm-review"]).toMatchObject({ result: "approved" });
+    expect((doc.fields["verified"] as unknown[]).length).toBe(2);
+  });
+
+  it("forbids client", async () => {
+    const f = setup(["client"]);
+    const cr = await openReq(f);
+    const r = await run(f, cr, "accept");
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "owner 역할이 필요합니다" });
+    expect(f.prs.get(cr.id)!.state).toBe("open");
+  });
+
+  it("rejects verdict that does not match document type", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    expect(await run(f, cr, "approve")).toMatchObject({ ok: false, code: "invalid" });
+  });
+});
