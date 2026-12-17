@@ -40,3 +40,9 @@ export {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 export { Separator } from "@/components/ui/separator";
+export {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";

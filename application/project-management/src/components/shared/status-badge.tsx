@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Tone = "success" | "warning" | "danger" | "neutral";
+export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 export const toneClasses: Record<Tone, string> = {
   success: "bg-success text-success-foreground",
   warning: "bg-warning text-warning-foreground",
   danger: "bg-danger text-danger-foreground",
+  info: "bg-info text-info-foreground",
   neutral: "bg-muted text-secondary-foreground",
 };
 

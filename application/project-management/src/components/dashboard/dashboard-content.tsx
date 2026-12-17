@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FolderOpen, Lock, ShieldX } from "lucide-react";
+import { ChartsSection } from "@/components/dashboard/charts/charts-section";
 import { RetryButton } from "@/components/dashboard/retry-button";
 import { MembersPanel } from "@/components/dashboard/members-panel";
 import { PipelineCards } from "@/components/dashboard/pipeline-cards";
@@ -77,9 +78,12 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         workCount={result.work.length}
         memberCount={result.members ? result.members.length : null}
         charts={
-          <h2 id="charts-heading" className="text-lg font-semibold">
-            현황 차트
-          </h2>
+          <ChartsSection
+            charts={result.charts}
+            owner={owner}
+            repo={repo}
+            branch={result.repo.defaultBranch}
+          />
         }
         work={
           <h2 id="work-heading" className="text-lg font-semibold">

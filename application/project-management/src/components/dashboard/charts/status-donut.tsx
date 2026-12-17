@@ -1,0 +1,38 @@
+"use client";
+
+import { Cell, Pie, PieChart } from "recharts";
+import { ChartCard, SeriesLegend } from "@/components/dashboard/charts/chart-card";
+import { seriesOf } from "@/components/dashboard/charts/series";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/shared/ui";
+
+export function StatusDonut({
+  title,
+  counts,
+  summary,
+}: {
+  title: string;
+  counts: { key: string; count: number }[];
+  summary: string;
+}) {
+  const items = counts.filter((c) => c.count > 0).map((c) => ({ ...seriesOf(c.key), value: c.count }));
+  return (
+    <ChartCard
+      title={title}
+      summary={summary}
+      state={items.length === 0 ? "empty" : "ok"}
+      table={{ head: ["상태", "건수"], rows: items.map((s) => [s.label, s.value]) }}
+      legend={<SeriesLegend items={items} />}
+    >
+      <ChartContainer config={{}} className="aspect-auto h-full w-full">
+        <PieChart>
+          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+          <Pie data={items} dataKey="value" nameKey="label" innerRadius="55%" outerRadius="85%" strokeWidth={1}>
+            {items.map((s) => (
+              <Cell key={s.key} fill={s.fill} fillOpacity={s.opacity} stroke={s.stroke} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ChartContainer>
+    </ChartCard>
+  );
+}

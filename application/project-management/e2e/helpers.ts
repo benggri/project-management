@@ -36,7 +36,7 @@ export const test = base.extend<{ consoleGuard: void }>({
 
 export { expect };
 
-export async function mockControl(action: "expire" | "reset") {
+export async function mockControl(action: "expire" | "reset" | "commits-fail") {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, { method: "POST" });
   if (!res.ok) throw new Error(`mock ${action} failed: ${res.status}`);
 }

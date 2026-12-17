@@ -6,6 +6,7 @@ const TOKEN = "mock-access-token";
 const SHA = "a".repeat(40);
 
 let expired = false;
+let commitsFail = false;
 
 const REPOS: Record<string, { status: number; docs?: Record<string, string> | null }> = {
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
@@ -23,6 +24,17 @@ async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   return Buffer.concat(chunks).toString("utf8");
+}
+
+// 12:00 KST(03:00Z) 기준으로 만들어 KST 날짜 경계와 겹치지 않게 한다.
+function acmeCommits() {
+  const noon = new Date();
+  noon.setUTCHours(3, 0, 0, 0);
+  const daysAgo = [0, 1, 1, 10, 40];
+  return daysAgo.map((d, i) => ({
+    sha: String(i).repeat(40),
+    commit: { committer: { date: new Date(noon.getTime() - d * 86_400_000).toISOString() } },
+  }));
 }
 
 function repoJson(full: string) {
@@ -48,7 +60,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   if (method === "POST" && path === "/__mock/reset") {
     expired = false;
+    commitsFail = false;
     return json(res, 200, { expired });
+  }
+  if (method === "POST" && path === "/__mock/commits-fail") {
+    commitsFail = true;
+    return json(res, 200, { commitsFail });
   }
   if (method === "GET" && path === "/__mock/health") return json(res, 200, { ok: true });
 
@@ -104,6 +121,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (rest === "") return json(res, 200, repoJson(full));
     if (rest === "/collaborators") {
       return json(res, 200, COLLABORATORS.map((c) => ({ ...c, avatar_url: "" })));
+    }
+    if (rest === "/commits") {
+      if (commitsFail) return json(res, 500, { message: "Server Error" });
+      return json(res, 200, full === "acme/app" ? acmeCommits() : []);
     }
     if (rest.startsWith("/git/ref/heads/")) {
       if (!repo.docs) return json(res, 409, { message: "Git Repository is empty." });

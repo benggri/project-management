@@ -213,3 +213,32 @@ test("16 저장소 검색은 일치하는 저장소만 남긴다", async ({ page
   await expect(page.getByRole("link", { name: "acme/app" })).toHaveCount(0);
   await shot(page, "16-repos-search");
 });
+
+test("17 현황 차트 5개와 표로 보기, 추이 요약이 보인다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const charts = page.locator("#charts");
+  for (const title of ["요구사항 승인 상태", "Task 상태", "테스트 결과", "레이어별 Task 진행", "문서 변경 추이"]) {
+    await expect(charts.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await expect(charts.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
+  await expect(charts.getByRole("img", { name: "최근 30일 docs/ 커밋 4건" })).toBeVisible();
+
+  const card = charts.locator("div", { has: page.getByRole("heading", { name: "요구사항 승인 상태" }) }).last();
+  const toggle = card.getByRole("button", { name: "표로 보기" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(card.getByRole("row", { name: /승인\s*1/ })).toBeVisible();
+  await shot(page, "17-dashboard-charts", charts);
+});
+
+test("18 커밋 조회가 실패하면 추이 차트만 오류를 보여준다", async ({ page }) => {
+  await mockControl("commits-fail");
+  await login(page);
+  await page.goto("/repos/acme/app");
+  await expect(page.getByText("변경 추이를 불러오지 못했습니다")).toBeVisible();
+  await expect(page.getByRole("table", { name: "추적표" })).toHaveAttribute("aria-rowcount", "3");
+  await expect(page.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
+  await shot(page, "18-charts-activity-error", page.locator("#charts"));
+});
