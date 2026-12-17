@@ -111,6 +111,28 @@ export interface VcsClient {
     input: { message: string; files: FileChange[]; expectedHeadSha?: string },
   ): Promise<CommitResult>;
   ensureLabels(repo: RepoRef, labels: string[]): Promise<void>;
+  createChangeRequest(
+    repo: RepoRef,
+    input: { head: string; base: string; title: string; body: string; labels: string[] },
+  ): Promise<ChangeRequest>;
+  // 404 → null
+  getChangeRequest(repo: RepoRef, id: string): Promise<ChangeRequest | null>;
+  updateChangeRequest(repo: RepoRef, id: string, input: { title?: string; body?: string; state?: "closed" }): Promise<void>;
+  // 리뷰 + 일반 댓글, 시간순, 최대 100
+  listReviews(repo: RepoRef, id: string): Promise<ReviewEntry[]>;
+  // 자기 변경 요청 승인·수정 요청 불가 → VcsForbiddenError
+  reviewChangeRequest(repo: RepoRef, id: string, input: { verdict: ReviewEntry["verdict"]; body: string }): Promise<void>;
+  // head 이동 → VcsConflictError, 병합 충돌 → VcsMergeConflictError, 보호 → VcsProtectedError
+  mergeChangeRequest(repo: RepoRef, id: string, input: { expectedHeadSha: string }): Promise<void>;
+  createConversation(repo: RepoRef, input: { title: string; body: string; labels: string[] }): Promise<Conversation>;
+  updateConversation(
+    repo: RepoRef,
+    id: string,
+    input: { title?: string; body?: string; state?: "closed"; closeReason?: "completed" | "not-planned" },
+  ): Promise<void>;
+  commentConversation(repo: RepoRef, id: string, body: string): Promise<void>;
+  // 권한이 없어 확인 못 하면 "unknown"
+  getBranchProtection(repo: RepoRef, branch: string): Promise<{ directCommit: boolean; reviewRequired: boolean } | "unknown">;
 }
 
 export interface OAuthProvider {

@@ -1,6 +1,7 @@
 import { githubApiUrl } from "@/lib/env";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
+import * as cr from "@/lib/vcs/github/change-requests";
 import { commitFiles, createBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
 import { toPermission } from "@/lib/vcs/github/permission";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
@@ -127,6 +128,16 @@ export function createGithubClient(token: string): VcsClient {
     createBranch: (repo, name, fromSha) => createBranch(token, repo, name, fromSha),
     commitFiles: (repo, branch, input) => commitFiles(token, repo, branch, input),
     ensureLabels: (repo, labels) => ensureLabels(token, repo, labels),
+    createChangeRequest: (repo, input) => cr.createChangeRequest(token, repo, input),
+    getChangeRequest: (repo, id) => cr.getChangeRequest(token, repo, id),
+    updateChangeRequest: (repo, id, input) => cr.updateChangeRequest(token, repo, id, input),
+    listReviews: (repo, id) => cr.listReviews(token, repo, id),
+    reviewChangeRequest: (repo, id, input) => cr.reviewChangeRequest(token, repo, id, input),
+    mergeChangeRequest: (repo, id, input) => cr.mergeChangeRequest(token, repo, id, input),
+    createConversation: (repo, input) => cr.createConversation(token, repo, input),
+    updateConversation: (repo, id, input) => cr.updateConversation(token, repo, id, input),
+    commentConversation: (repo, id, body) => cr.commentConversation(token, repo, id, body),
+    getBranchProtection: (repo, branch) => cr.getBranchProtection(token, repo, branch),
 
     async tagExists(repo, tag) {
       const encoded = tag.split("/").map(seg).join("/");

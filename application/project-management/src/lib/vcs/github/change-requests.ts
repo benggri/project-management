@@ -1,0 +1,239 @@
+import { githubFetch } from "@/lib/vcs/github/http";
+import {
+  VcsConflictError,
+  VcsForbiddenError,
+  VcsMergeConflictError,
+  VcsProtectedError,
+  type ChangeRequest,
+  type Conversation,
+  type RepoRef,
+  type ReviewEntry,
+} from "@/lib/vcs/types";
+
+const MAX_REVIEWS = 100;
+
+const seg = encodeURIComponent;
+const repoPath = (r: RepoRef) => `/repos/${seg(r.owner)}/${seg(r.name)}`;
+const slashed = (s: string) => s.split("/").map(seg).join("/");
+
+interface GhPull {
+  number: number;
+  html_url: string;
+  title: string;
+  body: string | null;
+  state: string;
+  merged_at: string | null;
+  base: { ref: string };
+  head: { ref: string; sha: string };
+  user: { login: string } | null;
+  labels?: { name: string }[];
+  mergeable?: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface GhIssue {
+  number: number;
+  html_url: string;
+  state: string;
+}
+
+async function toChangeRequest(token: string, repo: RepoRef, p: GhPull): Promise<ChangeRequest> {
+  const files = await githubFetch<{ filename: string }[]>(
+    token,
+    `${repoPath(repo)}/pulls/${p.number}/files?per_page=100`,
+  );
+  return {
+    id: String(p.number),
+    url: p.html_url,
+    title: p.title,
+    body: p.body ?? "",
+    state: p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
+    baseBranch: p.base.ref,
+    headBranch: p.head.ref,
+    headSha: p.head.sha,
+    author: p.user?.login ?? "",
+    labels: (p.labels ?? []).map((l) => l.name),
+    changedPaths: (files.data ?? []).map((f) => f.filename),
+    mergeable: p.mergeable ?? null,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+  };
+}
+
+export async function createChangeRequest(
+  token: string,
+  repo: RepoRef,
+  input: { head: string; base: string; title: string; body: string; labels: string[] },
+): Promise<ChangeRequest> {
+  const base = repoPath(repo);
+  const created = await githubFetch<GhPull>(token, `${base}/pulls`, {
+    method: "POST",
+    body: { head: input.head, base: input.base, title: input.title, body: input.body },
+  });
+  if (!created.data) throw new Error("GitHub returned no change request");
+  if (input.labels.length > 0) {
+    await githubFetch(token, `${base}/issues/${created.data.number}/labels`, {
+      method: "POST",
+      body: { labels: input.labels },
+    });
+  }
+  return toChangeRequest(token, repo, { ...created.data, labels: input.labels.map((name) => ({ name })) });
+}
+
+export async function getChangeRequest(token: string, repo: RepoRef, id: string): Promise<ChangeRequest | null> {
+  const { status, data } = await githubFetch<GhPull>(token, `${repoPath(repo)}/pulls/${seg(id)}`);
+  if (status === 404 || !data) return null;
+  return toChangeRequest(token, repo, data);
+}
+
+export async function updateChangeRequest(
+  token: string,
+  repo: RepoRef,
+  id: string,
+  input: { title?: string; body?: string; state?: "closed" },
+): Promise<void> {
+  await githubFetch(token, `${repoPath(repo)}/pulls/${seg(id)}`, { method: "PATCH", body: input });
+}
+
+const VERDICT_FROM_STATE: Record<string, ReviewEntry["verdict"]> = {
+  APPROVED: "approve",
+  CHANGES_REQUESTED: "request-changes",
+};
+
+const EVENT_FROM_VERDICT: Record<ReviewEntry["verdict"], string> = {
+  approve: "APPROVE",
+  "request-changes": "REQUEST_CHANGES",
+  comment: "COMMENT",
+};
+
+export async function listReviews(token: string, repo: RepoRef, id: string): Promise<ReviewEntry[]> {
+  const base = `${repoPath(repo)}/pulls/${seg(id)}`;
+  const [reviews, comments] = await Promise.all([
+    githubFetch<{ user: { login: string } | null; body: string | null; submitted_at?: string; state: string }[]>(
+      token,
+      `${base}/reviews?per_page=${MAX_REVIEWS}`,
+    ),
+    githubFetch<{ user: { login: string } | null; body: string | null; created_at: string }[]>(
+      token,
+      `${repoPath(repo)}/issues/${seg(id)}/comments?per_page=${MAX_REVIEWS}`,
+    ),
+  ]);
+  const entries: ReviewEntry[] = [];
+  for (const r of reviews.data ?? []) {
+    if (r.state === "PENDING" || !r.submitted_at) continue;
+    entries.push({
+      author: r.user?.login ?? "",
+      body: r.body ?? "",
+      at: r.submitted_at,
+      verdict: VERDICT_FROM_STATE[r.state] ?? "comment",
+    });
+  }
+  for (const c of comments.data ?? []) {
+    entries.push({ author: c.user?.login ?? "", body: c.body ?? "", at: c.created_at, verdict: "comment" });
+  }
+  entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return entries.slice(0, MAX_REVIEWS);
+}
+
+export async function reviewChangeRequest(
+  token: string,
+  repo: RepoRef,
+  id: string,
+  input: { verdict: ReviewEntry["verdict"]; body: string },
+): Promise<void> {
+  const res = await githubFetch(token, `${repoPath(repo)}/pulls/${seg(id)}/reviews`, {
+    method: "POST",
+    body: { event: EVENT_FROM_VERDICT[input.verdict], body: input.body },
+    allowStatus: [422],
+  });
+  if (res.status === 422) throw new VcsForbiddenError("Cannot review own change request");
+}
+
+export async function mergeChangeRequest(
+  token: string,
+  repo: RepoRef,
+  id: string,
+  input: { expectedHeadSha: string },
+): Promise<void> {
+  const base = repoPath(repo);
+  const info = await githubFetch<{
+    allow_squash_merge?: boolean;
+    allow_merge_commit?: boolean;
+    allow_rebase_merge?: boolean;
+  }>(token, base);
+  const flags = info.data ?? {};
+  const method =
+    flags.allow_squash_merge === true || flags.allow_squash_merge === undefined
+      ? "squash"
+      : flags.allow_merge_commit
+        ? "merge"
+        : flags.allow_rebase_merge
+          ? "rebase"
+          : "squash";
+
+  const res = await githubFetch(token, `${base}/pulls/${seg(id)}/merge`, {
+    method: "PUT",
+    body: { sha: input.expectedHeadSha, merge_method: method },
+    allowStatus: [405, 409],
+  });
+  if (res.status === 409) throw new VcsConflictError("Change request head moved");
+  if (res.status === 405) {
+    const cr = await getChangeRequest(token, repo, id);
+    if (cr?.mergeable === false) throw new VcsMergeConflictError("Change request has conflicts");
+    throw new VcsProtectedError("Merge blocked by branch protection");
+  }
+
+  const pull = await githubFetch<GhPull>(token, `${base}/pulls/${seg(id)}`);
+  if (pull.data) {
+    // 브랜치 삭제 실패는 병합 결과에 영향이 없다.
+    await githubFetch(token, `${base}/git/refs/heads/${slashed(pull.data.head.ref)}`, {
+      method: "DELETE",
+      allowStatus: [403, 404, 422],
+    }).catch(() => undefined);
+  }
+}
+
+export async function createConversation(
+  token: string,
+  repo: RepoRef,
+  input: { title: string; body: string; labels: string[] },
+): Promise<Conversation> {
+  const { data } = await githubFetch<GhIssue>(token, `${repoPath(repo)}/issues`, {
+    method: "POST",
+    body: input,
+  });
+  if (!data) throw new Error("GitHub returned no conversation");
+  return { id: String(data.number), url: data.html_url, state: data.state === "open" ? "open" : "closed" };
+}
+
+export async function updateConversation(
+  token: string,
+  repo: RepoRef,
+  id: string,
+  input: { title?: string; body?: string; state?: "closed"; closeReason?: "completed" | "not-planned" },
+): Promise<void> {
+  const { closeReason, ...rest } = input;
+  const body: Record<string, unknown> = { ...rest };
+  if (closeReason) body.state_reason = closeReason === "not-planned" ? "not_planned" : "completed";
+  await githubFetch(token, `${repoPath(repo)}/issues/${seg(id)}`, { method: "PATCH", body });
+}
+
+export async function commentConversation(token: string, repo: RepoRef, id: string, body: string): Promise<void> {
+  await githubFetch(token, `${repoPath(repo)}/issues/${seg(id)}/comments`, { method: "POST", body: { body } });
+}
+
+export async function getBranchProtection(
+  token: string,
+  repo: RepoRef,
+  branch: string,
+): Promise<{ directCommit: boolean; reviewRequired: boolean } | "unknown"> {
+  const res = await githubFetch<{ required_pull_request_reviews?: unknown }>(
+    token,
+    `${repoPath(repo)}/branches/${slashed(branch)}/protection`,
+    { allowStatus: [403] },
+  );
+  if (res.status === 403) return "unknown";
+  if (res.status === 404) return { directCommit: true, reviewRequired: false };
+  return { directCommit: false, reviewRequired: !!res.data?.required_pull_request_reviews };
+}

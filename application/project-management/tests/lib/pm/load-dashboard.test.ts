@@ -29,6 +29,16 @@ function fake(permission: Permission | null, snapshotDocs = docs): VcsClient {
     createBranch: vi.fn(),
     commitFiles: vi.fn(),
     ensureLabels: vi.fn(),
+    createChangeRequest: vi.fn(),
+    getChangeRequest: vi.fn(),
+    updateChangeRequest: vi.fn(),
+    listReviews: vi.fn(),
+    reviewChangeRequest: vi.fn(),
+    mergeChangeRequest: vi.fn(),
+    createConversation: vi.fn(),
+    updateConversation: vi.fn(),
+    commentConversation: vi.fn(),
+    getBranchProtection: vi.fn(),
   };
 }
 
