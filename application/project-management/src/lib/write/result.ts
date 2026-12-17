@@ -31,6 +31,22 @@ export const FAILED_MESSAGE = (id: string) => `${id} 등록에 실패했습니�
 export const MERGE_CONFLICT_MESSAGE = "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 
+export const NO_FIRST_COMMIT_MESSAGE = "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요";
+export const MEMBERS_BROKEN_MESSAGE =
+  "members.md가 올바르지 않아 골격 초기화를 할 수 없습니다. 경고 패널을 확인해 고치세요";
+export const SKELETON_COMPLETE_MESSAGE = "골격 파일이 이미 모두 있습니다";
+export const SKELETON_OPEN_MESSAGE = "이미 열린 골격 초기화 PR이 있습니다";
+export const SKELETON_PARTIAL_MESSAGE =
+  "골격 파일은 브랜치에 커밋했지만 PR을 만들지 못했습니다. 아래 브랜치에서 GitHub로 이어서 처리하세요.";
+export const REPO_NAME_MESSAGE = "이름은 영문·숫자·-·_·. 으로 100자 이하여야 합니다";
+export const REPO_PARTIAL_MESSAGE =
+  "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요";
+export const SKELETON_CREATED_MESSAGE = "골격 초기화 PR을 만들었습니다";
+export const REPO_CREATED_MESSAGE = "저장소를 만들었습니다";
+export const MEMBERS_PR_CREATED_MESSAGE = "역할 변경 PR을 만들었습니다";
+export const MEMBERS_PARTIAL_MESSAGE =
+  "역할 변경은 브랜치에 커밋했지만 PR을 만들지 못했습니다. 아래 브랜치에서 GitHub로 이어서 처리하세요.";
+
 export const invalid = (message: string, links: ResultLink[] = []): WriteResult => ({
   ok: false,
   code: "invalid",

@@ -1,18 +1,14 @@
 import { can } from "@/lib/pm/permissions";
 import { SKELETON_PATHS, skeletonFiles } from "@/lib/pm/skeleton";
+import { VcsAuthError, VcsChangeRequestPartialError, type VcsClient } from "@/lib/vcs";
+import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
 import {
-  VcsAuthError,
-  VcsChangeRequestPartialError,
-  type VcsClient,
-} from "@/lib/vcs";
-import {
-  branchLink,
-  branchName,
-  discardBranch,
-  permissionContext,
-  type RepoState,
-} from "./context";
-import {
+  MEMBERS_BROKEN_MESSAGE,
+  NO_FIRST_COMMIT_MESSAGE,
+  SKELETON_COMPLETE_MESSAGE,
+  SKELETON_CREATED_MESSAGE,
+  SKELETON_OPEN_MESSAGE,
+  SKELETON_PARTIAL_MESSAGE,
   forbidden,
   invalid,
   toWriteError,
@@ -20,19 +16,7 @@ import {
   type WriteResult,
 } from "./result";
 
-export const NO_FIRST_COMMIT_MESSAGE =
-  "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요";
-export const MEMBERS_BROKEN_MESSAGE =
-  "members.md가 올바르지 않아 골격 초기화를 할 수 없습니다. 경고 패널을 확인해 고치세요";
-export const SKELETON_COMPLETE_MESSAGE = "골격 파일이 이미 모두 있습니다";
-export const SKELETON_OPEN_MESSAGE = "이미 열린 골격 초기화 PR이 있습니다";
-export const SKELETON_PARTIAL_MESSAGE =
-  "골격 파일은 브랜치에 커밋했지만 PR을 만들지 못했습니다. 아래 브랜치에서 GitHub로 이어서 처리하세요.";
-
-export async function initSkeleton(
-  vcs: VcsClient,
-  state: RepoState,
-): Promise<WriteResult> {
+export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<WriteResult> {
   const { ref, repo, viewer } = state;
   const decision = can("skeleton.init", permissionContext(state));
   if (!decision.allowed) return forbidden(decision.reason);
@@ -52,8 +36,7 @@ export async function initSkeleton(
     if (state.skeleton.membersBroken) return invalid(MEMBERS_BROKEN_MESSAGE);
     const existingPaths = [...state.allDocPaths];
     for (const path of SKELETON_PATHS.slice(2)) {
-      if (await vcs.readFile(ref, repo.defaultBranch, path))
-        existingPaths.push(path);
+      if (await vcs.readFile(ref, repo.defaultBranch, path)) existingPaths.push(path);
     }
     const files = skeletonFiles({
       existingPaths,
@@ -85,15 +68,14 @@ export async function initSkeleton(
       });
       return {
         ok: true,
-        message: "골격 초기화 PR을 만들었습니다",
+        message: SKELETON_CREATED_MESSAGE,
         links: [{ label: "PR ↗", url: pr.url }],
         redirectTo: `/repos/${ref.owner}/${ref.name}`,
       };
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
       console.error("initSkeleton partial failure", e);
-      if (e instanceof VcsChangeRequestPartialError)
-        created.push({ label: "PR ↗", url: e.changeRequest.url });
+      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR ↗", url: e.changeRequest.url });
       return {
         ok: false,
         code: "partial",
@@ -102,8 +84,8 @@ export async function initSkeleton(
       };
     }
   } catch (e) {
-    if (created.length > 0)
-      await discardBranch(vcs, ref, branch, repo.defaultBranch);
+    // 세션 만료(VcsAuthError)도 여기로 온다: 만든 브랜치를 먼저 치우고, toWriteError가 그 오류를 다시 던진다.
+    if (created.length > 0) await discardBranch(vcs, ref, branch, repo.defaultBranch);
     return toWriteError(e);
   }
 }

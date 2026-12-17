@@ -7,24 +7,24 @@ import {
   type RepoSummary,
   type VcsClient,
 } from "@/lib/vcs";
-import { forbidden, invalid, type WriteResult } from "./result";
-
-export const REPO_NAME_MESSAGE =
-  "이름은 영문·숫자·-·_·. 으로 100자 이하여야 합니다";
-export const REPO_PARTIAL_MESSAGE =
-  "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요";
+import {
+  REPO_CREATED_MESSAGE,
+  REPO_NAME_MESSAGE,
+  REPO_PARTIAL_MESSAGE,
+  forbidden,
+  invalid,
+  type WriteResult,
+} from "./result";
 
 const HEAD_ATTEMPTS = 5;
 const HEAD_INTERVAL_MS = 1000;
 
 export function validateRepoName(name: string): string | null {
-  if (name === "." || name === ".." || !/^[A-Za-z0-9._-]{1,100}$/.test(name))
-    return REPO_NAME_MESSAGE;
+  if (name === "." || name === ".." || !/^[A-Za-z0-9._-]{1,100}$/.test(name)) return REPO_NAME_MESSAGE;
   return null;
 }
 
-const defaultSleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
@@ -39,10 +39,8 @@ export async function createRepositoryWithSkeleton(
   try {
     repo = await vcs.createRepository(input);
   } catch (e) {
-    if (e instanceof VcsConflictError)
-      return invalid("같은 이름의 저장소가 있습니다");
-    if (e instanceof VcsForbiddenError)
-      return forbidden("이 조직에 저장소를 만들 권한이 없습니다");
+    if (e instanceof VcsConflictError) return invalid("같은 이름의 저장소가 있습니다");
+    if (e instanceof VcsForbiddenError) return forbidden("이 조직에 저장소를 만들 권한이 없습니다");
     throw e;
   }
   const ref = { owner: repo.owner, name: repo.name };
@@ -83,7 +81,7 @@ export async function createRepositoryWithSkeleton(
     });
     return {
       ok: true,
-      message: "저장소를 만들었습니다",
+      message: REPO_CREATED_MESSAGE,
       links: [link],
       redirectTo: `/repos/${repo.owner}/${repo.name}`,
     };

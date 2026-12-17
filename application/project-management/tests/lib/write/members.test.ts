@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MemberEdit } from "@/lib/pm/members-write";
+import { VcsAuthError, VcsProtectedError } from "@/lib/vcs";
 import { editMembers, loadMembersEditor } from "@/lib/write/members";
 import { CONFLICT_MESSAGE } from "@/lib/write/result";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const MEMBERS = membersFile({ kim: ["owner"], bob: ["developer"] });
-const setup = (
-  roles = ["owner"],
-  extra: { permission?: "read" | "write" | "admin" } = {},
-) =>
+const setup = (roles = ["owner"], extra: { permission?: "read" | "write" | "admin" } = {}) =>
   createFakeVcs({
     files: {
       "docs/members.md": membersFile({ kim: roles, bob: ["developer"] }),
@@ -93,6 +91,25 @@ describe("editMembers", () => {
     expect(f.prs.size).toBe(0);
   });
 
+  it("discards the new branch and returns no PR link when the commit fails", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new VcsProtectedError("protected"));
+    const r = await editMembers(f.client, (await f.state())!, { baseBlobSha: await blob(f), edits: [edit] });
+    expect(r.ok).toBe(false);
+    expect(r.links).toEqual([]);
+    expect([...f.branches.keys()]).toEqual(["main"]);
+    expect(f.prs.size).toBe(0);
+  });
+
+  it("propagates VcsAuthError", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new VcsAuthError("expired"));
+    await expect(
+      editMembers(f.client, (await f.state())!, { baseBlobSha: await blob(f), edits: [edit] }),
+    ).rejects.toBeInstanceOf(VcsAuthError);
+    expect([...f.branches.keys()]).toEqual(["main"]);
+  });
+
   it("forbids a client", async () => {
     const f = setup(["client"]);
     const r = await editMembers(f.client, (await f.state())!, {
@@ -103,8 +120,7 @@ describe("editMembers", () => {
   });
 
   it("maps unparsable front-matter to an invalid result", async () => {
-    const flow =
-      "---\ntype: members\nx-pm-members: [{login: kim, roles: [owner]}]\n---\n";
+    const flow = "---\ntype: members\nx-pm-members: [{login: kim, roles: [owner]}]\n---\n";
     const f = createFakeVcs({ files: { "docs/members.md": flow } });
     const state = (await f.state())!;
     const r = await editMembers(
@@ -142,13 +158,7 @@ describe("loadMembersEditor", () => {
       state: "active",
       permission: "write",
     });
-    expect(data.layerChoices).toEqual([
-      "frontend",
-      "bff",
-      "backend",
-      "db",
-      "infra",
-    ]);
+    expect(data.layerChoices).toEqual(["frontend", "bff", "backend", "db", "infra"]);
     expect(data.baseBlobSha).toBe(await blob(f, pr.headBranch));
   });
 

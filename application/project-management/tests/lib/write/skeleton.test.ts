@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VcsAuthError, VcsProtectedError } from "@/lib/vcs";
 import { SKELETON_PATHS } from "@/lib/pm/skeleton";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { createFakeVcs, membersFile } from "./fake-vcs";
@@ -14,8 +15,7 @@ describe("initSkeleton", () => {
     const pr = [...f.prs.values()][0];
     expect(pr.labels).toEqual(["pm:init"]);
     expect(pr.title).toBe("docs/ 골격 초기화");
-    for (const p of SKELETON_PATHS)
-      expect(f.file(pr.headBranch, p)).toBeDefined();
+    for (const p of SKELETON_PATHS) expect(f.file(pr.headBranch, p)).toBeDefined();
     expect(f.file("main", "docs/index.md")).toBeUndefined();
     const commit = f.callsOf("commitFiles")[0].args[2] as {
       files: { baseBlobSha: unknown }[];
@@ -32,10 +32,7 @@ describe("initSkeleton", () => {
     const commit = f.callsOf("commitFiles")[0].args[2] as {
       files: { path: string }[];
     };
-    expect(commit.files.map((x) => x.path)).toEqual([
-      "docs/index.md",
-      ...SKELETON_PATHS.slice(2),
-    ]);
+    expect(commit.files.map((x) => x.path)).toEqual(["docs/index.md", ...SKELETON_PATHS.slice(2)]);
   });
 
   it("does not re-add .gitkeep files that exist", async () => {
@@ -73,8 +70,7 @@ describe("initSkeleton", () => {
     expect(r).toMatchObject({
       ok: false,
       code: "invalid",
-      message:
-        "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요",
+      message: "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요",
     });
   });
 
@@ -93,8 +89,7 @@ describe("initSkeleton", () => {
     expect(r).toMatchObject({
       ok: false,
       code: "invalid",
-      message:
-        "members.md가 올바르지 않아 골격 초기화를 할 수 없습니다. 경고 패널을 확인해 고치세요",
+      message: "members.md가 올바르지 않아 골격 초기화를 할 수 없습니다. 경고 패널을 확인해 고치세요",
     });
   });
 
@@ -117,8 +112,29 @@ describe("initSkeleton", () => {
     const f = createFakeVcs();
     f.failNext("createChangeRequest", new Error("boom"));
     const r = await initSkeleton(f.client, (await f.state())!);
-    expect(r).toMatchObject({ ok: false, code: "partial" });
-    expect(r.links[0].label).toBe("브랜치");
-    expect(f.branches.size).toBe(2);
+    const kept = [...f.branches.keys()].find((b) => b.startsWith("pm/init-"))!;
+    expect(kept).toBeDefined();
+    expect(r).toMatchObject({
+      ok: false,
+      code: "partial",
+      links: [{ label: "브랜치", url: `https://github.com/o/r/tree/${kept}` }],
+    });
+  });
+
+  it("discards the branch and returns no PR link when the commit fails", async () => {
+    const f = createFakeVcs();
+    f.failNext("commitFiles", new VcsProtectedError("protected"));
+    const r = await initSkeleton(f.client, (await f.state())!);
+    expect(r.ok).toBe(false);
+    expect(r.links).toEqual([]);
+    expect([...f.branches.keys()]).toEqual(["main"]);
+    expect(f.prs.size).toBe(0);
+  });
+
+  it("propagates VcsAuthError", async () => {
+    const f = createFakeVcs();
+    f.failNext("commitFiles", new VcsAuthError("expired"));
+    await expect(initSkeleton(f.client, (await f.state())!)).rejects.toBeInstanceOf(VcsAuthError);
+    expect([...f.branches.keys()]).toEqual(["main"]);
   });
 });

@@ -34,7 +34,6 @@ export type DashboardResult =
       fetchedAt: string;
     };
 
-
 export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<DashboardResult> {
   let repo: RepoSummary | null;
   let snapshot: DocsSnapshot;

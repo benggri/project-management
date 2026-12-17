@@ -2,13 +2,7 @@ import { cache } from "react";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
 import { docIdFromPath, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
-import {
-  MEMBERS_PATH,
-  opsChangeRequests,
-  skeletonStatus,
-  type OpsChangeRequests,
-  type SkeletonStatus,
-} from "@/lib/pm/skeleton";
+import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
 import type { PermissionContext } from "@/lib/pm/permissions";
 import {
   VcsForbiddenError,
@@ -35,93 +29,71 @@ export interface RepoState {
   ops: OpsChangeRequests;
 }
 
-export const loadRepoState = cache(
-  async (
-    vcs: VcsClient,
-    owner: string,
-    name: string,
-  ): Promise<RepoState | null> => {
-    const ref = { owner, name };
-    const repo = await vcs.getRepository(ref);
-    if (!repo) return null;
-    let snapshot;
-    try {
-      snapshot = await vcs.readDocs(ref, repo.defaultBranch);
-    } catch (e) {
-      if (e instanceof VcsForbiddenError) return null;
-      throw e;
-    }
-    const viewer = await vcs.getViewer();
-    const parse = (raws: { path: string; content: string }[]) =>
-      raws.flatMap((raw) => parseDocument(raw) ?? []);
-    const merged = mergeOpenChangeRequests(
-      parse(snapshot.docs),
-      snapshot.changeRequests.map((cr) => ({
-        changeRequest: cr.changeRequest,
-        docs: parse(cr.docs),
-        filesTruncated: cr.filesTruncated,
-      })),
-    );
-    // 역할은 기본 브랜치 내용만 믿는다. 열린 PR에 있는 members.md는 병합 전에는 효력이 없다.
-    const mainDocs = parse(snapshot.docs);
-    const membersDoc =
-      mainDocs.find((d) => d.path === MEMBERS_PATH) ??
-      mainDocs.find((d) => d.type === "members");
-    const { entries } = parseMembers(membersDoc);
-    const allDocPaths = [
-      ...new Set([
-        ...snapshot.docs.map((d) => d.path),
-        ...snapshot.changeRequests.flatMap((cr) => cr.docs.map((d) => d.path)),
-      ]),
-    ];
-    return {
-      ref,
-      repo,
-      viewer,
-      roles: rolesOf(viewer.login, entries),
-      membersKnown: membersDoc !== undefined,
-      docs: merged.docs,
-      changeRequests: snapshot.changeRequests,
-      allDocPaths,
-      membersPath: membersDoc?.path ?? null,
-      skeleton: skeletonStatus(
-        snapshot.docs.map((d) => d.path),
-        mainDocs,
-      ),
-      ops: opsChangeRequests(
-        snapshot.changeRequests.map((c) => c.changeRequest),
-        repo.defaultBranch,
-      ),
-    };
-  },
-);
+export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: string): Promise<RepoState | null> => {
+  const ref = { owner, name };
+  const repo = await vcs.getRepository(ref);
+  if (!repo) return null;
+  let snapshot;
+  try {
+    snapshot = await vcs.readDocs(ref, repo.defaultBranch);
+  } catch (e) {
+    if (e instanceof VcsForbiddenError) return null;
+    throw e;
+  }
+  const viewer = await vcs.getViewer();
+  const parse = (raws: { path: string; content: string }[]) => raws.flatMap((raw) => parseDocument(raw) ?? []);
+  const merged = mergeOpenChangeRequests(
+    parse(snapshot.docs),
+    snapshot.changeRequests.map((cr) => ({
+      changeRequest: cr.changeRequest,
+      docs: parse(cr.docs),
+      filesTruncated: cr.filesTruncated,
+    })),
+  );
+  // 역할은 기본 브랜치 내용만 믿는다. 열린 PR에 있는 members.md는 병합 전에는 효력이 없다.
+  const mainDocs = parse(snapshot.docs);
+  const membersDoc = mainDocs.find((d) => d.path === MEMBERS_PATH) ?? mainDocs.find((d) => d.type === "members");
+  const { entries } = parseMembers(membersDoc);
+  const allDocPaths = [
+    ...new Set([...snapshot.docs.map((d) => d.path), ...snapshot.changeRequests.flatMap((cr) => cr.docs.map((d) => d.path))]),
+  ];
+  return {
+    ref,
+    repo,
+    viewer,
+    roles: rolesOf(viewer.login, entries),
+    membersKnown: membersDoc !== undefined,
+    docs: merged.docs,
+    changeRequests: snapshot.changeRequests,
+    allDocPaths,
+    membersPath: membersDoc?.path ?? null,
+    skeleton: skeletonStatus(
+      snapshot.docs.map((d) => d.path),
+      mainDocs,
+    ),
+    ops: opsChangeRequests(
+      snapshot.changeRequests.map((c) => c.changeRequest),
+      repo.defaultBranch,
+    ),
+  };
+});
 
-export function permissionContext(
-  state: RepoState,
-  authorLogin?: string,
-): PermissionContext {
+export function permissionContext(state: RepoState, authorLogin?: string): PermissionContext {
   return {
     roles: state.roles,
     permission: state.repo.permission,
     membersKnown: state.membersKnown,
-    isAuthor:
-      authorLogin !== undefined &&
-      authorLogin.toLowerCase() === state.viewer.login.toLowerCase(),
+    isAuthor: authorLogin !== undefined && authorLogin.toLowerCase() === state.viewer.login.toLowerCase(),
   };
 }
 
 const APP_LABELS = ["pm:request", "pm:requirement"];
 
 // 앱이 결정·수정할 수 있는 변경 요청인지: 같은 저장소의 pm 요청 PR이며 기본 브랜치로 향해야 한다.
-export function targetProblem(
-  cr: ChangeRequest,
-  defaultBranch: string,
-): string | null {
+export function targetProblem(cr: ChangeRequest, defaultBranch: string): string | null {
   if (cr.fromFork) return "포크에서 온 변경 요청은 앱에서 처리할 수 없습니다";
-  if (cr.baseBranch !== defaultBranch)
-    return "기본 브랜치로 향하지 않는 변경 요청입니다";
-  if (!cr.labels.some((l) => APP_LABELS.includes(l)))
-    return "앱이 만든 요구사항 변경 요청이 아닙니다";
+  if (cr.baseBranch !== defaultBranch) return "기본 브랜치로 향하지 않는 변경 요청입니다";
+  if (!cr.labels.some((l) => APP_LABELS.includes(l))) return "앱이 만든 요구사항 변경 요청이 아닙니다";
   return null;
 }
 
@@ -137,20 +109,13 @@ export const MAX_BODY_BYTES = 100 * 1024;
 
 export function validateTitleBody(title: string, body: string): string | null {
   const t = title.trim();
-  if (t.length < 1 || t.length > MAX_TITLE)
-    return "제목은 1~100자로 입력하세요";
-  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES)
-    return "본문은 100KB 이하여야 합니다";
+  if (t.length < 1 || t.length > MAX_TITLE) return "제목은 1~100자로 입력하세요";
+  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return "본문은 100KB 이하여야 합니다";
   return null;
 }
 
 // 실패한 흐름이 남긴 브랜치를 best-effort로 지운다. 기본 브랜치와 앱이 만든 pm/ 브랜치가 아닌 것은 건드리지 않는다.
-export async function discardBranch(
-  vcs: VcsClient,
-  ref: RepoRef,
-  branch: string,
-  defaultBranch: string,
-): Promise<void> {
+export async function discardBranch(vcs: VcsClient, ref: RepoRef, branch: string, defaultBranch: string): Promise<void> {
   if (!branch.startsWith("pm/") || branch === defaultBranch) return;
   try {
     await vcs.deleteBranch(ref, branch);
@@ -160,28 +125,18 @@ export async function discardBranch(
 }
 
 export function branchName(id: string): string {
-  const rand = Array.from(
-    { length: 4 },
-    () =>
-      "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)],
-  ).join("");
+  const rand = Array.from({ length: 4 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
   return `pm/${id.toLowerCase()}-${rand}`;
 }
 
 export function branchLink(ref: RepoRef, branch: string): ResultLink {
-  return {
-    label: "브랜치",
-    url: `https://github.com/${ref.owner}/${ref.name}/tree/${branch}`,
-  };
+  return { label: "브랜치", url: `https://github.com/${ref.owner}/${ref.name}/tree/${branch}` };
 }
 
-export const reviewPath = (ref: RepoRef, id: string) =>
-  `/repos/${ref.owner}/${ref.name}/reviews/${id}`;
+export const reviewPath = (ref: RepoRef, id: string) => `/repos/${ref.owner}/${ref.name}/reviews/${id}`;
 
 // 문서의 x-pm-issue URL 끝의 숫자 → Issue id
 export function issueIdOf(fields: Record<string, unknown>): string | null {
   const url = fields["x-pm-issue"];
-  return typeof url === "string"
-    ? (/\/(\d+)\/?$/.exec(url)?.[1] ?? null)
-    : null;
+  return typeof url === "string" ? (/\/(\d+)\/?$/.exec(url)?.[1] ?? null) : null;
 }

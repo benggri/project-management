@@ -15,15 +15,11 @@ import {
   type Permission,
   type VcsClient,
 } from "@/lib/vcs";
-import {
-  branchLink,
-  branchName,
-  discardBranch,
-  permissionContext,
-  type RepoState,
-} from "./context";
+import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
 import {
   CONFLICT_MESSAGE,
+  MEMBERS_PARTIAL_MESSAGE,
+  MEMBERS_PR_CREATED_MESSAGE,
   forbidden,
   invalid,
   toWriteError,
@@ -54,18 +50,14 @@ function summarize(edits: MemberEdit[]): string {
     .join("\n");
 }
 
-export async function loadMembersEditor(
-  vcs: VcsClient,
-  state: RepoState,
-): Promise<MembersEditorData | null> {
+export async function loadMembersEditor(vcs: VcsClient, state: RepoState): Promise<MembersEditorData | null> {
   if (!state.membersPath) return null;
   const open = state.ops.members[0];
   const branch = open ? open.headBranch : state.repo.defaultBranch;
   const file = await vcs.readFile(state.ref, branch, state.membersPath);
   if (!file) return null;
   const rows = readEditorRows(file.content);
-  let collaborators: Awaited<ReturnType<VcsClient["listMembers"]>> | null =
-    null;
+  let collaborators: Awaited<ReturnType<VcsClient["listMembers"]>> | null = null;
   try {
     collaborators = await vcs.listMembers(state.ref);
   } catch (e) {
@@ -102,9 +94,7 @@ export async function loadMembersEditor(
       .filter((l) => !inList.has(lower(l)))
       .sort((a, b) => a.localeCompare(b)),
     layerChoices: [...LAYERS, ...extraLayers],
-    continuing: open
-      ? { id: open.id, url: open.url, author: open.author }
-      : null,
+    continuing: open ? { id: open.id, url: open.url, author: open.author } : null,
   };
 }
 
@@ -168,25 +158,23 @@ export async function editMembers(
       });
       return {
         ok: true,
-        message: "역할 변경 PR을 만들었습니다",
+        message: MEMBERS_PR_CREATED_MESSAGE,
         links: [{ label: "PR ↗", url: pr.url }],
       };
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
       console.error("editMembers partial failure", e);
-      if (e instanceof VcsChangeRequestPartialError)
-        created.push({ label: "PR ↗", url: e.changeRequest.url });
+      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR ↗", url: e.changeRequest.url });
       return {
         ok: false,
         code: "partial",
-        message:
-          "역할 변경은 브랜치에 커밋했지만 PR을 만들지 못했습니다. 아래 브랜치에서 GitHub로 이어서 처리하세요.",
+        message: MEMBERS_PARTIAL_MESSAGE,
         links: created,
       };
     }
   } catch (e) {
-    if (created.length > 0)
-      await discardBranch(vcs, ref, branch, repo.defaultBranch);
+    // 세션 만료(VcsAuthError)도 여기로 온다: 만든 브랜치를 먼저 치우고, toWriteError가 그 오류를 다시 던진다.
+    if (created.length > 0) await discardBranch(vcs, ref, branch, repo.defaultBranch);
     return toWriteError(e);
   }
 }

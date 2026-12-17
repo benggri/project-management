@@ -1,14 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  VcsConflictError,
-  VcsForbiddenError,
-  VcsProtectedError,
-  type CreatableOwner,
-} from "@/lib/vcs";
-import {
-  createRepositoryWithSkeleton,
-  validateRepoName,
-} from "@/lib/write/repos";
+import { VcsConflictError, VcsForbiddenError, VcsProtectedError, type CreatableOwner } from "@/lib/vcs";
+import { createRepositoryWithSkeleton, validateRepoName } from "@/lib/write/repos";
 import { createFakeVcs } from "./fake-vcs";
 
 const owner: CreatableOwner = { login: "kim", kind: "user", admin: true };
@@ -18,11 +10,7 @@ describe("createRepositoryWithSkeleton", () => {
   it("creates the repository and commits the 7 skeleton files to the default branch", async () => {
     const f = createFakeVcs();
     const sleep = vi.fn(async () => {});
-    const r = await createRepositoryWithSkeleton(
-      f.client,
-      { ...input, name: "my-project", owner },
-      { sleep },
-    );
+    const r = await createRepositoryWithSkeleton(f.client, { ...input, name: "my-project", owner }, { sleep });
     expect(r).toMatchObject({ ok: true, redirectTo: "/repos/kim/my-project" });
     const repo = f.createdRepos[0];
     expect(repo.files.size).toBe(8);
@@ -47,8 +35,7 @@ describe("createRepositoryWithSkeleton", () => {
     expect(r).toMatchObject({
       ok: false,
       code: "partial",
-      message:
-        "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요",
+      message: "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요",
       links: [{ label: "저장소 ↗", url: "https://github.com/kim/my-project" }],
     });
     expect(sleep).toHaveBeenCalledTimes(5);
