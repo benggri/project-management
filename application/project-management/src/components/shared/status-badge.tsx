@@ -6,8 +6,8 @@ export type Tone = "success" | "warning" | "danger" | "neutral";
 export const toneClasses: Record<Tone, string> = {
   success: "bg-success text-success-foreground",
   warning: "bg-warning text-warning-foreground",
-  danger: "bg-destructive/10 text-destructive dark:bg-destructive/25 dark:text-red-200",
-  neutral: "bg-muted text-muted-foreground",
+  danger: "bg-danger text-danger-foreground",
+  neutral: "bg-muted text-secondary-foreground",
 };
 
 export function StatusBadge({
