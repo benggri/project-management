@@ -27,18 +27,31 @@ export const ACME_APP_DOCS: Record<string, string> = {
   "docs/epics/EPIC-001/epic.md": doc(["type: epic"], "# 인증 에픽"),
   "docs/epics/EPIC-001/STORY-001/story.md": doc(["type: story"], "# 로그인 스토리"),
   "docs/epics/EPIC-001/STORY-001/TASK-001-form.md": doc(
-    ["type: task", "x-pm-status: done", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],
+    [
+      "type: task",
+      "x-pm-status: done",
+      "x-pm-layer: frontend",
+      "x-pm-assignee: bob",
+      "x-pm-requirements:",
+      "  - /requirements/FR-001-login.md",
+    ],
     "# 로그인 폼",
   ),
   "docs/epics/EPIC-001/STORY-001/TASK-002-api.md": doc(
     [
       "type: task",
       "x-pm-status: in-progress",
+      "x-pm-layer: backend",
+      "x-pm-assignee: alice",
       "x-pm-requirements:",
       "  - /requirements/FR-001-login.md",
       "  - /requirements/NFR-001-perf.md",
     ],
     "# 로그인 API",
+  ),
+  "docs/epics/EPIC-001/STORY-001/BUG-001-redirect.md": doc(
+    ["type: bug", "x-pm-status: open", "x-pm-assignee: bob"],
+    "# 리다이렉트 버그",
   ),
   "docs/tests/TEST-001-login-ok.md": doc(
     ["type: test", "x-pm-status: passed", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],

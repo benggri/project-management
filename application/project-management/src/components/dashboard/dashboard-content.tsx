@@ -6,6 +6,7 @@ import { MembersPanel } from "@/components/dashboard/members-panel";
 import { PipelineCards } from "@/components/dashboard/pipeline-cards";
 import { RepoMeta } from "@/components/dashboard/repo-meta";
 import { DashboardSections } from "@/components/dashboard/dashboard-sections";
+import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Separator } from "@/components/shared/ui";
@@ -85,11 +86,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
             branch={result.repo.defaultBranch}
           />
         }
-        work={
-          <h2 id="work-heading" className="text-lg font-semibold">
-            작업
-          </h2>
-        }
+        work={<WorkExplorer items={result.work} />}
       />
       <Separator />
       <WarningsPanel warnings={result.warnings} truncated={result.truncated} />

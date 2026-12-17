@@ -58,3 +58,36 @@ export function buildWorkItems(g: DocGraph): WorkItemView[] {
       };
     });
 }
+
+export interface WorkFilter {
+  query: string;
+  type: "all" | WorkType;
+  status: "all" | "none" | (typeof WORK_STATUS_ORDER)[number];
+}
+
+export const EMPTY_WORK_FILTER: WorkFilter = { query: "", type: "all", status: "all" };
+
+export function filterWork(items: WorkItemView[], f: WorkFilter): WorkItemView[] {
+  const q = f.query.trim().toLowerCase();
+  return items.filter((i) => {
+    if (f.type !== "all" && i.type !== f.type) return false;
+    if (f.status === "none" ? i.status !== null : f.status !== "all" && i.status !== f.status) return false;
+    if (!q) return true;
+    return [i.id, i.title, i.assignee].some((v) => v?.toLowerCase().includes(q));
+  });
+}
+
+const statusRank = (s: string | null) => {
+  const i = s === null ? -1 : (WORK_STATUS_ORDER as readonly string[]).indexOf(s);
+  return i < 0 ? WORK_STATUS_ORDER.length : i;
+};
+
+export function compareWorkStatus(a: string | null, b: string | null): number {
+  return statusRank(a) - statusRank(b);
+}
+
+const TYPE_ORDER: readonly WorkType[] = ["epic", "story", "task", "ops-task", "bug"];
+
+export function compareWorkType(a: WorkType, b: WorkType): number {
+  return TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b);
+}

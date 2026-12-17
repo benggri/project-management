@@ -60,7 +60,7 @@ test("추적표 필터 결과가 없으면 안내와 초기화를 보여주고 �
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^NFR-001/ })).toBeVisible();
 
-  const header = page.getByRole("columnheader", { name: /요구사항/ });
+  const header = page.locator("#trace").getByRole("columnheader", { name: /요구사항/ });
   await expect(header).toHaveAttribute("aria-sort", "ascending");
   await header.getByRole("button").click();
   await expect(header).toHaveAttribute("aria-sort", "descending");
@@ -241,4 +241,30 @@ test("18 커밋 조회가 실패하면 추이 차트만 오류를 보여준다",
   await expect(page.getByRole("table", { name: "추적표" })).toHaveAttribute("aria-rowcount", "3");
   await expect(page.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
   await shot(page, "18-charts-activity-error", page.locator("#charts"));
+});
+
+test("19 작업 목록은 검색·상태 필터와 Epic/Story 열을 제공한다", async ({ page }) => {
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const work = page.locator("#work");
+  const grid = work.getByRole("table", { name: "작업 목록" });
+  await expect(grid).toHaveAttribute("aria-rowcount", "6");
+  for (const id of ["EPIC-001", "STORY-001", "TASK-001", "TASK-002", "BUG-001"]) {
+    await expect(grid.getByRole("row", { name: new RegExp(`^${id}`) })).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: /작업\s*5/ })).toBeVisible();
+  const row = grid.getByRole("row", { name: /^TASK-001/ });
+  await expect(row.getByRole("cell", { name: "EPIC-001" })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "STORY-001" })).toBeVisible();
+
+  await work.getByLabel("작업 검색").fill("bob");
+  await expect(work.getByText("5건 중 2건")).toBeVisible();
+  await work.getByLabel("작업 검색").fill("");
+  await work.getByRole("combobox", { name: "작업 상태" }).click();
+  await page.getByRole("option", { name: "열림" }).click();
+  await expect(work.getByText("5건 중 1건")).toBeVisible();
+  await expect(grid.getByRole("row", { name: /^BUG-001/ })).toBeVisible();
+  await work.getByLabel("작업 검색").fill("없는값");
+  await expect(work.getByText("조건에 맞는 작업이 없습니다")).toBeVisible();
+  await shot(page, "19-work-grid", work);
 });

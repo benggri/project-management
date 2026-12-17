@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { buildGraph } from "@/lib/pm/graph";
-import { buildWorkItems } from "@/lib/pm/work";
+import {
+  EMPTY_WORK_FILTER,
+  buildWorkItems,
+  compareWorkStatus,
+  compareWorkType,
+  filterWork,
+} from "@/lib/pm/work";
 
 const EPIC = "docs/development/epic/EPIC-001-auth";
 const STORY = `${EPIC}/story/STORY-001-kakao`;
@@ -61,5 +67,36 @@ describe("buildWorkItems", () => {
   it("counts existing requirement links and string-only fields", () => {
     expect(by("TASK-001")).toMatchObject({ requirementCount: 1, assignee: "kim", layer: "frontend", status: "done" });
     expect(by("TASK-002")).toMatchObject({ requirementCount: 0, assignee: null, layer: null });
+  });
+});
+
+describe("filterWork", () => {
+  const f = (p: Partial<typeof EMPTY_WORK_FILTER>) => filterWork(items, { ...EMPTY_WORK_FILTER, ...p }).map((i) => i.id);
+  it("returns everything for the empty filter", () => {
+    expect(f({})).toHaveLength(items.length);
+  });
+  it("searches id, title and assignee case-insensitively", () => {
+    expect(f({ query: "KIM" })).toEqual(["TASK-001"]);
+    expect(f({ query: "task-002" })).toEqual(["TASK-002"]);
+    expect(f({ query: "카카오" })).toEqual(["STORY-001"]);
+  });
+  it("filters by type and status, with none matching null status", () => {
+    expect(f({ type: "task" })).toEqual(["TASK-001", "TASK-002"]);
+    expect(f({ status: "open" })).toEqual(["OPS-001"]);
+    expect(f({ status: "none" })).toEqual([]);
+    expect(filterWork([{ ...by("OPS-001"), status: null }], { ...EMPTY_WORK_FILTER, status: "none" })).toHaveLength(1);
+  });
+});
+
+describe("work comparators", () => {
+  it("orders status by workflow, unknown and null last", () => {
+    expect(compareWorkStatus("todo", "done")).toBeLessThan(0);
+    expect(compareWorkStatus("closed", "weird")).toBeLessThan(0);
+    expect(compareWorkStatus(null, "closed")).toBeGreaterThan(0);
+    expect(compareWorkStatus(null, "weird")).toBe(0);
+  });
+  it("orders types epic, story, task, ops-task, bug", () => {
+    const sorted = ["bug", "task", "epic", "ops-task", "story"] as const;
+    expect([...sorted].sort(compareWorkType)).toEqual(["epic", "story", "task", "ops-task", "bug"]);
   });
 });
