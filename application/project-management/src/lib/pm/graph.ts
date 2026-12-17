@@ -9,6 +9,23 @@ export interface DocGraph {
   warnings: { path: string; message: string }[];
 }
 
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+// release의 태그 조회 대상. x-pm-repo가 없거나 형식이 잘못되면 defaultRepo를 사용한다.
+export function releaseTarget(
+  doc: ParsedDoc,
+  defaultRepo: string,
+): { repo: string; tag: string | null; warning: string | null } {
+  const rawTag = doc.fields["x-pm-tag"];
+  const tag = typeof rawTag === "string" && rawTag ? rawTag : null;
+  const rawRepo = doc.fields["x-pm-repo"];
+  if (rawRepo === undefined || rawRepo === null) return { repo: defaultRepo, tag, warning: null };
+  if (typeof rawRepo === "string" && REPO_RE.test(rawRepo)) return { repo: rawRepo, tag, warning: null };
+  return { repo: defaultRepo, tag, warning: `x-pm-repo가 "owner/name" 형식이 아님: ${String(rawRepo)}` };
+}
+
+export const tagKey = (repo: string, tag: string) => `${repo.toLowerCase()}#${tag}`;
+
 export interface TraceRow {
   requirement: ParsedDoc;
   req: ParsedDoc | null;
@@ -58,10 +75,20 @@ const LINK_FIELDS: Record<string, string[]> = {
 export function buildGraph(docs: ParsedDoc[]): DocGraph {
   const byPath = new Map(docs.map((d) => [d.path, d]));
   const byId = new Map<string, ParsedDoc>();
-  for (const d of docs) if (d.id && !byId.has(d.id)) byId.set(d.id, d);
-
   const warnings: DocGraph["warnings"] = [];
   for (const d of docs) {
+    if (!d.id) continue;
+    const first = byId.get(d.id);
+    if (first) {
+      warnings.push({ path: d.path, message: `중복된 문서 id ${d.id}: ${first.path}, ${d.path} (첫 문서만 사용)` });
+    } else byId.set(d.id, d);
+  }
+
+  for (const d of docs) {
+    if (d.type === "release") {
+      const { warning } = releaseTarget(d, "");
+      if (warning) warnings.push({ path: d.path, message: warning });
+    }
     for (const message of d.warnings) warnings.push({ path: d.path, message });
     for (const field of LINK_FIELDS[d.type] ?? []) {
       for (const link of linkValues(d, field)) {
@@ -88,7 +115,11 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
   return { docs, byPath, byId, parentOf, warnings };
 }
 
-export function buildTraceRows(g: DocGraph, tagExists: Record<string, boolean>): TraceRow[] {
+export function buildTraceRows(
+  g: DocGraph,
+  tagExists: Record<string, boolean | null>,
+  defaultRepo: string,
+): TraceRow[] {
   const linkedTo = new Map<string, ParsedDoc[]>();
   for (const d of g.docs) {
     if (d.type !== "task" && d.type !== "test" && d.type !== "release") continue;
@@ -115,9 +146,12 @@ export function buildTraceRows(g: DocGraph, tagExists: Record<string, boolean>):
       releases: linked
         .filter((d) => d.type === "release")
         .map((d) => {
-          const raw = d.fields["x-pm-tag"];
-          const tag = typeof raw === "string" && raw ? raw : null;
-          return { id: d.id ?? d.path, tag, tagExists: tag === null ? null : (tagExists[tag] ?? null) };
+          const { repo, tag } = releaseTarget(d, defaultRepo);
+          return {
+            id: d.id ?? d.path,
+            tag,
+            tagExists: tag === null ? null : (tagExists[tagKey(repo, tag)] ?? null),
+          };
         }),
     };
   });

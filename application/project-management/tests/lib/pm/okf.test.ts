@@ -4,6 +4,17 @@ import { docIdFromPath, parseDocument, resolveLink } from "@/lib/pm/okf";
 const doc = (path: string, content: string) => ({ path, content });
 
 describe("parseDocument", () => {
+  it("strips a leading UTF-8 BOM", () => {
+    const d = parseDocument(doc("docs/x/BUG-002.md", "\uFEFF---\ntype: bug\n---\n# A\n"));
+    expect(d).toMatchObject({ type: "bug", warnings: [] });
+  });
+
+  it("accepts delimiter lines with trailing whitespace", () => {
+    const d = parseDocument(doc("docs/x/BUG-003.md", "--- \ntype: bug\n---\t\n# A\n"));
+    expect(d).toMatchObject({ type: "bug", warnings: [] });
+    expect(d?.body).toBe("# A\n");
+  });
+
   it("parses front-matter and keeps unknown keys", () => {
     const d = parseDocument(
       doc(

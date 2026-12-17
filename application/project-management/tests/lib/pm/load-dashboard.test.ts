@@ -91,4 +91,40 @@ describe("loadDashboard", () => {
     const r = await loadDashboard(fake("read", bad), ref);
     expect(r.kind === "ok" && r.warnings.some((w) => w.path === "docs/members.md")).toBe(true);
   });
+
+  it("maps VcsForbiddenError from getRepository and readDocs to forbidden", async () => {
+    const a = fake("read");
+    vi.mocked(a.getRepository).mockRejectedValue(new VcsForbiddenError());
+    expect(await loadDashboard(a, ref)).toEqual({ kind: "forbidden" });
+    const b = fake("read");
+    vi.mocked(b.readDocs).mockRejectedValue(new VcsForbiddenError());
+    expect(await loadDashboard(b, ref)).toEqual({ kind: "forbidden" });
+  });
+
+  describe("release x-pm-repo", () => {
+    const codeDocs = [
+      docs[0],
+      { path: "docs/release/RELEASE-2026-12-01.md", content: `---\ntype: release\nx-pm-tag: v1\nx-pm-repo: acme/code\nx-pm-requirements: [${FR}]\n---\n` },
+      { path: "docs/release/RELEASE-2026-12-02.md", content: `---\ntype: release\nx-pm-tag: v1\nx-pm-repo: acme/code\nx-pm-requirements: [${FR}]\n---\n` },
+    ];
+
+    it("checks the tag on the code repo once", async () => {
+      const vcs = fake("read", codeDocs);
+      vi.mocked(vcs.getRepository).mockImplementation(async (r) =>
+        r.owner === "acme" ? { ...repo("read"), owner: "acme", name: "code", fullName: "acme/code" } : repo("read"),
+      );
+      const r = await loadDashboard(vcs, ref);
+      expect(vcs.tagExists).toHaveBeenCalledTimes(1);
+      expect(vcs.tagExists).toHaveBeenCalledWith({ owner: "acme", name: "code" }, "v1");
+      expect(r.kind === "ok" && r.rows[0].releases.map((x) => x.tagExists)).toEqual([true, true]);
+    });
+
+    it("yields null when the code repo is inaccessible", async () => {
+      const vcs = fake("read", codeDocs);
+      vi.mocked(vcs.getRepository).mockImplementation(async (r) => (r.owner === "acme" ? null : repo("read")));
+      const r = await loadDashboard(vcs, ref);
+      expect(vcs.tagExists).not.toHaveBeenCalled();
+      expect(r.kind === "ok" && r.rows[0].releases.map((x) => x.tagExists)).toEqual([null, null]);
+    });
+  });
 });

@@ -35,7 +35,7 @@ describe("doc graph", () => {
   });
 
   it("builds trace row for FR-001", () => {
-    const row = buildTraceRows(g, { "v1.2.0": true }).find((r) => r.requirement.id === "FR-001")!;
+    const row = buildTraceRows(g, { "o/r#v1.2.0": true }, "o/r").find((r) => r.requirement.id === "FR-001")!;
     expect(row.req?.id).toBe("REQ-001");
     expect(row.approved).toBe(true);
     expect(row.tasks).toEqual({ total: 2, done: 1 });
@@ -66,5 +66,32 @@ describe("doc graph", () => {
     expect(summarize(g)).toEqual({
       req: 1, fr: 1, nfr: 1, approved: 1, tasks: 2, testsPassed: 1, testsTotal: 2, released: 0,
     });
+  });
+
+  it("warns on duplicate document ids naming both paths (first wins)", () => {
+    const g = buildGraph(
+      parse({
+        "docs/a/TASK-001-a.md": "---\ntype: task\n---\n",
+        "docs/b/TASK-001-b.md": "---\ntype: task\n---\n",
+      }),
+    );
+    expect(g.byId.get("TASK-001")?.path).toBe("docs/a/TASK-001-a.md");
+    const w = g.warnings.find((x) => x.message.includes("TASK-001"));
+    expect(w?.message).toContain("docs/a/TASK-001-a.md");
+    expect(w?.message).toContain("docs/b/TASK-001-b.md");
+  });
+
+  it("keys release tags by x-pm-repo and warns on malformed x-pm-repo", () => {
+    const rel = (repo: string) =>
+      `---\ntype: release\nx-pm-tag: v1\nx-pm-repo: ${repo}\nx-pm-requirements: [${FR}]\n---\n`;
+    const base = {
+      "docs/requirements/functional/FR-001-social-login.md": files["docs/requirements/functional/FR-001-social-login.md"],
+    };
+    const g = buildGraph(
+      parse({ ...base, "docs/release/RELEASE-2026-12-01.md": rel("acme/code"), "docs/release/RELEASE-2026-12-02.md": rel("bad repo") }),
+    );
+    const row = buildTraceRows(g, { "acme/code#v1": true, "o/r#v1": false }, "o/r")[0];
+    expect(row.releases.map((r) => r.tagExists)).toEqual([true, false]);
+    expect(g.warnings.some((w) => w.message.includes("x-pm-repo"))).toBe(true);
   });
 });

@@ -21,6 +21,21 @@ const member = (login: string, permission: Member["permission"] = "write"): Memb
 });
 
 describe("parseMembers", () => {
+  it("warns when roles is present but not an array", () => {
+    const r = parseMembers(doc({ "x-pm-members": [{ login: "alice", roles: "qa" }] }));
+    expect(r.entries[0].roles).toEqual(["stakeholder"]);
+    expect(r.warnings.join("\n")).toMatch(/roles.*alice|alice.*roles/);
+  });
+
+  it("warns when layers is not an array or has non-string items", () => {
+    const a = parseMembers(doc({ "x-pm-members": [{ login: "alice", layers: "be" }] }));
+    expect(a.entries[0].layers).toEqual([]);
+    expect(a.warnings.join("\n")).toMatch(/layers.*alice|alice.*layers/);
+    const b = parseMembers(doc({ "x-pm-members": [{ login: "bob", layers: ["be", 3] }] }));
+    expect(b.entries[0].layers).toEqual(["be"]);
+    expect(b.warnings.join("\n")).toMatch(/layers.*bob|bob.*layers/);
+  });
+
   it("parses entries and drops unknown roles with warning", () => {
     const r = parseMembers(
       doc({ "x-pm-members": [{ login: "alice", roles: ["developer", "wizard"], layers: ["be", 3] }] }),

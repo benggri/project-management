@@ -18,6 +18,17 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
       </Alert>
     );
   }
+  if (result.kind === "forbidden") {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>접근이 거부되었습니다</AlertTitle>
+        <AlertDescription>
+          조직의 OAuth App 접근 제한 또는 SSO 승인이 필요할 수 있습니다. 조직 관리자에게 OAuth App 승인을 요청하거나
+          SSO 인증을 완료한 뒤 다시 시도하세요.
+        </AlertDescription>
+      </Alert>
+    );
+  }
   if (result.kind === "empty") {
     return (
       <Alert>

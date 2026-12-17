@@ -1,10 +1,11 @@
-import { buildGraph, buildTraceRows, summarize, type Summary, type TraceRow } from "@/lib/pm/graph";
+import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
   VcsAuthError,
   VcsForbiddenError,
   atLeast,
+  type DocsSnapshot,
   type RepoRef,
   type RepoSummary,
   type VcsClient,
@@ -12,6 +13,7 @@ import {
 
 export type DashboardResult =
   | { kind: "no-access" }
+  | { kind: "forbidden" }
   | { kind: "empty"; repo: RepoSummary }
   | {
       kind: "ok";
@@ -26,10 +28,16 @@ export type DashboardResult =
 const MEMBERS_PATH = "docs/members.md";
 
 export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<DashboardResult> {
-  const repo = await vcs.getRepository(ref);
-  if (!repo) return { kind: "no-access" };
-
-  const snapshot = await vcs.readDocs(ref, repo.defaultBranch);
+  let repo: RepoSummary | null;
+  let snapshot: DocsSnapshot;
+  try {
+    repo = await vcs.getRepository(ref);
+    if (!repo) return { kind: "no-access" };
+    snapshot = await vcs.readDocs(ref, repo.defaultBranch);
+  } catch (e) {
+    if (e instanceof VcsForbiddenError) return { kind: "forbidden" };
+    throw e;
+  }
   if (snapshot.docs.length === 0) return { kind: "empty", repo };
 
   const parsed = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
@@ -51,19 +59,43 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     }
   }
 
-  const tags = new Set<string>();
+  const defaultRepo = `${ref.owner}/${ref.name}`;
+  const targets = new Map<string, { repo: string; tag: string }>();
   for (const d of parsed) {
-    const tag = d.type === "release" ? d.fields["x-pm-tag"] : undefined;
-    if (typeof tag === "string" && tag) tags.add(tag);
+    if (d.type !== "release") continue;
+    const { repo: target, tag } = releaseTarget(d, defaultRepo);
+    if (tag) targets.set(tagKey(target, tag), { repo: target, tag });
   }
-  const tagExists: Record<string, boolean> = {};
+  const tagExists: Record<string, boolean | null> = {};
+  const accessible = new Map<string, Promise<boolean>>();
+  const canAccess = (target: string) => {
+    if (target.toLowerCase() === defaultRepo.toLowerCase()) return Promise.resolve(true);
+    let hit = accessible.get(target.toLowerCase());
+    if (!hit) {
+      const [owner, name] = target.split("/");
+      hit = vcs.getRepository({ owner, name }).then(
+        (r) => r !== null,
+        (e) => {
+          if (e instanceof VcsAuthError) throw e;
+          return false;
+        },
+      );
+      accessible.set(target.toLowerCase(), hit);
+    }
+    return hit;
+  };
   await Promise.all(
-    [...tags].map(async (t) => {
+    [...targets].map(async ([key, { repo: target, tag }]) => {
       try {
-        tagExists[t] = await vcs.tagExists(ref, t);
+        if (!(await canAccess(target))) {
+          tagExists[key] = null;
+          return;
+        }
+        const [owner, name] = target.split("/");
+        tagExists[key] = await vcs.tagExists({ owner, name }, tag);
       } catch (e) {
         if (e instanceof VcsAuthError) throw e;
-        // 태그 조회 실패(레이트 리밋 등)는 해당 태그만 "알 수 없음"으로 처리한다.
+        // 태그 조회 실패(레이트 리밋, 접근 제한 등)는 해당 태그만 "알 수 없음"으로 처리한다.
       }
     }),
   );
@@ -72,7 +104,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     kind: "ok",
     repo,
     summary: summarize(graph),
-    rows: buildTraceRows(graph, tagExists),
+    rows: buildTraceRows(graph, tagExists, defaultRepo),
     warnings,
     members,
     truncated: snapshot.truncated,

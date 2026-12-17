@@ -47,10 +47,10 @@ export function docIdFromPath(path: string): string | null {
 }
 
 function splitFrontMatter(content: string): { yaml: string; body: string } | "unclosed" | null {
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
-  if (lines[0] !== "---") return null;
+  const lines = content.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
+  if (lines[0].trimEnd() !== "---") return null;
   for (let i = 1; i < lines.length; i++) {
-    if (lines[i] === "---") {
+    if (lines[i].trimEnd() === "---") {
       return { yaml: lines.slice(1, i).join("\n"), body: lines.slice(i + 1).join("\n") };
     }
   }

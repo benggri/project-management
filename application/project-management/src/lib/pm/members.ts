@@ -52,6 +52,16 @@ export function parseMembers(doc: ParsedDoc | undefined): { entries: MemberEntry
     }
     seen.add(key(login));
 
+    if (roles !== undefined && roles !== null && !Array.isArray(roles)) {
+      warnings.push(`roles가 배열이 아님 (login: ${login})`);
+    }
+    if (
+      layers !== undefined &&
+      layers !== null &&
+      (!Array.isArray(layers) || layers.some((l) => typeof l !== "string"))
+    ) {
+      warnings.push(`layers가 문자열 배열이 아님 (login: ${login})`);
+    }
     const validRoles: Role[] = [];
     for (const r of Array.isArray(roles) ? roles : []) {
       if (typeof r === "string" && isRole(r)) validRoles.push(r);
