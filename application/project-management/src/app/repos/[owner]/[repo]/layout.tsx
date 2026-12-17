@@ -3,6 +3,7 @@ import { RepoSidebar } from "@/components/shell/repo-sidebar";
 import { can } from "@/lib/pm/permissions";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { VcsAuthError } from "@/lib/vcs";
+import { buildReviewRows } from "@/lib/write/review-rows";
 import { withVcs } from "@/lib/with-vcs";
 
 async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
@@ -17,7 +18,7 @@ async function SidebarData({ params }: { params: Promise<{ owner: string; repo: 
     <RepoSidebar
       owner={owner}
       repo={repo}
-      reviewCount={state ? state.changeRequests.length : null}
+      reviewCount={state ? buildReviewRows(state).length : null}
       canCreate={state ? can("request.create", permissionContext(state)) : { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}
     />
   );

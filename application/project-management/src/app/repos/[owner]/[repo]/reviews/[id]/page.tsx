@@ -19,6 +19,7 @@ import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
 
+const NO_DOC_MESSAGE = "문서가 없는 변경 요청은 앱에서 결정할 수 없습니다";
 const text = (v: unknown) => (typeof v === "string" ? v : null);
 const FINAL_STATUS: Record<string, string> = { accepted: "수락", rejected: "반려" };
 
@@ -32,9 +33,11 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
     const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
     const path = docPaths[0] ?? null;
     const branch = cr.state === "open" ? cr.headBranch : state.repo.defaultBranch;
-    const file = path ? await vcs.readFile(state.ref, branch, path) : null;
+    const [file, entries] = await Promise.all([
+      path ? vcs.readFile(state.ref, branch, path) : Promise.resolve(null),
+      vcs.listReviews(state.ref, id),
+    ]);
     const isEdit = path ? !cr.addedPaths.includes(path) : false;
-    const entries = await vcs.listReviews(state.ref, id);
     return { state, cr, docPaths, path, file, isEdit, entries };
   });
   if (!data) notFound();
@@ -147,7 +150,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         />
       ) : cr.state === "open" ? (
         <Alert>
-          <AlertDescription>{MULTI_DOC_MESSAGE}</AlertDescription>
+          <AlertDescription>{docPaths.length === 0 ? NO_DOC_MESSAGE : MULTI_DOC_MESSAGE}</AlertDescription>
         </Alert>
       ) : null}
 

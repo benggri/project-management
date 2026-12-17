@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Badge, Button, Separator, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/shared/ui";
@@ -16,6 +17,7 @@ interface Props {
 
 function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
   const pathname = usePathname();
+  const reasonId = useId();
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const item = (active: boolean) =>
     cn(
@@ -24,6 +26,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
     );
   const current = (href: string) => (pathname === href ? ("page" as const) : undefined);
   const reviews = `${base}/reviews`;
+  const inReviews = pathname === reviews || pathname.startsWith(`${reviews}/`);
   const create = `${base}/requests/new`;
   return (
     <nav aria-label="저장소 메뉴" className="flex flex-col gap-1">
@@ -32,8 +35,8 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
       </Link>
       <Link
         href={reviews}
-        aria-current={pathname === reviews || pathname.startsWith(`${reviews}/`) ? "page" : undefined}
-        className={item(pathname.startsWith(reviews))}
+        aria-current={inReviews ? "page" : undefined}
+        className={item(inReviews)}
       >
         검토 중
         {reviewCount !== null ? <Badge variant="secondary">{reviewCount}</Badge> : null}
@@ -44,8 +47,12 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
         </Link>
       ) : (
         <div className="flex flex-col gap-0.5 px-3 py-2 text-sm text-muted-foreground">
-          <span aria-disabled="true">새 요청</span>
-          <span className="text-xs">{canCreate.reason}</span>
+          <span aria-disabled="true" aria-describedby={`${reasonId}-create`}>
+            새 요청
+          </span>
+          <span id={`${reasonId}-create`} className="text-xs">
+            {canCreate.reason}
+          </span>
         </div>
       )}
       <Separator className="my-2" />

@@ -223,7 +223,7 @@ test("owner approves FR", async ({ page }) => {
   await openReview(page, "FR-002");
   await page.getByRole("button", { name: "승인", exact: true }).click();
   await expect(page.getByText("병합됨")).toBeVisible();
-  const res = await fetch("http://localhost:4010/repos/acme/write/contents/docs/requirements/functional/FR-002.md?ref=main", {
+  const res = await fetch(`http://localhost:${process.env.MOCK_GITHUB_PORT ?? 4010}/repos/acme/write/contents/docs/requirements/functional/FR-002.md?ref=main`, {
     headers: { Authorization: "Bearer mock-access-token" },
   });
   expect(res.ok).toBe(true);

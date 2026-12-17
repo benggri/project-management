@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const MOCK_PORT = 4010;
+const MOCK_PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const APP_PORT = 3100;
 const MOCK_URL = `http://localhost:${MOCK_PORT}`;
 const APP_URL = `http://localhost:${APP_PORT}`;

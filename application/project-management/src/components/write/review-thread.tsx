@@ -20,6 +20,14 @@ const VERDICT_LABEL: Record<ThreadEntry["verdict"], string | null> = {
   comment: null,
 };
 
+// 같은 의견이 중복돼도 안정적인 키가 되도록 내용 + 같은 내용의 몇 번째인지로 만든다.
+function entryKey(entries: ThreadEntry[], index: number): string {
+  const e = entries[index];
+  const base = `${e.at}|${e.author}|${e.verdict}|${e.body}`;
+  const nth = entries.slice(0, index).filter((o) => `${o.at}|${o.author}|${o.verdict}|${o.body}` === base).length;
+  return `${base}#${nth}`;
+}
+
 export function ReviewThread({
   owner,
   repo,
@@ -51,7 +59,7 @@ export function ReviewThread({
       ) : (
         <ul aria-label="의견 목록" className="flex flex-col gap-2">
           {entries.map((e, i) => (
-            <li key={i} className="rounded-md border p-3 text-sm">
+            <li key={entryKey(entries, i)} className="rounded-md border p-3 text-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
                 <span className="font-medium text-foreground">{e.author}</span>
                 {VERDICT_LABEL[e.verdict] ? <span>{VERDICT_LABEL[e.verdict]}</span> : null}

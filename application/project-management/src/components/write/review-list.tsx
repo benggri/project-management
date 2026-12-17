@@ -9,18 +9,7 @@ import { LocalTime } from "@/components/dashboard/local-time";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { StateMessage } from "@/components/shared/state-message";
 import { StatusBadge } from "@/components/shared/status-badge";
-import type { ReviewBadge } from "@/lib/pm/review";
-
-export interface ReviewRow {
-  changeRequestId: string;
-  docId: string;
-  title: string;
-  kind: string;
-  badge: Exclude<ReviewBadge, null>;
-  author: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import type { ReviewRow } from "@/lib/write/review-rows";
 
 const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
@@ -28,7 +17,7 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
     size: 320,
     meta: { label: "문서" },
     header: "문서",
-    accessorFn: (r) => r.createdAt,
+    accessorFn: (r) => r.docId,
     sortDescFirst: false,
     cell: ({ row: { original: r } }) => (
       <Link href={`${base}/reviews/${encodeURIComponent(r.changeRequestId)}`} className="underline">
@@ -60,6 +49,15 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
         </StatusBadge>
       );
     },
+  },
+  {
+    id: "labels",
+    size: 160,
+    meta: { label: "라벨" },
+    header: "라벨",
+    enableSorting: false,
+    accessorFn: (r) => r.labels.join(", "),
+    cell: ({ row: { original: r } }) => r.labels.join(", ") || "-",
   },
   {
     id: "author",

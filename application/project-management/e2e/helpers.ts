@@ -2,7 +2,7 @@ import path from "node:path";
 import { test as base, expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-const MOCK_URL = "http://localhost:4010";
+const MOCK_URL = `http://localhost:${process.env.MOCK_GITHUB_PORT ?? 4010}`;
 const SHOT_DIR = path.resolve(__dirname, "../../../docs/e2e-test");
 
 export async function login(page: Page) {

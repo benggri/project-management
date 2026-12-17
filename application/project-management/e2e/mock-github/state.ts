@@ -238,7 +238,7 @@ export class RepoState {
       body: item.body,
       state: item.state,
       merged_at: item.mergedAt,
-      base: { ref: item.base },
+      base: { ref: item.base, repo: { full_name: this.full } },
       head: { ref: item.head, sha: this.branches.get(item.head) ?? "", repo: { full_name: this.full } },
       user: { login: item.user },
       labels: item.labels.map((name) => ({ name })),

@@ -7,7 +7,7 @@ export function PipelineCards({ summary: s }: { summary: Summary }) {
     {
       label: "REQ",
       value: `${s.req}`,
-      note: ["상위 요구", `검토 중 ${s.reqDraft}`, ...(s.reqRejected > 0 ? [`반려 ${s.reqRejected}`] : [])].join(" · "),
+      note: ["상위 요구", ...(s.reqDraft > 0 ? [`검토 중 ${s.reqDraft}`] : []), ...(s.reqRejected > 0 ? [`반려 ${s.reqRejected}`] : [])].join(" · "),
     },
     { label: "요구사항", value: `FR ${s.fr} · NFR ${s.nfr}`, note: "기능·비기능" },
     { label: "승인", value: `${s.approved}/${s.fr + s.nfr}`, note: "승인된 요구사항" },
