@@ -2,7 +2,7 @@
 
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { OnChangeFn, SortingState } from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import { APPROVAL_LABEL, TAG_LABEL, failedLabel } from "@/components/dashboard/status-labels";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { ProgressMeter } from "@/components/shared/progress-meter";
@@ -40,6 +40,9 @@ const APPROVAL_ITEMS = [
 ];
 
 const ROW_HEIGHT = 64;
+
+const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
+  (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
 const COLUMNS: DataGridColumnDef<TraceView>[] = [
   {
@@ -104,6 +107,7 @@ const COLUMNS: DataGridColumnDef<TraceView>[] = [
     sortUndefined: "last",
     sortDescFirst: false,
     accessorFn: (v) => traceMetric(v, "tasks"),
+    sortFn: (a, b) => metricDiff(a.original, b.original, "tasks") || compareTraceId(a.original, b.original),
     cell: ({ row: { original: v } }) => <ProgressMeter value={v.tasks.done} max={v.tasks.total} label="Task 진행" />,
   },
   {
@@ -114,6 +118,7 @@ const COLUMNS: DataGridColumnDef<TraceView>[] = [
     sortUndefined: "last",
     sortDescFirst: false,
     accessorFn: (v) => traceMetric(v, "tests"),
+    sortFn: (a, b) => metricDiff(a.original, b.original, "tests") || compareTraceId(a.original, b.original),
     cell: ({ row: { original: v } }) => {
       const f = failedLabel(v.tests.failed);
       return (
@@ -135,23 +140,27 @@ const COLUMNS: DataGridColumnDef<TraceView>[] = [
     header: "배포",
     enableSorting: false,
     accessorFn: (v) => v.releases.length,
-    cell: ({ row: { original: v } }) =>
-      v.releases.length
-        ? v.releases.map((r, i) => {
-            const t = r.tagState ? TAG_LABEL[r.tagState] : null;
-            return (
-              <div key={`${r.id}:${i}`} className="flex flex-wrap items-center gap-2">
-                <span>{r.id}</span>
-                {r.tag ? <code>{r.tag}</code> : null}
-                {t ? (
-                  <StatusBadge tone={t.tone} icon={t.icon}>
-                    {t.label}
-                  </StatusBadge>
-                ) : null}
-              </div>
-            );
-          })
-        : "-",
+    cell: ({ row: { original: v } }) => {
+      if (v.releases.length === 0) return "-";
+      const [r, ...rest] = v.releases;
+      const t = r.tagState ? TAG_LABEL[r.tagState] : null;
+      const full = v.releases.map((x) => [x.id, x.tag].filter(Boolean).join(" ")).join(", ");
+      return (
+        <div className="relative">
+          <div title={full} aria-hidden className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
+            <span className="truncate">{r.id}</span>
+            {r.tag ? <code className="shrink-0">{r.tag}</code> : null}
+            {t ? (
+              <StatusBadge tone={t.tone} icon={t.icon}>
+                {t.label}
+              </StatusBadge>
+            ) : null}
+            {rest.length ? <span className="shrink-0 text-muted-foreground">+{rest.length}</span> : null}
+          </div>
+          <span className="sr-only">{full}</span>
+        </div>
+      );
+    },
   },
 ];
 
@@ -167,13 +176,6 @@ export function TraceExplorer({
   onFilterChange: (f: TraceFilter) => void;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
-
-  // The grid cycles asc -> desc -> none; keep a sort always applied by returning to asc instead.
-  const onSortingChange: OnChangeFn<SortingState> = (updater) =>
-    setSorting((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      return next.length || !prev.length ? next : [{ id: prev[0].id, desc: false }];
-    });
 
   const shown = useMemo(() => filterTraces(views, filter), [views, filter]);
   const active = isFilterActive(filter);
@@ -266,7 +268,8 @@ export function TraceExplorer({
               columns={COLUMNS}
               getRowId={getRowId}
               sorting={sorting}
-              onSortingChange={onSortingChange}
+              onSortingChange={setSorting}
+              labelledBy="trace-heading"
               rowHeight={ROW_HEIGHT}
             />
           )}

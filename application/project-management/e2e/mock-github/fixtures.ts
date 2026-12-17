@@ -71,6 +71,10 @@ export const ACME_APP_DOCS: Record<string, string> = {
     ],
     "# 1.2.0 릴리스",
   ),
+  "docs/releases/RELEASE-2026-12-15.md": doc(
+    ["type: release", "x-pm-status: planned", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],
+    "# 1.3.0 릴리스",
+  ),
   "docs/broken-note.md": "---\ntype: task\nx-pm-status: [unclosed\n---\n# 깨진 문서\n",
 };
 

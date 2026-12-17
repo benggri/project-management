@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { flexRender, type OnChangeFn, type RowData, type SortingState } from "@tanstack/react-table";
 import {
   getCoreRowModel,
@@ -45,9 +45,10 @@ export interface DataGridProps<T extends RowData> {
   sorting: SortingState;
   onSortingChange: OnChangeFn<SortingState>;
   rowHeight?: number;
-  toolbarEnd?: ReactNode;
+  labelledBy?: string;
 }
 
+const COLUMN_ROLE_DESCRIPTION = "이동 가능한 열";
 const OVERSCAN = 8;
 const VIEWPORT_HEIGHT = 640;
 
@@ -81,6 +82,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
     disabled: pinned,
+    attributes: { roleDescription: COLUMN_ROLE_DESCRIPTION },
   });
   const style: CSSProperties = {
     width: header.getSize(),
@@ -139,7 +141,7 @@ export function DataGrid<T extends RowData>({
   sorting,
   onSortingChange,
   rowHeight = 44,
-  toolbarEnd,
+  labelledBy,
 }: DataGridProps<T>) {
   const defaults = columnIds(columns);
   const announcements = useMemo(() => {
@@ -149,12 +151,19 @@ export function DataGrid<T extends RowData>({
   }, [columns, defaults.join("\u0000")]);
   const { order, setOrder, reset, isDefault } = useColumnOrder(gridId, defaults);
 
+  // The grid cycles asc -> desc -> none; keep a sort always applied by returning to asc instead.
+  const alwaysSorted: OnChangeFn<SortingState> = (updater) => {
+    const next = typeof updater === "function" ? updater(sorting) : updater;
+    onSortingChange(next.length || !sorting.length ? next : [{ id: sorting[0].id, desc: false }]);
+  };
+
   const table = useLegacyTable<T>({
     data,
     columns,
     getRowId,
     state: { sorting, columnOrder: order },
-    onSortingChange,
+    onSortingChange: alwaysSorted,
+    enableMultiSort: false,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
@@ -191,9 +200,18 @@ export function DataGrid<T extends RowData>({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm text-muted-foreground">{toolbarEnd}</div>
-        <Button type="button" variant="outline" size="sm" onClick={reset} disabled={isDefault}>
+      <div className="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`${label} 열 순서 초기화`}
+          onClick={() => {
+            reset();
+            scrollRef.current?.focus();
+          }}
+          disabled={isDefault}
+        >
           열 순서 초기화
         </Button>
       </div>
@@ -213,7 +231,7 @@ export function DataGrid<T extends RowData>({
           accessibility={{ announcements, screenReaderInstructions }}
         >
           <table
-            aria-label={label}
+            aria-labelledby={labelledBy}
             aria-rowcount={data.length + 1}
             className="w-full table-fixed caption-bottom text-sm"
             style={{ minWidth: tableWidth }}

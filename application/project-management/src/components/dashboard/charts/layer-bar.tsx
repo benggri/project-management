@@ -28,7 +28,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
       legend={<SeriesLegend items={series} />}
     >
       <ChartContainer config={{}} className="aspect-auto h-full w-full">
-        <BarChart data={rows}>
+        <BarChart accessibilityLayer={false} data={rows}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="layer" tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} width={28} tickLine={false} axisLine={false} />

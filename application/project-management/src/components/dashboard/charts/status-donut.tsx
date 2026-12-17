@@ -24,7 +24,7 @@ export function StatusDonut({
       legend={<SeriesLegend items={items} />}
     >
       <ChartContainer config={{}} className="aspect-auto h-full w-full">
-        <PieChart>
+        <PieChart accessibilityLayer={false}>
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Pie data={items} dataKey="value" nameKey="label" innerRadius="55%" outerRadius="85%" strokeWidth={1} isAnimationActive={false}>
             {items.map((s) => (

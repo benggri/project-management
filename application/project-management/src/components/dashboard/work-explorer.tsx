@@ -2,8 +2,8 @@
 
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { OnChangeFn, SortingState } from "@tanstack/react-table";
-import { LAYER_LABEL, STATUS_LABEL } from "@/components/dashboard/status-labels";
+import type { SortingState } from "@tanstack/react-table";
+import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { StateMessage } from "@/components/shared/state-message";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -19,6 +19,7 @@ import {
 import {
   EMPTY_WORK_FILTER,
   WORK_STATUS_ORDER,
+  compareWorkId,
   compareWorkStatus,
   compareWorkType,
   filterWork,
@@ -55,8 +56,7 @@ const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
     header: "작업",
     accessorFn: (v) => v,
     sortDescFirst: false,
-    sortFn: (a, b) =>
-      (a.original.id ?? a.original.path).localeCompare(b.original.id ?? b.original.path, "ko", { numeric: true }),
+    sortFn: (a, b) => compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
       <div className="line-clamp-2 whitespace-normal">
         {v.id ? <span className="font-semibold">{v.id}</span> : null} {v.title}
@@ -70,7 +70,7 @@ const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
     header: "유형",
     accessorFn: (v) => v.type,
     sortDescFirst: false,
-    sortFn: (a, b) => compareWorkType(a.original.type, b.original.type),
+    sortFn: (a, b) => compareWorkType(a.original.type, b.original.type) || compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => TYPE_LABEL[v.type],
   },
   {
@@ -78,14 +78,12 @@ const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
     size: 130,
     meta: { label: "상태" },
     header: "상태",
-    accessorFn: (v) => v.status,
+    accessorFn: (v) => v.status ?? undefined,
+    sortUndefined: "last",
     sortDescFirst: false,
-    sortFn: (a, b) => compareWorkStatus(a.original.status, b.original.status),
+    sortFn: (a, b) => compareWorkStatus(a.original.status, b.original.status) || compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => {
-      const s = STATUS_LABEL[v.status ?? "none"] ?? {
-        ...STATUS_LABEL.none,
-        label: v.status,
-      };
+      const s = statusLabel(v.status ?? "none") ?? { ...STATUS_LABEL.none, label: v.status };
       return (
         <StatusBadge tone={s.tone} icon={s.icon}>
           {s.label}
@@ -145,13 +143,6 @@ const getRowId = (v: WorkItemView) => v.key;
 export function WorkExplorer({ items }: { items: WorkItemView[] }) {
   const [filter, setFilter] = useState<WorkFilter>(EMPTY_WORK_FILTER);
   const [sorting, setSorting] = useState<SortingState>([{ id: "work", desc: false }]);
-
-  // The grid cycles asc -> desc -> none; keep a sort always applied by returning to asc instead.
-  const onSortingChange: OnChangeFn<SortingState> = (updater) =>
-    setSorting((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      return next.length || !prev.length ? next : [{ id: prev[0].id, desc: false }];
-    });
 
   const shown = useMemo(() => filterWork(items, filter), [items, filter]);
   const active = filter.query !== "" || filter.type !== "all" || filter.status !== "all";
@@ -236,7 +227,8 @@ export function WorkExplorer({ items }: { items: WorkItemView[] }) {
               columns={COLUMNS}
               getRowId={getRowId}
               sorting={sorting}
-              onSortingChange={onSortingChange}
+              onSortingChange={setSorting}
+              labelledBy="work-heading"
               rowHeight={ROW_HEIGHT}
             />
           )}

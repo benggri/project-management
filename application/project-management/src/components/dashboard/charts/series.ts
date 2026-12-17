@@ -1,4 +1,4 @@
-import { STATUS_LABEL } from "@/components/dashboard/status-labels";
+import { STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import type { Tone } from "@/components/shared/status-badge";
 
 const TONE_COLOR: Record<Tone, { fill: string }> = {
@@ -21,7 +21,7 @@ export interface Series {
 }
 
 export function seriesOf(key: string): Series {
-  const status = STATUS_LABEL[key] ?? STATUS_LABEL.none;
+  const status = statusLabel(key) ?? STATUS_LABEL.none;
   const { fill } = TONE_COLOR[status.tone];
   const dimmed = DIMMED.has(key);
   // 60% 불투명도만으로는 3:1 대비가 안 되므로 흐린 계열은 원색 윤곽선을 더한다. 나머지는 카드색 구분선.

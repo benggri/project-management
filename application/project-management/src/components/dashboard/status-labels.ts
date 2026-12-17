@@ -64,6 +64,9 @@ export const STATUS_LABEL: Record<string, StatusLabel> = {
   none: { label: "상태 없음", tone: "neutral", icon: CircleHelp },
 };
 
+export const statusLabel = (status: string | null): StatusLabel | undefined =>
+  status !== null && Object.hasOwn(STATUS_LABEL, status) ? STATUS_LABEL[status] : undefined;
+
 export const LAYER_LABEL: Record<string, string> = {
   frontend: "Frontend",
   bff: "BFF",
