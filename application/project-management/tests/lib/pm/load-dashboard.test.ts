@@ -23,6 +23,7 @@ function fake(permission: Permission | null, snapshotDocs = docs): VcsClient {
     listMembers: vi.fn(async () => [{ login: "kim", avatarUrl: "a", permission: "write" as const }]),
     readDocs: vi.fn(async () => ({ commitSha: "x", docs: snapshotDocs, truncated: false })),
     tagExists: vi.fn(async () => true),
+    listCommitDates: vi.fn(async () => ({ dates: [], truncated: false })),
   };
 }
 
@@ -51,6 +52,14 @@ describe("loadDashboard", () => {
     expect(r.commitSha).toBe("x");
     expect(Number.isNaN(Date.parse(r.fetchedAt))).toBe(false);
     expect(new Date(r.fetchedAt).toISOString()).toBe(r.fetchedAt);
+  });
+
+  it("includes chart aggregates and work items", async () => {
+    const r = await loadDashboard(fake("read"), ref);
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.charts.requirementStatus.find((c) => c.key === "approved")?.count).toBe(1);
+    expect(r.charts.tasksByLayer).toEqual([]);
+    expect(r.work).toEqual([]);
   });
 
   it("members reconciled for write permission", async () => {

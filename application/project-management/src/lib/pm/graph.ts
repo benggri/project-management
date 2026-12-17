@@ -57,7 +57,7 @@ function linkValues(doc: ParsedDoc, field: string): string[] {
 }
 
 // 그래프에 존재하는 링크 대상 경로만 반환한다.
-function resolved(g: DocGraph, doc: ParsedDoc, field: string): string[] {
+export function resolvedLinks(g: DocGraph, doc: ParsedDoc, field: string): string[] {
   return linkValues(doc, field).flatMap((link) => {
     const p = resolveLink(doc.path, link);
     return p !== null && g.byPath.has(p) ? [p] : [];
@@ -123,7 +123,7 @@ export function buildTraceRows(
   const linkedTo = new Map<string, ParsedDoc[]>();
   for (const d of g.docs) {
     if (d.type !== "task" && d.type !== "test" && d.type !== "release") continue;
-    for (const p of new Set(resolved(g, d, "x-pm-requirements"))) {
+    for (const p of new Set(resolvedLinks(g, d, "x-pm-requirements"))) {
       linkedTo.set(p, [...(linkedTo.get(p) ?? []), d]);
     }
   }
@@ -132,7 +132,7 @@ export function buildTraceRows(
     const linked = linkedTo.get(requirement.path) ?? [];
     const tasks = linked.filter((d) => d.type === "task");
     const tests = linked.filter((d) => d.type === "test");
-    const reqPath = resolved(g, requirement, "x-pm-requirement")[0];
+    const reqPath = resolvedLinks(g, requirement, "x-pm-requirement")[0];
     return {
       requirement,
       req: reqPath ? (g.byPath.get(reqPath) ?? null) : null,

@@ -6,6 +6,7 @@ import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs
 
 const MAX_REPO_PAGES = 5;
 const MAX_MEMBER_PAGES = 50;
+const MAX_COMMIT_PAGES = 3;
 
 interface GhRepo {
   name: string;
@@ -20,6 +21,10 @@ interface GhCollaborator {
   login: string;
   avatar_url: string;
   permissions?: Parameters<typeof toPermission>[0];
+}
+
+interface GhCommit {
+  commit: { committer?: { date?: string } | null };
 }
 
 const seg = encodeURIComponent;
@@ -102,6 +107,19 @@ export function createGithubClient(token: string): VcsClient {
     },
 
     readDocs: (repo, branch) => readDocs(token, repo, branch),
+
+    async listCommitDates(repo, branch, path, since) {
+      const query = `sha=${seg(branch)}&path=${seg(path)}&since=${seg(since.toISOString())}&per_page=100`;
+      const dates: string[] = [];
+      let next: string | null = `${repoPath(repo)}/commits?${query}`;
+      for (let page = 0; next && page < MAX_COMMIT_PAGES; page++) {
+        const res: Awaited<ReturnType<typeof githubFetch<GhCommit[]>>> = await githubFetch<GhCommit[]>(token, next);
+        if (!res.data) throw new Error(`GitHub resource not found: ${next}`);
+        for (const c of res.data) if (c.commit.committer?.date) dates.push(c.commit.committer.date);
+        next = nextPath(res.link);
+      }
+      return { dates, truncated: next !== null };
+    },
 
     async tagExists(repo, tag) {
       const encoded = tag.split("/").map(seg).join("/");

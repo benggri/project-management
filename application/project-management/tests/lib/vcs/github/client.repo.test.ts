@@ -163,3 +163,38 @@ describe("github client: repository, members, tags", () => {
     expect(await createGithubClient("t-tag-409").tagExists(repo, "v1")).toBe(false);
   });
 });
+
+describe("github client: listCommitDates", () => {
+  const since = new Date("2026-11-17T15:00:00.000Z");
+  const handler = (pages: number, seen: string[]) =>
+    http.get(`${API}/repos/o/r/commits`, ({ request }) => {
+      const u = new URL(request.url);
+      const page = Number(u.searchParams.get("page") ?? "1");
+      seen.push(`${u.searchParams.get("sha")}|${u.searchParams.get("path")}|${u.searchParams.get("since")}|${u.searchParams.get("per_page")}`);
+      return HttpResponse.json([{ commit: { committer: { date: `2026-12-0${page}T00:00:00Z` } } }], {
+        headers:
+          page < pages
+            ? { Link: `<${API}/repos/o/r/commits?sha=main&path=docs&page=${page + 1}>; rel="next"` }
+            : {},
+      });
+    });
+
+  it("returns committer dates from one page", async () => {
+    const seen: string[] = [];
+    server.use(handler(1, seen));
+    expect(await createGithubClient("t-cd1").listCommitDates({ owner: "o", name: "r" }, "main", "docs", since)).toEqual({
+      dates: ["2026-12-01T00:00:00Z"],
+      truncated: false,
+    });
+    expect(seen).toEqual(["main|docs|2026-11-17T15:00:00.000Z|100"]);
+  });
+
+  it("follows next up to 3 pages and flags truncation", async () => {
+    const seen: string[] = [];
+    server.use(handler(10, seen));
+    const r = await createGithubClient("t-cd3").listCommitDates({ owner: "o", name: "r" }, "main", "docs", since);
+    expect(seen).toHaveLength(3);
+    expect(r.dates).toHaveLength(3);
+    expect(r.truncated).toBe(true);
+  });
+});

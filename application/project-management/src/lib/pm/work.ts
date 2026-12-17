@@ -1,0 +1,60 @@
+import { resolvedLinks, type DocGraph } from "@/lib/pm/graph";
+import type { ParsedDoc } from "@/lib/pm/okf";
+
+export type WorkType = "epic" | "story" | "task" | "ops-task" | "bug";
+export const WORK_STATUS_ORDER = ["todo", "open", "in-progress", "review", "testing", "done", "closed"] as const;
+
+export interface WorkItemView {
+  key: string;
+  id: string | null;
+  title: string;
+  path: string;
+  type: WorkType;
+  status: string | null;
+  assignee: string | null;
+  layer: string | null;
+  epic: string | null;
+  story: string | null;
+  requirementCount: number;
+}
+
+const WORK_TYPES: readonly string[] = ["epic", "story", "task", "ops-task", "bug"];
+
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+const label = (d: ParsedDoc) => d.id ?? d.path;
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
+function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
+  const dir = folderOf(doc.path);
+  const tasks = g.docs.filter((d) => d.type === "task" && d.path.startsWith(dir));
+  if (tasks.length === 0) return null;
+  if (tasks.every((t) => t.status === "done")) return "done";
+  if (tasks.every((t) => t.status === "todo")) return "todo";
+  return "in-progress";
+}
+
+export function buildWorkItems(g: DocGraph): WorkItemView[] {
+  return g.docs
+    .filter((d) => WORK_TYPES.includes(d.type))
+    .map((d) => {
+      let story: string | null = null;
+      let epic: string | null = null;
+      for (let p = g.parentOf(d.path); p; p = g.parentOf(p.path)) {
+        if (p.type === "story" && story === null) story = label(p);
+        else if (p.type === "epic" && epic === null) epic = label(p);
+      }
+      return {
+        key: d.path,
+        id: d.id,
+        title: d.title ?? d.id ?? d.path,
+        path: d.path,
+        type: d.type as WorkType,
+        status: d.type === "epic" || d.type === "story" ? rolledUpStatus(g, d) : d.status,
+        assignee: str(d.fields["x-pm-assignee"]),
+        layer: str(d.fields["x-pm-layer"]),
+        epic,
+        story,
+        requirementCount: resolvedLinks(g, d, "x-pm-requirements").length,
+      };
+    });
+}

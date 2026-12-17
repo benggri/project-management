@@ -51,6 +51,8 @@ export interface VcsClient {
   listMembers(repo: RepoRef): Promise<Member[]>;
   readDocs(repo: RepoRef, branch: string): Promise<DocsSnapshot>;
   tagExists(repo: RepoRef, tag: string): Promise<boolean>;
+  // 커밋 시각(ISO) 목록. 최대 300건까지만 읽고 더 있으면 truncated.
+  listCommitDates(repo: RepoRef, branch: string, path: string, since: Date): Promise<{ dates: string[]; truncated: boolean }>;
 }
 
 export interface OAuthProvider {
