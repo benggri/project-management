@@ -1,6 +1,7 @@
 import { githubApiUrl } from "@/lib/env";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { githubFetch } from "@/lib/vcs/github/http";
+import { commitFiles, createBranch, ensureLabels, getBranchHead, readFile } from "@/lib/vcs/github/write";
 import { toPermission } from "@/lib/vcs/github/permission";
 import type { Member, RepoRef, RepoSummary, VcsClient, VcsUser } from "@/lib/vcs/types";
 
@@ -120,6 +121,12 @@ export function createGithubClient(token: string): VcsClient {
       }
       return { dates, truncated: next !== null };
     },
+
+    getBranchHead: (repo, branch) => getBranchHead(token, repo, branch),
+    readFile: (repo, ref, path) => readFile(token, repo, ref, path),
+    createBranch: (repo, name, fromSha) => createBranch(token, repo, name, fromSha),
+    commitFiles: (repo, branch, input) => commitFiles(token, repo, branch, input),
+    ensureLabels: (repo, labels) => ensureLabels(token, repo, labels),
 
     async tagExists(repo, tag) {
       const encoded = tag.split("/").map(seg).join("/");

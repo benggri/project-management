@@ -35,7 +35,7 @@ function remember(key: string, entry: CacheEntry) {
 export async function githubFetch<T>(
   token: string,
   path: string,
-  init?: { method?: string; body?: unknown },
+  init?: { method?: string; body?: unknown; allowStatus?: number[] },
 ): Promise<{ status: number; data: T | null; link: string | null }> {
   const method = init?.method ?? "GET";
   const isGet = method === "GET";
@@ -57,6 +57,10 @@ export async function githubFetch<T>(
   if (res.status === 304 && cached) {
     remember(key, cached);
     return { status: 200, data: cached.data as T, link: cached.link };
+  }
+  if (init?.allowStatus?.includes(res.status)) {
+    const data = (await res.json().catch(() => null)) as T | null;
+    return { status: res.status, data, link: null };
   }
   if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
   if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");

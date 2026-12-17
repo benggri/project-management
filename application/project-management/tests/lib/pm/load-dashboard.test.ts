@@ -24,6 +24,11 @@ function fake(permission: Permission | null, snapshotDocs = docs): VcsClient {
     readDocs: vi.fn(async () => ({ commitSha: "x", docs: snapshotDocs, truncated: false })),
     tagExists: vi.fn(async () => true),
     listCommitDates: vi.fn(async () => ({ dates: [], truncated: false })),
+    getBranchHead: vi.fn(),
+    readFile: vi.fn(),
+    createBranch: vi.fn(),
+    commitFiles: vi.fn(),
+    ensureLabels: vi.fn(),
   };
 }
 
