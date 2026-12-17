@@ -269,12 +269,13 @@ export interface MockWriteState {
   viewer: WriteLogin;
   protectMerge: boolean;
   conflictNextCommit: boolean;
+  conflictBranch: string | null;
 }
 
 export function createWriteState(): MockWriteState {
   const repo = new RepoState(WRITE_REPO);
   repo.seedMain(buildWriteDocs());
-  return { repo, viewer: "alice", protectMerge: false, conflictNextCommit: false };
+  return { repo, viewer: "alice", protectMerge: false, conflictNextCommit: false, conflictBranch: null };
 }
 
 export const permissionsOf = (login: string) =>

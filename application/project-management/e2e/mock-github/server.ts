@@ -15,7 +15,7 @@ const REPOS: Record<string, { status: number; docs?: Record<string, string> | nu
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
   "acme/empty": { status: 200, docs: null },
   "acme/large": { status: 200, docs: buildLargeDocs() },
-  [WRITE_REPO]: { status: 200, docs: {} },
+  [WRITE_REPO]: { status: 200 },
   "acme/secret": { status: 404 },
   "acme/forbidden": { status: 403 },
 };
@@ -79,18 +79,18 @@ function repoJson(full: string) {
 
 
 interface ReqBody {
-  ref: string;
-  sha: string;
+  ref?: string;
+  sha?: string;
   message?: string;
   tree?: string | { path: string; sha?: string | null; content?: string }[];
   parents?: string[];
   base_tree?: string;
-  name: string;
+  name?: string;
   color?: string;
   labels?: string[];
-  head: string;
-  base: string;
-  title: string;
+  head?: string;
+  base?: string;
+  title?: string;
   body?: string;
   state?: string;
   state_reason?: string;
@@ -180,8 +180,8 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
     const body = await readJson();
     const name = String(body.ref ?? "").replace(/^refs\/heads\//, "");
     if (r.branches.has(name)) return json(res, 422, { message: "Reference already exists" });
-    if (!r.commits.has(body.sha)) return json(res, 422, { message: "Object does not exist" });
-    r.branches.set(name, body.sha);
+    if (!r.commits.has(body.sha ?? "")) return json(res, 422, { message: "Object does not exist" });
+    r.branches.set(name, body.sha as string);
     return json(res, 201, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
   }
   if (rest.startsWith("/git/refs/heads/") && (method === "PATCH" || method === "DELETE")) {
@@ -194,8 +194,8 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
       return res.end();
     }
     const body = await readJson();
-    if (!r.commits.has(body.sha)) return json(res, 422, { message: "Object does not exist" });
-    r.branches.set(name, body.sha);
+    if (!r.commits.has(body.sha ?? "")) return json(res, 422, { message: "Object does not exist" });
+    r.branches.set(name, body.sha as string);
     return json(res, 200, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
   }
 
@@ -238,11 +238,16 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
     const ref = url.searchParams.get("ref") ?? "main";
     let sha = r.resolve(ref);
     if (!sha) return notFound();
-    if (write.conflictNextCommit) {
-      // 앱이 읽은 뒤 다른 사람이 먼저 같은 파일을 바꾼 상황을 만든다. 한 번만 일어난다.
-      const branch = [...r.branches].find(([, s]) => s === sha)?.[0];
+    // commitFiles는 브랜치 head SHA로 읽는다. 이름으로 읽는 요청은 탐지 대상이 아니다.
+    if (write.conflictNextCommit && !r.branches.has(ref)) {
+      // 같은 head를 공유하면 기본 브랜치가 아닌 브랜치가 커밋 대상이다.
+      const matches = [...r.branches].filter(([, s]) => s === sha).map(([n]) => n);
+      const branch = write.conflictBranch
+        ? matches.find((n) => n === write.conflictBranch)
+        : (matches.find((n) => n !== "main") ?? matches[0]);
       if (branch) {
         write.conflictNextCommit = false;
+        write.conflictBranch = null;
         const current = r.readFile(sha, path);
         sha = r.commitChanges(branch, "concurrent edit", {
           [path]: `${current?.content ?? "---\ntype: requirement\n---\n"}\n<!-- 다른 사람의 수정 -->\n`,
@@ -257,8 +262,8 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
   if (rest === "/labels" && method === "POST") {
     if (!canPush) return forbidden();
     const body = await readJson();
-    if (r.labels.has(body.name)) return json(res, 422, { message: "already_exists" });
-    r.labels.add(body.name);
+    if (r.labels.has(body.name ?? "")) return json(res, 422, { message: "already_exists" });
+    r.labels.add(body.name as string);
     return json(res, 201, { name: body.name, color: body.color });
   }
   if (rest.startsWith("/labels/") && method === "GET") {
@@ -278,7 +283,7 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
   if (rest === "/pulls" && method === "POST") {
     if (!canPush) return forbidden();
     const body = await readJson();
-    if (!r.branches.has(body.head) || !r.branches.has(body.base)) {
+    if (!r.branches.has(body.head ?? "") || !r.branches.has(body.base ?? "")) {
       return json(res, 422, { message: "Validation Failed" });
     }
     const item = r.newItem("pull", write.viewer, { title: body.title, body: body.body ?? "", head: body.head, base: body.base });
@@ -343,6 +348,7 @@ async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: U
     if (!item) return notFound();
     if (method === "GET") return json(res, 200, r.issueJson(item));
     if (method === "PATCH") {
+      if (!canPush) return forbidden();
       const body = await readJson();
       if (typeof body.title === "string") item.title = body.title;
       if (typeof body.body === "string") item.body = body.body;
@@ -391,7 +397,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { viewer: next });
   }
   if (method === "POST" && path === "/__mock/conflict-next-commit") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { branch?: string };
     write.conflictNextCommit = true;
+    write.conflictBranch = body.branch ?? null;
     return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/protect-merge") {
