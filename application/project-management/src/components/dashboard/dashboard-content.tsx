@@ -1,10 +1,21 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/shared/ui";
+import Link from "next/link";
+import { FolderOpen, Lock, ShieldX } from "lucide-react";
 import { MembersPanel } from "@/components/dashboard/members-panel";
-import { SummaryBar } from "@/components/dashboard/summary-bar";
-import { TraceTable } from "@/components/dashboard/trace-table";
+import { PipelineCards } from "@/components/dashboard/pipeline-cards";
+import { RepoMeta } from "@/components/dashboard/repo-meta";
+import { TraceExplorer } from "@/components/dashboard/trace-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
+import { StateMessage } from "@/components/shared/state-message";
+import { Button, Separator } from "@/components/shared/ui";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
+import { attention, toTraceViews } from "@/lib/pm/view";
 import { withVcs } from "@/lib/with-vcs";
+
+const backToList = (
+  <Button render={<Link href="/repos" />} nativeButton={false} variant="outline">
+    저장소 목록으로
+  </Button>
+);
 
 export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -12,41 +23,55 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
 
   if (result.kind === "no-access") {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>접근 권한 없음</AlertTitle>
-        <AlertDescription>이 저장소에 접근할 권한이 없습니다.</AlertDescription>
-      </Alert>
+      <StateMessage
+        icon={Lock}
+        tone="danger"
+        title="접근 권한 없음"
+        description="이 저장소에 접근할 권한이 없습니다."
+        action={backToList}
+      />
     );
   }
   if (result.kind === "forbidden") {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>접근이 거부되었습니다</AlertTitle>
-        <AlertDescription>
-          조직의 OAuth App 접근 제한 또는 SSO 승인이 필요할 수 있습니다. 조직 관리자에게 OAuth App 승인을 요청하거나
-          SSO 인증을 완료한 뒤 다시 시도하세요.
-        </AlertDescription>
-      </Alert>
+      <StateMessage
+        icon={ShieldX}
+        tone="danger"
+        title="접근이 거부되었습니다"
+        description="조직의 OAuth App 접근 제한 또는 SSO 승인이 필요할 수 있습니다. 조직 관리자에게 OAuth App 승인을 요청하거나 SSO 인증을 완료한 뒤 다시 시도하세요."
+        action={backToList}
+      />
     );
   }
   if (result.kind === "empty") {
     return (
-      <Alert>
-        <AlertTitle>docs/ 골격이 없습니다</AlertTitle>
-        <AlertDescription>
-          {result.repo.fullName}에 docs/ 폴더가 없거나 비어 있습니다. index.md, members.md, requirements/ 등
-          골격을 만든 뒤 다시 확인하세요.
-        </AlertDescription>
-      </Alert>
+      <StateMessage
+        icon={FolderOpen}
+        title="docs/ 골격이 없습니다"
+        description={`${result.repo.fullName}에 docs/ 폴더가 없거나 비어 있습니다. index.md, members.md, requirements/ 등 골격을 만든 뒤 다시 확인하세요.`}
+        action={backToList}
+      />
     );
   }
+  const views = toTraceViews(result.rows);
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">{result.repo.fullName}</h1>
-      <SummaryBar summary={result.summary} />
-      <TraceTable rows={result.rows} />
+      <RepoMeta
+        fullName={result.repo.fullName}
+        isPrivate={result.repo.private}
+        defaultBranch={result.repo.defaultBranch}
+        commitSha={result.commitSha}
+        fetchedAt={result.fetchedAt}
+      />
+      <PipelineCards summary={result.summary} />
+      <TraceExplorer
+        views={views}
+        attention={attention(result.summary, views, result.warnings.length, result.truncated)}
+        memberCount={result.members ? result.members.length : null}
+      />
+      <Separator />
       <WarningsPanel warnings={result.warnings} truncated={result.truncated} />
-      {result.members ? <MembersPanel members={result.members} /> : null}
+      <MembersPanel members={result.members} />
     </div>
   );
 }

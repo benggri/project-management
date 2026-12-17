@@ -1,4 +1,7 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/shared/ui";
+import { TriangleAlert, CircleCheck, ChevronDown } from "lucide-react";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/shared/ui";
+import { warningsDefaultOpen } from "@/lib/pm/view";
 
 export function WarningsPanel({
   warnings,
@@ -7,20 +10,44 @@ export function WarningsPanel({
   warnings: { path: string; message: string }[];
   truncated: boolean;
 }) {
-  if (warnings.length === 0 && !truncated) return null;
+  const count = warnings.length;
   return (
-    <Alert>
-      <AlertTitle>경고 {warnings.length + (truncated ? 1 : 0)}건</AlertTitle>
-      <AlertDescription>
-        <ul className="list-disc pl-5">
-          {truncated ? <li>문서 목록이 너무 커서 일부만 읽었습니다. 결과가 불완전할 수 있습니다.</li> : null}
-          {warnings.map((w, i) => (
-            <li key={i}>
-              <code>{w.path}</code>: {w.message}
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
+    <section id="warnings" aria-labelledby="warnings-heading" className="flex scroll-mt-14 flex-col gap-3">
+      <h2 id="warnings-heading" className="text-lg font-semibold">
+        경고
+      </h2>
+      {truncated ? (
+        <Alert>
+          <TriangleAlert aria-hidden />
+          <AlertDescription>문서 목록이 너무 커서 일부만 읽었습니다. 결과가 불완전할 수 있습니다.</AlertDescription>
+        </Alert>
+      ) : null}
+      {count === 0 ? (
+        truncated ? null : (
+          <p>
+            <StatusBadge tone="success" icon={CircleCheck}>
+              경고 없음
+            </StatusBadge>
+          </p>
+        )
+      ) : (
+        <Collapsible defaultOpen={warningsDefaultOpen(count)}>
+          <CollapsibleTrigger className="flex items-center gap-1 rounded text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            경고 {count}건
+            <ChevronDown className="size-4" aria-hidden />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="mt-2 flex flex-col gap-2 text-sm">
+              {warnings.map((w, i) => (
+                <li key={i} className="flex flex-col gap-0.5 rounded-md border p-2">
+                  <code className="break-all text-xs">{w.path}</code>
+                  <span>{w.message}</span>
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </section>
   );
 }

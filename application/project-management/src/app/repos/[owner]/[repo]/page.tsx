@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { DashboardContent } from "@/components/dashboard/dashboard-content";
+import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 
 async function RepoHeader({ params }: Pick<PageProps<"/repos/[owner]/[repo]">, "params">) {
   const { owner, repo } = await params;
@@ -14,7 +15,7 @@ export default function RepoDashboardPage({ params }: PageProps<"/repos/[owner]/
         <RepoHeader params={params} />
       </Suspense>
       <main id="main" className="p-6">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중…</p>}>
+        <Suspense fallback={<DashboardSkeleton />}>
           <DashboardContent params={params} />
         </Suspense>
       </main>

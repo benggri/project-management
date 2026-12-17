@@ -23,17 +23,21 @@ test("03 대시보드에 요약, 추적표, 멤버가 보인다", async ({ page 
   await login(page);
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
-  await expect(page.getByText("REQ 1 → FR 1 / NFR 1 → 승인 1 → Task 2 → 테스트 1/2 통과 → 배포 0")).toBeVisible();
+  const pipeline = page.getByRole("list", { name: "진행 단계" });
+  await expect(pipeline).toContainText("FR 1 · NFR 1");
+  await expect(pipeline).toContainText("1/2 통과");
 
   const row = page.getByRole("row", { name: /^FR-001/ });
-  await expect(row).toContainText("✅ 승인");
+  await expect(row).toContainText("승인");
   await expect(row).toContainText("REQ-001");
   await expect(row).toContainText("1/2");
-  await expect(row).toContainText("1/2 ❌");
-  await expect(row).toContainText("RELEASE-2026-12-01 (v1.2.0 ✔)");
+  await expect(row).toContainText("실패 1");
+  await expect(row).toContainText("RELEASE-2026-12-01");
+  await expect(row).toContainText("v1.2.0");
+  await expect(row).toContainText("태그 확인");
 
   const members = page.locator("section", { has: page.getByRole("heading", { name: "멤버" }) });
-  await expect(members.getByRole("row", { name: /alice.*manager.*admin.*active/ })).toBeVisible();
+  await expect(members.getByRole("row", { name: /alice.*manager.*admin.*활성/ })).toBeVisible();
   await expect(members.getByRole("row", { name: /carol.*qa.*none.*접근 불가/ })).toBeVisible();
   await expect(members.getByRole("row", { name: /dave.*stakeholder.*read.*역할 지정 필요/ })).toBeVisible();
   await shot(page, "03-dashboard-acme-app");
@@ -42,7 +46,8 @@ test("03 대시보드에 요약, 추적표, 멤버가 보인다", async ({ page 
 test("04 깨진 front-matter는 경고로 표시된다", async ({ page }) => {
   await login(page);
   await page.goto("/repos/acme/app");
-  const warnings = page.getByRole("alert").filter({ hasText: /경고 \d+건/ });
+  const warnings = page.locator("#warnings");
+  await expect(warnings).toContainText(/경고 \d+건/);
   await expect(warnings).toContainText("docs/broken-note.md");
   await expect(warnings).toContainText("front-matter 파싱 실패");
   await expect(page.getByRole("row", { name: /^FR-001/ })).toBeVisible();
