@@ -1,3 +1,4 @@
+import { compareIds } from "@/lib/pm/compare";
 import type { Summary, TraceRow } from "@/lib/pm/graph";
 
 export type TagState = "found" | "missing" | "unknown";
@@ -62,7 +63,7 @@ export function filterTraces(views: TraceView[], f: TraceFilter): TraceView[] {
 }
 
 export const compareTraceId = (a: TraceView, b: TraceView): number =>
-  (a.id ?? a.path).localeCompare(b.id ?? b.path, "ko", { numeric: true });
+  compareIds(a.id ?? a.path, b.id ?? b.path);
 
 export function traceMetric(v: TraceView, key: "tasks" | "tests"): number | undefined {
   const { done, total } = key === "tasks" ? v.tasks : { done: v.tests.passed, total: v.tests.total };

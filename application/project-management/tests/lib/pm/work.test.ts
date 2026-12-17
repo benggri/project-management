@@ -64,6 +64,14 @@ describe("buildWorkItems", () => {
     expect(mk(["todo", "done"])).toBe("in-progress");
   });
 
+  it("rolls up status only for epic.md and story.md", () => {
+    const g = buildGraph([
+      parseDocument({ path: "docs/e/EPIC-008-x/EPIC-008.md", content: "---\ntype: epic\n---\n" })!,
+      parseDocument({ path: "docs/e/EPIC-008-x/TASK-80-x.md", content: "---\ntype: task\nx-pm-status: done\n---\n" })!,
+    ]);
+    expect(buildWorkItems(g).find((i) => i.type === "epic")!.status).toBeNull();
+  });
+
   it("counts existing requirement links and string-only fields", () => {
     expect(by("TASK-001")).toMatchObject({ requirementCount: 1, assignee: "kim", layer: "frontend", status: "done" });
     expect(by("TASK-002")).toMatchObject({ requirementCount: 0, assignee: null, layer: null });

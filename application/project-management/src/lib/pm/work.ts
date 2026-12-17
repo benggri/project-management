@@ -1,4 +1,5 @@
 import { resolvedLinks, type DocGraph } from "@/lib/pm/graph";
+import { compareIds } from "@/lib/pm/compare";
 import type { ParsedDoc } from "@/lib/pm/okf";
 
 export type WorkType = "epic" | "story" | "task" | "ops-task" | "bug";
@@ -25,6 +26,8 @@ const label = (d: ParsedDoc) => d.id ?? d.path;
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 
 function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
+  const base = doc.path.slice(doc.path.lastIndexOf("/") + 1);
+  if (base !== "epic.md" && base !== "story.md") return null;
   const dir = folderOf(doc.path);
   const tasks = g.docs.filter((d) => d.type === "task" && d.path.startsWith(dir));
   if (tasks.length === 0) return null;
@@ -91,3 +94,6 @@ const TYPE_ORDER: readonly WorkType[] = ["epic", "story", "task", "ops-task", "b
 export function compareWorkType(a: WorkType, b: WorkType): number {
   return TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b);
 }
+
+export const compareWorkId = (a: WorkItemView, b: WorkItemView): number =>
+  compareIds(a.id ?? a.path, b.id ?? b.path);
