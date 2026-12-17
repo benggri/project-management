@@ -23,6 +23,8 @@ export type DashboardResult =
       warnings: { path: string; message: string }[];
       members: ReconciledMember[] | null;
       truncated: boolean;
+      commitSha: string | null;
+      fetchedAt: string;
     };
 
 const MEMBERS_PATH = "docs/members.md";
@@ -108,5 +110,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     warnings,
     members,
     truncated: snapshot.truncated,
+    commitSha: snapshot.commitSha,
+    fetchedAt: new Date().toISOString(),
   };
 }

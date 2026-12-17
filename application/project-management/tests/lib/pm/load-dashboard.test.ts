@@ -45,6 +45,14 @@ describe("loadDashboard", () => {
     expect(vcs.readDocs).toHaveBeenCalledWith(ref, "main");
   });
 
+  it("reports commitSha and fetchedAt", async () => {
+    const r = await loadDashboard(fake("read"), ref);
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.commitSha).toBe("x");
+    expect(Number.isNaN(Date.parse(r.fetchedAt))).toBe(false);
+    expect(new Date(r.fetchedAt).toISOString()).toBe(r.fetchedAt);
+  });
+
   it("members reconciled for write permission", async () => {
     const r = await loadDashboard(fake("write"), ref);
     if (r.kind !== "ok") throw new Error("expected ok");
