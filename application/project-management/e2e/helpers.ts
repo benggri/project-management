@@ -36,7 +36,21 @@ export const test = base.extend<{ consoleGuard: void }>({
 
 export { expect };
 
-export async function mockControl(action: "expire" | "reset" | "commits-fail") {
-  const res = await fetch(`${MOCK_URL}/__mock/${action}`, { method: "POST" });
+export type MockViewer = "alice" | "bob" | "carol" | "dave";
+
+export async function mockControl(
+  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge",
+  body?: unknown,
+) {
+  const res = await fetch(`${MOCK_URL}/__mock/${action}`, {
+    method: "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   if (!res.ok) throw new Error(`mock ${action} failed: ${res.status}`);
+}
+
+export async function loginAs(page: Page, loginName: MockViewer) {
+  await mockControl("viewer", { login: loginName });
+  await login(page);
 }

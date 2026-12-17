@@ -1,17 +1,21 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, buildLargeDocs } from "./fixtures.ts";
+import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, WRITE_COLLABORATORS, WRITE_LOGINS, buildLargeDocs } from "./fixtures.ts";
+import { WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
 
 const PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const TOKEN = "mock-access-token";
+const MOCK_ORIGIN = `http://localhost:${PORT}`;
 const SHA = "a".repeat(40);
 
 let expired = false;
 let commitsFail = false;
+let write = createWriteState();
 
 const REPOS: Record<string, { status: number; docs?: Record<string, string> | null }> = {
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
   "acme/empty": { status: 200, docs: null },
   "acme/large": { status: 200, docs: buildLargeDocs() },
+  [WRITE_REPO]: { status: 200, docs: {} },
   "acme/secret": { status: 404 },
   "acme/forbidden": { status: 403 },
 };
@@ -50,6 +54,19 @@ const LARGE_COMMITS = (() => {
 
 function repoJson(full: string) {
   const [owner, name] = full.split("/");
+  if (full === WRITE_REPO) {
+    return {
+      name,
+      full_name: full,
+      private: true,
+      default_branch: "main",
+      owner: { login: owner },
+      permissions: permissionsOf(write.viewer),
+      allow_squash_merge: true,
+      allow_merge_commit: false,
+      allow_rebase_merge: false,
+    };
+  }
   return {
     name,
     full_name: full,
@@ -58,6 +75,297 @@ function repoJson(full: string) {
     owner: { login: owner },
     permissions: { admin: true, maintain: true, push: true, triage: true, pull: true },
   };
+}
+
+
+interface ReqBody {
+  ref: string;
+  sha: string;
+  message?: string;
+  tree?: string | { path: string; sha?: string | null; content?: string }[];
+  parents?: string[];
+  base_tree?: string;
+  name: string;
+  color?: string;
+  labels?: string[];
+  head: string;
+  base: string;
+  title: string;
+  body?: string;
+  state?: string;
+  state_reason?: string;
+  event?: string;
+}
+
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
+const GRAPHQL_STATE: Record<string, string> = { added: "ADDED", modified: "MODIFIED", removed: "DELETED" };
+
+function writeGraphql(query: string) {
+  const r = write.repo;
+  const repository: Record<string, unknown> = {};
+  if (query.includes("pullRequests(")) {
+    const wanted = JSON.parse(/labels: (\[[^\]]*\])/.exec(query)?.[1] ?? "[]") as string[];
+    const baseRef = /baseRefName: ("(?:[^"\\]|\\.)*")/.exec(query);
+    const base = baseRef ? (JSON.parse(baseRef[1]) as string) : null;
+    const nodes = [...r.items.values()]
+      .filter((i) => i.kind === "pull" && i.state === "open")
+      .filter((i) => (base === null || i.base === base) && i.labels.some((l) => wanted.includes(l)))
+      .sort((a, b) => b.number - a.number)
+      .map((i) => {
+        const files = r.pullChanges(i);
+        const m = r.mergeable(i);
+        return {
+          number: i.number,
+          url: `${MOCK_ORIGIN}/${WRITE_REPO}/pull/${i.number}`,
+          title: i.title,
+          body: i.body,
+          headRefName: i.head,
+          headRefOid: r.branches.get(i.head) ?? "",
+          baseRefName: i.base,
+          author: { login: i.user },
+          labels: { nodes: i.labels.map((name) => ({ name })) },
+          files: {
+            totalCount: files.length,
+            nodes: files.slice(0, 20).map((f) => ({ path: f.path, changeType: GRAPHQL_STATE[f.status] })),
+          },
+          mergeable: m ? "MERGEABLE" : "CONFLICTING",
+          createdAt: i.createdAt,
+          updatedAt: i.updatedAt,
+        };
+      });
+    repository.pullRequests = { nodes };
+  }
+  for (const m of query.matchAll(/(f\d+): object\(expression:("(?:[^"\\]|\\.)*")\)/g)) {
+    const expr = JSON.parse(m[2]) as string;
+    const at = expr.indexOf(":");
+    const file = r.readFile(r.resolve(expr.slice(0, at)) ?? "", expr.slice(at + 1));
+    repository[m[1]] = file ? { text: file.content } : null;
+  }
+  return { data: { repository } };
+}
+
+const refName = (rest: string, prefix: string) => decodeURIComponent(rest.slice(prefix.length));
+
+async function handleWriteRepo(req: IncomingMessage, res: ServerResponse, url: URL, method: string, rest: string) {
+  const r = write.repo;
+  const canPush = !!permissionsOf(write.viewer).push;
+  const readJson = async () => JSON.parse((await readBody(req)) || "{}") as ReqBody;
+  const forbidden = () => json(res, 403, { message: "Resource not accessible" });
+  const notFound = () => json(res, 404, { message: "Not Found" });
+  const itemOf = (n: string) => r.items.get(Number(n));
+
+  if (rest === "" && method === "GET") return json(res, 200, repoJson(WRITE_REPO));
+  if (rest === "/collaborators" && method === "GET") {
+    return json(res, 200, WRITE_COLLABORATORS.map((c) => ({ ...c, avatar_url: "" })));
+  }
+  if (rest === "/commits" && method === "GET") {
+    const head = r.branches.get("main") as string;
+    const list = [];
+    for (let s: string | undefined = head; s; s = r.commits.get(s)?.parents[0]) {
+      list.push({ sha: s, commit: { committer: { date: (r.commits.get(s) as { date: string }).date } } });
+    }
+    return json(res, 200, list);
+  }
+
+  if (rest.startsWith("/git/ref/heads/") && method === "GET") {
+    const name = refName(rest, "/git/ref/heads/");
+    const sha = r.branches.get(name);
+    if (!sha) return notFound();
+    return json(res, 200, { ref: `refs/heads/${name}`, object: { sha, type: "commit" } });
+  }
+  if (rest.startsWith("/git/ref/tags/") && method === "GET") return notFound();
+
+  if (rest === "/git/refs" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    const name = String(body.ref ?? "").replace(/^refs\/heads\//, "");
+    if (r.branches.has(name)) return json(res, 422, { message: "Reference already exists" });
+    if (!r.commits.has(body.sha)) return json(res, 422, { message: "Object does not exist" });
+    r.branches.set(name, body.sha);
+    return json(res, 201, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
+  }
+  if (rest.startsWith("/git/refs/heads/") && (method === "PATCH" || method === "DELETE")) {
+    if (!canPush) return forbidden();
+    const name = refName(rest, "/git/refs/heads/");
+    if (!r.branches.has(name)) return json(res, 422, { message: "Reference does not exist" });
+    if (method === "DELETE") {
+      r.branches.delete(name);
+      res.writeHead(204);
+      return res.end();
+    }
+    const body = await readJson();
+    if (!r.commits.has(body.sha)) return json(res, 422, { message: "Object does not exist" });
+    r.branches.set(name, body.sha);
+    return json(res, 200, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
+  }
+
+  if (rest.startsWith("/git/commits/") && method === "GET") {
+    const c = r.commits.get(refName(rest, "/git/commits/"));
+    if (!c) return notFound();
+    return json(res, 200, { sha: c.sha, message: c.message, tree: { sha: c.treeSha }, parents: c.parents.map((sha) => ({ sha })) });
+  }
+  if (rest === "/git/commits" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    if (typeof body.tree !== "string" || !r.trees.has(body.tree)) return json(res, 422, { message: "Tree does not exist" });
+    const c = r.putCommit(String(body.message ?? ""), body.tree as string, body.parents ?? []);
+    return json(res, 201, { sha: c.sha, tree: { sha: c.treeSha } });
+  }
+  if (rest === "/git/trees" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    const tree = new Map(r.trees.get(body.base_tree ?? "") ?? []);
+    for (const e of (body.tree ?? []) as { path: string; sha?: string | null; content?: string }[]) {
+      if (typeof e.content === "string") tree.set(e.path, r.putBlob(e.content));
+      else if (e.sha === null) tree.delete(e.path);
+      else if (e.sha) tree.set(e.path, e.sha);
+    }
+    return json(res, 201, { sha: r.putTree(tree) });
+  }
+  if (rest.startsWith("/git/trees/") && method === "GET") {
+    const key = refName(rest, "/git/trees/");
+    const tree = r.trees.get(key) ?? r.treeOf(r.resolve(key) ?? "");
+    if (!tree) return notFound();
+    return json(res, 200, {
+      sha: key,
+      tree: [...tree].map(([path, sha]) => ({ path, type: "blob", sha })),
+      truncated: false,
+    });
+  }
+
+  if (rest.startsWith("/contents/") && method === "GET") {
+    const path = refName(rest, "/contents/");
+    const ref = url.searchParams.get("ref") ?? "main";
+    let sha = r.resolve(ref);
+    if (!sha) return notFound();
+    if (write.conflictNextCommit) {
+      // 앱이 읽은 뒤 다른 사람이 먼저 같은 파일을 바꾼 상황을 만든다. 한 번만 일어난다.
+      const branch = [...r.branches].find(([, s]) => s === sha)?.[0];
+      if (branch) {
+        write.conflictNextCommit = false;
+        const current = r.readFile(sha, path);
+        sha = r.commitChanges(branch, "concurrent edit", {
+          [path]: `${current?.content ?? "---\ntype: requirement\n---\n"}\n<!-- 다른 사람의 수정 -->\n`,
+        });
+      }
+    }
+    const file = r.readFile(sha, path);
+    if (!file) return notFound();
+    return json(res, 200, { type: "file", path, sha: file.sha, content: b64(file.content), encoding: "base64" });
+  }
+
+  if (rest === "/labels" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    if (r.labels.has(body.name)) return json(res, 422, { message: "already_exists" });
+    r.labels.add(body.name);
+    return json(res, 201, { name: body.name, color: body.color });
+  }
+  if (rest.startsWith("/labels/") && method === "GET") {
+    const name = refName(rest, "/labels/");
+    return r.labels.has(name) ? json(res, 200, { name }) : notFound();
+  }
+  let m: RegExpExecArray | null;
+  if ((m = /^\/issues\/(\d+)\/labels$/.exec(rest)) && method === "POST") {
+    const item = itemOf(m[1]);
+    if (!item) return notFound();
+    const body = await readJson();
+    for (const l of body.labels as string[]) if (!item.labels.includes(l)) item.labels.push(l);
+    r.touch(item);
+    return json(res, 200, item.labels.map((name) => ({ name })));
+  }
+
+  if (rest === "/pulls" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    if (!r.branches.has(body.head) || !r.branches.has(body.base)) {
+      return json(res, 422, { message: "Validation Failed" });
+    }
+    const item = r.newItem("pull", write.viewer, { title: body.title, body: body.body ?? "", head: body.head, base: body.base });
+    return json(res, 201, r.pullJson(item));
+  }
+  if ((m = /^\/pulls\/(\d+)$/.exec(rest))) {
+    const item = itemOf(m[1]);
+    if (!item || item.kind !== "pull") return notFound();
+    if (method === "GET") return json(res, 200, r.pullJson(item));
+    if (method === "PATCH") {
+      if (!canPush) return forbidden();
+      const body = await readJson();
+      if (typeof body.title === "string") item.title = body.title;
+      if (typeof body.body === "string") item.body = body.body;
+      if (body.state === "closed" || body.state === "open") item.state = body.state;
+      r.touch(item);
+      return json(res, 200, r.pullJson(item));
+    }
+  }
+  if ((m = /^\/pulls\/(\d+)\/files$/.exec(rest)) && method === "GET") {
+    const item = itemOf(m[1]);
+    if (!item || item.kind !== "pull") return notFound();
+    return json(res, 200, r.pullChanges(item).map((f) => ({ filename: f.path, status: f.status })));
+  }
+  if ((m = /^\/pulls\/(\d+)\/reviews$/.exec(rest))) {
+    const item = itemOf(m[1]);
+    if (!item || item.kind !== "pull") return notFound();
+    if (method === "GET") return json(res, 200, item.reviews.map((v) => ({ user: { login: v.user }, body: v.body, state: v.state, submitted_at: v.submitted_at })));
+    if (method === "POST") {
+      const body = await readJson();
+      const event = String(body.event ?? "COMMENT");
+      if (event !== "COMMENT" && item.user === write.viewer) {
+        return json(res, 422, { message: "Can not approve your own pull request" });
+      }
+      const state = event === "APPROVE" ? "APPROVED" : event === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "COMMENTED";
+      item.reviews.push({ user: write.viewer, body: body.body ?? "", state, submitted_at: r.timestamp() });
+      r.touch(item);
+      return json(res, 200, { state });
+    }
+  }
+  if ((m = /^\/pulls\/(\d+)\/merge$/.exec(rest)) && method === "PUT") {
+    if (!canPush) return forbidden();
+    const item = itemOf(m[1]);
+    if (!item || item.kind !== "pull") return notFound();
+    const body = await readJson();
+    if (body.sha !== r.branches.get(item.head)) return json(res, 409, { message: "Head branch was modified" });
+    if (item.state !== "open" || write.protectMerge || !r.mergeable(item)) {
+      return json(res, 405, { message: write.protectMerge ? "Required review is missing" : "Pull Request is not mergeable" });
+    }
+    r.squashMerge(item);
+    return json(res, 200, { merged: true, sha: r.branches.get(item.base) });
+  }
+
+  if (rest === "/issues" && method === "POST") {
+    if (!canPush) return forbidden();
+    const body = await readJson();
+    const item = r.newItem("issue", write.viewer, { title: body.title, body: body.body ?? "", labels: body.labels ?? [] });
+    return json(res, 201, r.issueJson(item));
+  }
+  if ((m = /^\/issues\/(\d+)$/.exec(rest))) {
+    const item = itemOf(m[1]);
+    if (!item) return notFound();
+    if (method === "GET") return json(res, 200, r.issueJson(item));
+    if (method === "PATCH") {
+      const body = await readJson();
+      if (typeof body.title === "string") item.title = body.title;
+      if (typeof body.body === "string") item.body = body.body;
+      if (body.state === "closed" || body.state === "open") item.state = body.state;
+      item.stateReason = body.state === "closed" ? (body.state_reason ?? "completed") : null;
+      r.touch(item);
+      return json(res, 200, r.issueJson(item));
+    }
+  }
+  if ((m = /^\/issues\/(\d+)\/comments$/.exec(rest))) {
+    const item = itemOf(m[1]);
+    if (!item) return notFound();
+    if (method === "GET") return json(res, 200, item.comments.map((c) => ({ user: { login: c.user }, body: c.body, created_at: c.created_at })));
+    if (method === "POST") {
+      const body = await readJson();
+      item.comments.push({ user: write.viewer, body: body.body ?? "", created_at: r.timestamp() });
+      r.touch(item);
+      return json(res, 201, { body: body.body });
+    }
+  }
+  if (/^\/branches\/.+\/protection$/.test(rest) && method === "GET") return notFound();
+
+  return json(res, 404, { message: `Not Found: ${method} ${rest}` });
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -72,7 +380,25 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (method === "POST" && path === "/__mock/reset") {
     expired = false;
     commitsFail = false;
+    write = createWriteState();
     return json(res, 200, { expired });
+  }
+  if (method === "POST" && path === "/__mock/viewer") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { login?: string };
+    const next = WRITE_LOGINS.find((l) => l === body.login);
+    if (!next) return json(res, 400, { message: "unknown viewer" });
+    write.viewer = next;
+    return json(res, 200, { viewer: next });
+  }
+  if (method === "POST" && path === "/__mock/conflict-next-commit") {
+    write.conflictNextCommit = true;
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/protect-merge") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { repo?: string };
+    if (body.repo !== WRITE_REPO) return json(res, 400, { message: "only acme/write supports protect-merge" });
+    write.protectMerge = true;
+    return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/commits-fail") {
     commitsFail = true;
@@ -102,15 +428,16 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (method === "GET" && path === "/user") {
-    return json(res, 200, { login: "alice", name: "Alice", avatar_url: "" });
+    return json(res, 200, { login: write.viewer, name: write.viewer, avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
-    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large")]);
+    return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large"), repoJson(WRITE_REPO)]);
   }
 
   if (method === "POST" && path === "/graphql") {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
+    if (full && `${full[1]}/${full[2]}` === WRITE_REPO) return json(res, 200, writeGraphql(query));
     const docs = full ? REPOS[`${full[1]}/${full[2]}`]?.docs : null;
     if (!docs) return json(res, 200, { data: { repository: null } });
     const repository: Record<string, { text: string } | null> = {};
@@ -122,6 +449,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
+  if (m && `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}` === WRITE_REPO) {
+    return handleWriteRepo(req, res, url, method, m[3] ?? "");
+  }
   if (method === "GET" && m) {
     const full = `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`;
     const rest = m[3] ?? "";

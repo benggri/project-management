@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const doc = (front: string[], body = "") => `---\n${front.join("\n")}\n---\n${body}\n`;
 
 export const ACME_APP_DOCS: Record<string, string> = {
@@ -124,4 +126,73 @@ export function buildLargeDocs(): Record<string, string> {
     }
   }
   return docs;
+}
+
+const bodyHash = (body: string) =>
+  "sha256:" + createHash("sha256").update(body.replace(/\r\n/g, "\n").trim()).digest("hex");
+
+export const WRITE_LOGINS = ["alice", "bob", "carol", "dave"] as const;
+export type WriteLogin = (typeof WRITE_LOGINS)[number];
+
+export const WRITE_COLLABORATORS: { login: WriteLogin; permissions: Record<string, boolean> }[] = [
+  { login: "alice", permissions: { admin: true, maintain: true, push: true, triage: true, pull: true } },
+  { login: "bob", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
+  { login: "carol", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
+  { login: "dave", permissions: { admin: false, maintain: false, push: false, triage: false, pull: true } },
+];
+
+const FR_BODY = "# 카카오 로그인\n\n카카오 계정으로 로그인한다.";
+const NFR_BODY = "# 응답 시간\n\n로그인 응답은 2초 이내여야 한다.";
+
+export function buildWriteDocs(): Record<string, string> {
+  return {
+    "docs/index.md": doc(["type: index", "title: acme/write 문서"], "# acme/write 문서"),
+    "docs/members.md": doc(
+      [
+        "type: members",
+        "x-pm-members:",
+        "  - login: alice",
+        "    roles: [owner]",
+        "  - login: bob",
+        "    roles: [manager]",
+        "  - login: carol",
+        "    roles: [client]",
+        "  - login: dave",
+        "    roles: [developer]",
+      ],
+      "# 멤버",
+    ),
+    "docs/requirements/REQ-001-social-login.md": doc(
+      ["type: requirement", "title: 소셜 로그인", "x-pm-status: accepted"],
+      "# 소셜 로그인\n\n카카오로 로그인하고 싶습니다.",
+    ),
+    "docs/requirements/functional/FR-001-kakao-login.md": doc(
+      [
+        "type: functional-requirement",
+        "title: 카카오 로그인",
+        "x-pm-status: approved",
+        "x-pm-requirement: /requirements/REQ-001-social-login.md",
+        "x-pm-review:",
+        "  result: approved",
+        "  by: bob",
+        "  at: 2026-12-17T10:00:00+09:00",
+        `  body-hash: ${bodyHash(FR_BODY)}`,
+      ],
+      FR_BODY,
+    ),
+    "docs/requirements/non-functional/NFR-001-response-time.md": doc(
+      [
+        "type: non-functional-requirement",
+        "title: 응답 시간",
+        "x-pm-status: approved",
+        "x-pm-requirement: /requirements/REQ-001-social-login.md",
+        "x-pm-review:",
+        "  result: approved",
+        "  by: bob",
+        "  at: 2026-12-17T10:00:00+09:00",
+        `  body-hash: ${bodyHash("# 응답 시간\n\n로그인 응답은 1초 이내여야 한다.")}`,
+      ],
+      NFR_BODY,
+    ),
+  };
 }
