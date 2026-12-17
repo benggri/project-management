@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle, Button } from "@/components/shared
 
 export default function ReposError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="flex flex-col items-start gap-4 p-6">
+    <main id="main" className="flex flex-col items-start gap-4 p-6">
       <Alert variant="destructive">
         <AlertTitle>데이터를 불러오지 못했습니다</AlertTitle>
         <AlertDescription>

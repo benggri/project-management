@@ -28,7 +28,7 @@ async function ErrorAlert({ searchParams }: Pick<PageProps<"/login">, "searchPar
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="flex flex-1 items-center justify-center p-8">
+    <main id="main" className="flex flex-1 items-center justify-center p-8">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>프로젝트 관리 대시보드</CardTitle>

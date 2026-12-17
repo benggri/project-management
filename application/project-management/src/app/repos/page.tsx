@@ -8,7 +8,7 @@ export default function ReposPage() {
       <Suspense>
         <AppHeader />
       </Suspense>
-      <main className="flex flex-col gap-4 p-6">
+      <main id="main" className="flex flex-col gap-4 p-6">
         <h1 className="text-xl font-semibold">저장소</h1>
         <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중…</p>}>
           <RepoList />
