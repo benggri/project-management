@@ -21,7 +21,7 @@ const ghPull = (over: Record<string, unknown> = {}) => ({
   state: "open",
   merged_at: null,
   base: { ref: "main" },
-  head: { ref: "pm/req-001-abcd", sha: "sha1" },
+  head: { ref: "pm/req-001-abcd", sha: "sha1", repo: { full_name: "acme/app" } },
   user: { login: "kim" },
   labels: [{ name: "pm:request" }],
   mergeable: true,
@@ -107,6 +107,21 @@ describe("change requests", () => {
     expect(seen.deleted).toBe(true);
   });
 
+  it("merge does not delete a fork head branch", async () => {
+    const seen = mockMerge({
+      pull: { head: { ref: "develop", sha: "sha1", repo: { full_name: "fork/app" } } },
+    });
+    await client().mergeChangeRequest(repo, "34", { expectedHeadSha: "sha1" });
+    expect(seen.deleted).toBe(false);
+  });
+
+  it("merge resolves when cleanup fetch fails", async () => {
+    const seen = mockMerge({});
+    server.use(http.get(`${R}/pulls/34`, () => new HttpResponse(null, { status: 500 })));
+    await expect(client().mergeChangeRequest(repo, "34", { expectedHeadSha: "sha1" })).resolves.toBeUndefined();
+    expect(seen.merge).toBeDefined();
+  });
+
   it("merge falls back to merge", async () => {
     const seen = mockMerge({ repoFlags: { allow_squash_merge: false, allow_merge_commit: true } });
     await client().mergeChangeRequest(repo, "34", { expectedHeadSha: "sha1" });
@@ -170,6 +185,7 @@ describe("change requests", () => {
       http.get(`${R}/pulls/34/reviews`, () =>
         HttpResponse.json([
           { user: { login: "a" }, body: "ok", submitted_at: "2026-12-17T03:00:00Z", state: "APPROVED" },
+          { user: { login: "d" }, body: "old", submitted_at: "2026-12-17T02:00:00Z", state: "DISMISSED" },
           { user: { login: "p" }, body: "", submitted_at: "2026-12-17T00:30:00Z", state: "PENDING" },
         ]),
       ),
@@ -180,6 +196,7 @@ describe("change requests", () => {
     const list = await client().listReviews(repo, "34");
     expect(list).toEqual([
       { author: "b", body: "hi", at: "2026-12-17T01:00:00Z", verdict: "comment" },
+      { author: "d", body: "old", at: "2026-12-17T02:00:00Z", verdict: "comment" },
       { author: "a", body: "ok", at: "2026-12-17T03:00:00Z", verdict: "approve" },
     ]);
   });

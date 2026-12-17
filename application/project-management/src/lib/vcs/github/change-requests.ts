@@ -24,7 +24,7 @@ interface GhPull {
   state: string;
   merged_at: string | null;
   base: { ref: string };
-  head: { ref: string; sha: string };
+  head: { ref: string; sha: string; repo?: { full_name: string } | null };
   user: { login: string } | null;
   labels?: { name: string }[];
   mergeable?: boolean | null;
@@ -184,13 +184,20 @@ export async function mergeChangeRequest(
     throw new VcsProtectedError("Merge blocked by branch protection");
   }
 
-  const pull = await githubFetch<GhPull>(token, `${base}/pulls/${seg(id)}`);
-  if (pull.data) {
-    // 브랜치 삭제 실패는 병합 결과에 영향이 없다.
-    await githubFetch(token, `${base}/git/refs/heads/${slashed(pull.data.head.ref)}`, {
-      method: "DELETE",
-      allowStatus: [403, 404, 422],
-    }).catch(() => undefined);
+  // 병합 이후 정리는 실패해도 병합 결과에 영향이 없다.
+  try {
+    const pull = await githubFetch<GhPull>(token, `${base}/pulls/${seg(id)}`);
+    const head = pull.data?.head;
+    const sameRepo = head?.repo?.full_name.toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase();
+    // 포크의 head 이름이 기본 저장소의 브랜치와 겹칠 수 있으므로 같은 저장소의 비기본 브랜치만 삭제한다.
+    if (pull.data && head && sameRepo && head.ref !== pull.data.base.ref) {
+      await githubFetch(token, `${base}/git/refs/heads/${slashed(head.ref)}`, {
+        method: "DELETE",
+        allowStatus: [403, 404, 422],
+      });
+    }
+  } catch {
+    // ignore
   }
 }
 
