@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { flexRender, type OnChangeFn, type RowData, type SortingState } from "@tanstack/react-table";
 import {
   getCoreRowModel,
@@ -8,7 +8,7 @@ import {
   useLegacyTable,
   type LegacyColumnDef,
   type LegacyHeader,
-} from "@tanstack/react-table/legacy";
+} from "@tanstack/react-table/legacy"; // v9 compat adapter keeping the v8-style useTable/ColumnDef API
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   DndContext,
@@ -17,7 +17,6 @@ import {
   closestCenter,
   useSensor,
   useSensors,
-  type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -32,6 +31,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
 import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shared/ui";
 import { cn } from "cn";
+import { buildAnnouncements } from "./announcements";
 import { useColumnOrder } from "./column-order";
 
 export type DataGridColumnDef<T extends RowData> = LegacyColumnDef<T, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -51,10 +51,25 @@ export interface DataGridProps<T extends RowData> {
 const OVERSCAN = 8;
 const VIEWPORT_HEIGHT = 640;
 
-function columnLabel<T extends RowData>(header: LegacyHeader<T, unknown>): string {
-  const def = header.column.columnDef;
+function defLabel<T extends RowData>(def: DataGridColumnDef<T>, id: string): string {
   const meta = def.meta as { label?: string } | undefined;
-  return meta?.label ?? (typeof def.header === "string" ? def.header : header.column.id);
+  return meta?.label ?? (typeof def.header === "string" ? def.header : id);
+}
+
+function columnLabel<T extends RowData>(header: LegacyHeader<T, unknown>): string {
+  return defLabel(header.column.columnDef as DataGridColumnDef<T>, header.column.id);
+}
+
+function columnIds<T extends RowData>(columns: DataGridColumnDef<T>[]): string[] {
+  return columns.map((c, i) => {
+    if (typeof c.id !== "string" || !c.id) {
+      if (process.env.NODE_ENV !== "production") {
+        throw new Error(`DataGrid: columns[${i}] must have an explicit string \`id\` (used for column order and drag).`);
+      }
+      return String(i);
+    }
+    return c.id;
+  });
 }
 
 function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeader<T, unknown>; pinned: boolean }) {
@@ -110,14 +125,6 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
   );
 }
 
-const announcements: Announcements = {
-  onDragStart: ({ active }) => `열 ${active.id}을(를) 집었습니다.`,
-  onDragOver: ({ active, over }) => (over ? `열 ${active.id}이(가) ${over.id} 위로 이동했습니다.` : undefined),
-  onDragEnd: ({ active, over }) =>
-    over ? `열 ${active.id}을(를) ${over.id} 위치로 옮겼습니다.` : `열 ${active.id}의 이동을 취소했습니다.`,
-  onDragCancel: ({ active }) => `열 ${active.id}의 이동을 취소했습니다.`,
-};
-
 const screenReaderInstructions = {
   draggable:
     "스페이스바로 열을 집고 좌우 화살표로 이동한 뒤 스페이스바로 놓습니다. Esc 키로 취소할 수 있습니다.",
@@ -134,7 +141,12 @@ export function DataGrid<T extends RowData>({
   rowHeight = 44,
   toolbarEnd,
 }: DataGridProps<T>) {
-  const defaults = columns.map((c) => c.id as string);
+  const defaults = columnIds(columns);
+  const announcements = useMemo(() => {
+    const labels = new Map(columns.map((c, i) => [defaults[i], defLabel(c, defaults[i])]));
+    return buildAnnouncements((id) => labels.get(id) ?? id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns, defaults.join("\u0000")]);
   const { order, setOrder, reset, isDefault } = useColumnOrder(gridId, defaults);
 
   const table = useLegacyTable<T>({
