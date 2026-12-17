@@ -32,6 +32,12 @@ APP_BASE_URL=http://localhost:3000
 | 로컬 | 로컬 전용 앱 1개 (Callback 1개 제한) | 하나의 App에 로컬·운영 Callback을 함께 등록하거나, dev App을 따로 둔다 |
 | 운영 | 운영 전용 앱 1개 | 운영 App (self-hosted면 배포처마다 1개) |
 
+## 환경별 OAuth App 정보
+
+| Env | Client ID | Client Secret 보관 위치 |
+| --- | --- | --- |
+| Local | Ov23lirrlMDbdCLxA3qQ | `application/project-management/.env.local`의 `GITHUB_CLIENT_SECRET` (커밋 금지) |
+
 ## 보안 체크리스트
 
 - [ ] Client secret, private key, `AUTH_SECRET`을 저장소에 커밋하지 않는다.
