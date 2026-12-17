@@ -3,6 +3,7 @@ import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
+import { MEMBERS_PATH } from "@/lib/pm/skeleton";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
   VcsAuthError,
@@ -33,7 +34,6 @@ export type DashboardResult =
       fetchedAt: string;
     };
 
-const MEMBERS_PATH = "docs/members.md";
 
 export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<DashboardResult> {
   let repo: RepoSummary | null;
