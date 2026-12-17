@@ -41,6 +41,7 @@ function MembersHeader({
         </h2>
         <DisabledReason decision={editDecision}>
           {editDecision.allowed ? (
+            // Button render=Link는 role=button이 되므로, 링크 의미를 유지하려고 버튼 스타일을 입힌 Link를 쓴다.
             <Link
               href={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/members/edit`}
               prefetch={false}
@@ -57,12 +58,7 @@ function MembersHeader({
       </div>
       {pendingMembers.map((c) => (
         <p key={c.id} className="text-sm">
-          <a
-            href={c.url}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
+          <a href={c.url} target="_blank" rel="noreferrer" className="underline">
             역할 변경 PR #{c.id} 대기 중(작성자 {c.author}) ↗
           </a>
         </p>
@@ -84,33 +80,16 @@ export function MembersPanel({
   editDecision: Decision;
   pendingMembers: ChangeRequest[];
 }) {
-  const header = (
-    <MembersHeader
-      owner={owner}
-      repo={repo}
-      editDecision={editDecision}
-      pendingMembers={pendingMembers}
-    />
-  );
+  const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} />;
   if (members === null) {
     return (
-      <section
-        id="members"
-        aria-labelledby="members-heading"
-        className="flex scroll-mt-14 flex-col gap-3"
-      >
+      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
         {header}
-        <StateMessage
-          as="h3"
-          icon={Users}
-          title="멤버 정보를 불러올 수 없습니다"
-          description="권한이 없거나 조회에 실패했습니다."
-        />
+        <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
       </section>
     );
   }
-  const count = (s: ReconciledMember["state"]) =>
-    members.filter((m) => m.state === s).length;
+  const count = (s: ReconciledMember["state"]) => members.filter((m) => m.state === s).length;
   const parts = [
     `${members.length}명`,
     ...[
@@ -122,11 +101,7 @@ export function MembersPanel({
       .map(([l, n]) => `${l} ${n}`),
   ];
   return (
-    <section
-      id="members"
-      aria-labelledby="members-heading"
-      className="flex scroll-mt-14 flex-col gap-3"
-    >
+    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
       {header}
       <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p>
       <div className="overflow-x-auto">
@@ -148,12 +123,8 @@ export function MembersPanel({
                   <TableCell>
                     <span className="flex items-center gap-2">
                       <Avatar size="sm">
-                        {m.avatarUrl ? (
-                          <AvatarImage src={m.avatarUrl} alt="" />
-                        ) : null}
-                        <AvatarFallback>
-                          {m.login.slice(0, 1).toUpperCase()}
-                        </AvatarFallback>
+                        {m.avatarUrl ? <AvatarImage src={m.avatarUrl} alt="" /> : null}
+                        <AvatarFallback>{m.login.slice(0, 1).toUpperCase()}</AvatarFallback>
                       </Avatar>
                       {m.login}
                     </span>
@@ -171,9 +142,7 @@ export function MembersPanel({
                       "-"
                     )}
                   </TableCell>
-                  <TableCell>
-                    {m.layers.length ? m.layers.join(", ") : "-"}
-                  </TableCell>
+                  <TableCell>{m.layers.length ? m.layers.join(", ") : "-"}</TableCell>
                   <TableCell>{m.permission}</TableCell>
                   <TableCell>
                     <StatusBadge tone={s.tone} icon={s.icon}>

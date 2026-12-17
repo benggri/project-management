@@ -21,7 +21,7 @@ function fake(
   changeRequests: DocsSnapshot["changeRequests"] = [],
 ): VcsClient {
   return {
-    getViewer: vi.fn(),
+    getViewer: vi.fn(async () => ({ login: "Kim", name: null, avatarUrl: "" })),
     listCreatableOwners: vi.fn(),
     createRepository: vi.fn(),
     listRepositories: vi.fn(),
@@ -83,6 +83,18 @@ describe("loadDashboard", () => {
     if (r.kind !== "ok") throw new Error("expected ok");
     expect(r.ops.direct.map((c) => c.id)).toEqual(["8"]);
     expect(r.skeleton.offer).toBe(true);
+  });
+
+  it("membersEdit follows viewer roles and permission", async () => {
+    const owner = docs.map((d) =>
+      d.path === "docs/members.md" ? { ...d, content: "---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [owner]\n---\n" } : d,
+    );
+    const ok = await loadDashboard(fake("write", owner), ref);
+    expect(ok.kind === "ok" && ok.membersEdit).toEqual({ allowed: true });
+    const noRole = await loadDashboard(fake("write"), ref);
+    expect(noRole.kind === "ok" && noRole.membersEdit.allowed).toBe(false);
+    const read = await loadDashboard(fake("read", owner), ref);
+    expect(read.kind === "ok" && read.membersEdit).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
   });
 
   it("members null for read permission", async () => {

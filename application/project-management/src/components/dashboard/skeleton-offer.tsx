@@ -13,12 +13,16 @@ export interface PendingLink {
 }
 
 export function SkeletonOffer({
+  owner,
+  repo,
   init,
   offer,
   decision,
   action,
   variant,
 }: {
+  owner: string;
+  repo: string;
   init: PendingLink[];
   offer: boolean;
   decision: Decision;
@@ -42,6 +46,8 @@ export function SkeletonOffer({
   } else if (offer) {
     body = (
       <form action={formAction} className="flex flex-col items-center gap-2">
+        <input type="hidden" name="owner" value={owner} />
+        <input type="hidden" name="repo" value={repo} />
         <DisabledReason decision={decision}>
           <Button type="submit" disabled={pending} aria-busy={pending}>
             골격 초기화 PR 만들기

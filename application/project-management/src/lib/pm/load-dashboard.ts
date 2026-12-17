@@ -1,7 +1,8 @@
 import { buildChartData, type ChartData } from "@/lib/pm/charts";
 import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
-import { parseMembers, reconcileMembers, type ReconciledMember } from "@/lib/pm/members";
+import { parseMembers, reconcileMembers, rolesOf, type ReconciledMember } from "@/lib/pm/members";
+import { can, type Decision } from "@/lib/pm/permissions";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
 import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
@@ -29,6 +30,7 @@ export type DashboardResult =
       work: WorkItemView[];
       warnings: { path: string; message: string }[];
       members: ReconciledMember[] | null;
+      membersEdit: Decision;
       truncated: boolean;
       commitSha: string | null;
       skeleton: SkeletonStatus;
@@ -77,7 +79,11 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   for (const message of memberWarnings) warnings.push({ path: membersDoc?.path ?? MEMBERS_PATH, message });
 
   let members: ReconciledMember[] | null = null;
-  if (atLeast(repo.permission, "write")) {
+  // 쓰기 권한 미만이면 역할과 무관하게 거부되므로 뷰어 조회를 생략한다.
+  const writable = atLeast(repo.permission, "write");
+  const roles = writable ? rolesOf((await vcs.getViewer()).login, entries) : [];
+  const membersEdit = can("members.edit", { roles, permission: repo.permission, membersKnown: membersDoc !== undefined });
+  if (writable) {
     try {
       members = reconcileMembers(entries, await vcs.listMembers(ref));
     } catch (e) {
@@ -136,6 +142,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     work: buildWorkItems(graph),
     warnings,
     members,
+    membersEdit,
     truncated: snapshot.truncated,
     commitSha: snapshot.commitSha,
     skeleton,

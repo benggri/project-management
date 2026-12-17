@@ -7,12 +7,13 @@ import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { withVcs } from "@/lib/with-vcs";
 
-export async function initSkeletonAction(
-  owner: string,
-  repo: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _prev: WriteResult | null,
-): Promise<WriteResult> {
+export async function initSkeletonAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
+  const text = (key: string) => {
+    const v = form.get(key);
+    return typeof v === "string" ? v : "";
+  };
+  const owner = text("owner");
+  const repo = text("repo");
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo);
     if (!state) return invalid("저장소를 찾을 수 없습니다");

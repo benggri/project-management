@@ -24,25 +24,15 @@ import { withVcs } from "@/lib/with-vcs";
 const backToList = (
   <div className="flex gap-2">
     <RetryButton />
-    <Button
-      render={<Link href="/repos" />}
-      nativeButton={false}
-      variant="outline"
-    >
+    <Button render={<Link href="/repos" />} nativeButton={false} variant="outline">
       저장소 목록으로
     </Button>
   </div>
 );
 
-export async function DashboardContent({
-  params,
-}: {
-  params: Promise<{ owner: string; repo: string }>;
-}) {
+export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const result = await withVcs((vcs) =>
-    loadDashboard(vcs, { owner, name: repo }),
-  );
+  const result = await withVcs((vcs) => loadDashboard(vcs, { owner, name: repo }));
 
   if (result.kind === "no-access") {
     return (
@@ -69,15 +59,6 @@ export async function DashboardContent({
     );
   }
   if (result.kind === "empty") {
-    const offer = (
-      <SkeletonOffer
-        init={result.ops.init.map((c) => ({ id: c.id, url: c.url }))}
-        offer={result.skeleton.offer}
-        decision={skeletonDecision(result.repo.permission, result.commitSha)}
-        action={initSkeletonAction.bind(null, owner, repo)}
-        variant="empty"
-      />
-    );
     return (
       <div className="flex flex-col gap-6">
         <DirectBanner direct={result.ops.direct} />
@@ -88,7 +69,15 @@ export async function DashboardContent({
           description={`${result.repo.fullName}에 docs/ 폴더가 없거나 비어 있습니다. index.md, members.md, requirements/ 등 골격을 만든 뒤 다시 확인하세요.`}
           action={
             <>
-              {offer}
+              <SkeletonOffer
+        owner={owner}
+        repo={repo}
+        init={result.ops.init.map((c) => ({ id: c.id, url: c.url }))}
+        offer={result.skeleton.offer}
+        decision={skeletonDecision(result.repo.permission, result.commitSha)}
+        action={initSkeletonAction}
+        variant="empty"
+      />
               {backToList}
             </>
           }
@@ -97,26 +86,12 @@ export async function DashboardContent({
     );
   }
   const views = toTraceViews(result.rows);
-  const { split, editDecision } = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
-    if (!state)
-      return {
-        split: null,
-        editDecision: can("members.edit", {
-          roles: [],
-          permission: result.repo.permission,
-          membersKnown: false,
-        }),
-      };
-    const ctx = permissionContext(state);
-    return {
-      split:
-        views.some((v) => v.splitReq) || result.unsplit.length > 0
-          ? can("requirement.split", ctx)
-          : null,
-      editDecision: can("members.edit", ctx),
-    };
-  });
+  const split = views.some((v) => v.splitReq) || result.unsplit.length > 0
+    ? await withVcs(async (vcs) => {
+        const state = await loadRepoState(vcs, owner, repo);
+        return state ? can("requirement.split", permissionContext(state)) : null;
+      })
+    : null;
   return (
     <div className="flex flex-col gap-6">
       <DirectBanner direct={result.ops.direct} />
@@ -128,29 +103,20 @@ export async function DashboardContent({
         fetchedAt={result.fetchedAt}
       />
       <SkeletonOffer
+        owner={owner}
+        repo={repo}
         init={result.ops.init.map((c) => ({ id: c.id, url: c.url }))}
         offer={result.skeleton.offer}
         decision={skeletonDecision(result.repo.permission, result.commitSha)}
-        action={initSkeletonAction.bind(null, owner, repo)}
+        action={initSkeletonAction}
         variant="alert"
       />
       <PipelineCards summary={result.summary} />
-      {split ? (
-        <UnsplitReqs
-          items={result.unsplit}
-          repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
-          split={split}
-        />
-      ) : null}
+      {split ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
       <DashboardSections
         views={views}
         repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
-        attention={attention(
-          result.summary,
-          views,
-          result.warnings.length,
-          result.truncated,
-        )}
+        attention={attention(result.summary, views, result.warnings.length, result.truncated)}
         workCount={result.work.length}
         memberCount={result.members ? result.members.length : null}
         charts={
@@ -170,7 +136,7 @@ export async function DashboardContent({
         owner={owner}
         repo={repo}
         members={result.members}
-        editDecision={editDecision}
+        editDecision={result.membersEdit}
         pendingMembers={result.ops.members}
       />
     </div>
