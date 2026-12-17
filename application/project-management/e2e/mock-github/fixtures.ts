@@ -1,0 +1,70 @@
+const doc = (front: string[], body = "") => `---\n${front.join("\n")}\n---\n${body}\n`;
+
+export const ACME_APP_DOCS: Record<string, string> = {
+  "docs/index.md": "# acme/app 문서\n",
+  "docs/members.md": doc(
+    [
+      "type: members",
+      "x-pm-members:",
+      "  - login: alice",
+      "    roles: [manager]",
+      "  - login: bob",
+      "    roles: [developer]",
+      "  - login: carol",
+      "    roles: [qa]",
+    ],
+    "# 멤버",
+  ),
+  "docs/requirements/REQ-001-login.md": doc(["type: requirement", "x-pm-status: accepted"], "# 로그인 요구"),
+  "docs/requirements/FR-001-login.md": doc(
+    ["type: functional-requirement", "x-pm-status: approved", "x-pm-requirement: ./REQ-001-login.md"],
+    "# 로그인 기능",
+  ),
+  "docs/requirements/NFR-001-perf.md": doc(
+    ["type: non-functional-requirement", "x-pm-status: draft"],
+    "# 응답 속도",
+  ),
+  "docs/epics/EPIC-001/epic.md": doc(["type: epic"], "# 인증 에픽"),
+  "docs/epics/EPIC-001/STORY-001/story.md": doc(["type: story"], "# 로그인 스토리"),
+  "docs/epics/EPIC-001/STORY-001/TASK-001-form.md": doc(
+    ["type: task", "x-pm-status: done", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],
+    "# 로그인 폼",
+  ),
+  "docs/epics/EPIC-001/STORY-001/TASK-002-api.md": doc(
+    [
+      "type: task",
+      "x-pm-status: in-progress",
+      "x-pm-requirements:",
+      "  - /requirements/FR-001-login.md",
+      "  - /requirements/NFR-001-perf.md",
+    ],
+    "# 로그인 API",
+  ),
+  "docs/tests/TEST-001-login-ok.md": doc(
+    ["type: test", "x-pm-status: passed", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],
+    "# 로그인 성공",
+  ),
+  "docs/tests/TEST-002-login-fail.md": doc(
+    ["type: test", "x-pm-status: failed", "x-pm-requirements:", "  - /requirements/FR-001-login.md"],
+    "# 로그인 실패",
+  ),
+  "docs/releases/RELEASE-2026-12-01.md": doc(
+    [
+      "type: release",
+      "x-pm-status: planned",
+      "x-pm-tag: v1.2.0",
+      "x-pm-requirements:",
+      "  - /requirements/FR-001-login.md",
+    ],
+    "# 1.2.0 릴리스",
+  ),
+  "docs/broken-note.md": "---\ntype: task\nx-pm-status: [unclosed\n---\n# 깨진 문서\n",
+};
+
+export const EXISTING_TAGS = new Set(["v1.2.0"]);
+
+export const COLLABORATORS = [
+  { login: "alice", permissions: { admin: true, push: true, pull: true } },
+  { login: "bob", permissions: { admin: false, push: true, pull: true } },
+  { login: "dave", permissions: { admin: false, push: false, pull: true } },
+];

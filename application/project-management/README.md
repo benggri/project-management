@@ -37,6 +37,16 @@ OAuth App의 Authorization callback URL은 `${APP_BASE_URL}/api/auth/callback/gi
 - `npm run build` — 프로덕션 빌드
 - `npm test` — 테스트 (vitest)
 - `npm run lint` — ESLint (import 규칙 포함)
+- `npm run test:e2e` — Playwright E2E
+
+## E2E 테스트 (Playwright)
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+로컬 GitHub 목 서버(`e2e/mock-github`, 포트 4010)와 프로덕션 빌드 앱(포트 3100)을 띄워 실행하며 실제 `.env.local`은 사용하지 않습니다. 스크린샷은 저장소 루트 `docs/e2e-test/`에 저장됩니다. 한글이 깨지지 않으려면 한글 폰트(예: `fonts-noto-cjk`)가, ✅/⏳/❌ 이모지가 보이려면 `fonts-noto-color-emoji`가 시스템에 설치되어 있어야 합니다.
 
 ## 폴더 구조
 
