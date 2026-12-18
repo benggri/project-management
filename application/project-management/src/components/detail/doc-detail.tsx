@@ -16,6 +16,11 @@ const FIELD_LABEL: Record<string, string> = {
 const text = (v: unknown) => (typeof v === "string" ? v : null);
 const fieldLabel = (f: string) => `${FIELD_LABEL[f] ?? f} (${f})`;
 
+function docLabel(doc: DocDetail["doc"]): string {
+  if (!doc.id) return doc.title ?? doc.path;
+  return doc.title && doc.title !== doc.id ? `${doc.id} ${doc.title}` : doc.id;
+}
+
 function renderValue(v: unknown): string {
   if (v !== null && typeof v === "object") return stringify(v).trimEnd();
   return String(v);
@@ -71,18 +76,14 @@ export function DocDetailView({
             {ancestors.map((a) => (
               <span key={a.path} className="flex items-center gap-1">
                 <RefLink repoPath={repoPath} doc={a} />
-                {a.id ? <span>{a.title}</span> : null}
+                {a.id && a.title !== a.id ? <span>{" "}{a.title}</span> : null}
                 <span aria-hidden>▸</span>
               </span>
             ))}
-            <span>
-              {doc.id ?? ""} {doc.title ?? doc.path}
-            </span>
+            <span>{docLabel(doc)}</span>
           </nav>
         ) : null}
-        <h1 className="text-xl font-semibold">
-          {doc.id ?? ""} {doc.title ?? doc.path}
-        </h1>
+        <h1 className="text-xl font-semibold">{docLabel(doc)}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span>유형 {doc.type}</span>
           {shownStatus ? (

@@ -15,6 +15,8 @@ test("task detail shows hierarchy, front-matter and links", async ({ page }) => 
   const path = page.getByRole("navigation", { name: "계층 경로" });
   await expect(path.getByRole("link", { name: "EPIC-001" })).toBeVisible();
   await expect(path.getByRole("link", { name: "STORY-001" })).toBeVisible();
+  await expect(path).toContainText("EPIC-001 인증");
+  await expect(path).not.toContainText("TASK-001 TASK-001");
   await expect(page.getByRole("row", { name: /x-note/ })).toContainText("디자인 확정");
   const outgoing = page.locator("div", { has: page.getByRole("heading", { name: "이 문서가 가리키는 문서" }) }).last();
   await expect(outgoing.getByRole("link", { name: "FR-001" })).toBeVisible();
@@ -26,6 +28,7 @@ test("FR detail shows backlinks", async ({ page }) => {
   await loginAs(page, "alice");
   await page.goto(FR_001);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("FR-001");
+  await expect(page.getByRole("heading", { level: 2, name: "카카오 로그인", exact: true })).toBeVisible();
   const incoming = page.locator("div", { has: page.getByRole("heading", { name: "이 문서를 가리키는 문서" }) }).last();
   for (const id of ["EPIC-001", "STORY-001", "TASK-001", "TEST-001", "RELEASE-2026-12-01"]) {
     await expect(incoming.getByRole("link", { name: id })).toBeVisible();
