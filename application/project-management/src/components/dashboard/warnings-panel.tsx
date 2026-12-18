@@ -51,7 +51,7 @@ export function WarningsPanel({
                       <code className="break-all">{w.path}</code>
                     </Link>
                   ) : (
-                    <code className="break-all font-mono text-xs">{w.path}</code>
+                    <code className="break-all text-xs">{w.path}</code>
                   )}
                   <span className="break-words text-xs text-muted-foreground">{w.message}</span>
                 </li>
