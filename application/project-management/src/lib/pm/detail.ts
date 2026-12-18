@@ -1,6 +1,7 @@
 import { compareIds } from "@/lib/pm/compare";
 import { LINK_FIELDS, isExternal, linkValues, resolvedLinks, type DocGraph } from "@/lib/pm/graph";
 import { resolveLink, type ParsedDoc } from "@/lib/pm/okf";
+import { isRetired, resolveChain, supersededByPath } from "@/lib/pm/lifecycle";
 import { rolledUpStatus } from "@/lib/pm/work";
 
 // repoPath는 이미 인코딩된 "owner/repo".
@@ -43,6 +44,7 @@ export interface DocDetail {
   children: DocRef[];
   external: { label: string; url: string }[];
   warnings: string[];
+  lifecycle: { retired: boolean; supersededBy: DocRef | null; latest: DocRef | null; replaces: DocRef[] };
 }
 
 const EXTERNAL_FIELDS = ["x-pm-issue", "x-pm-change-request"];
@@ -87,6 +89,20 @@ export function buildDocDetail(g: DocGraph, path: string): DocDetail | null {
     return typeof v === "string" && /^https?:\/\//i.test(v) ? [{ label, url: v }] : [];
   });
 
+  const retired = isRetired(doc);
+  const nextPath = retired ? supersededByPath(doc) : null;
+  const next = nextPath === null ? undefined : g.byPath.get(nextPath);
+  const latest = retired ? resolveChain(g.byPath, doc).latest : null;
+  const lifecycle = {
+    retired,
+    supersededBy: next ? refOf(next) : null,
+    latest: latest ? refOf(latest) : null,
+    replaces: g.docs
+      .filter((d) => d.path !== path && isRetired(d) && supersededByPath(d) === path)
+      .sort(byId)
+      .map(refOf),
+  };
+
   return {
     doc,
     ancestors: ancestors.map(refOf),
@@ -96,5 +112,6 @@ export function buildDocDetail(g: DocGraph, path: string): DocDetail | null {
     children,
     external,
     warnings: g.warnings.filter((w) => w.path === path).map((w) => w.message),
+    lifecycle,
   };
 }

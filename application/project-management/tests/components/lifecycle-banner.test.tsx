@@ -1,0 +1,64 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { LifecycleBanner } from "@/components/detail/lifecycle-banner";
+
+const ref = (id: string, title: string) => ({ path: `docs/requirements/functional/${id}-x.md`, id, title, type: "functional-requirement" });
+const base = { retired: false, supersededBy: null, latest: null, replaces: [] };
+
+describe("LifecycleBanner", () => {
+  it("banner shows 대체됨 → ID 제목 link and 최신 only for chains", () => {
+    const direct = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={{ ...base, retired: true, supersededBy: ref("FR-002", "새 제목"), latest: ref("FR-002", "새 제목") }}
+        pending={null}
+        repoPath="o/r"
+        reviewHref={null}
+      />,
+    );
+    expect(direct).toContain("대체됨 →");
+    expect(direct).toContain('href="/repos/o/r/docs/requirements/functional/FR-002-x.md"');
+    expect(direct).toContain("새 제목");
+    expect(direct).not.toContain("최신:");
+    const chain = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={{ ...base, retired: true, supersededBy: ref("FR-002", "b"), latest: ref("FR-003", "c") }}
+        pending={null}
+        repoPath="o/r"
+        reviewHref={null}
+      />,
+    );
+    expect(chain).toContain("최신:");
+    expect(chain).toContain("FR-003");
+  });
+  it("retired without target shows 폐기됨", () => {
+    const html = renderToStaticMarkup(
+      <LifecycleBanner lifecycle={{ ...base, retired: true }} pending={null} repoPath="o/r" reviewHref={null} />,
+    );
+    expect(html).toContain("폐기됨");
+    expect(html).not.toContain("대체됨");
+  });
+  it("pending direct shows 대체 반영 대기 (PR #n)", () => {
+    const html = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={base}
+        pending={{ changeRequestId: "7", url: "https://x/7", verb: "대체", direct: true }}
+        repoPath="o/r"
+        reviewHref="/repos/o/r/reviews/7"
+      />,
+    );
+    expect(html).toContain("대체 반영 대기 (PR #7)");
+  });
+  it("pending review shows 검토 중 and nothing renders when idle", () => {
+    const html = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={base}
+        pending={{ changeRequestId: "8", url: "https://x/8", verb: "폐기", direct: false }}
+        repoPath="o/r"
+        reviewHref="/repos/o/r/reviews/8"
+      />,
+    );
+    expect(html).toContain("폐기 검토 중 (PR #8)");
+    expect(html).toContain('href="/repos/o/r/reviews/8"');
+    expect(renderToStaticMarkup(<LifecycleBanner lifecycle={base} pending={null} repoPath="o/r" reviewHref={null} />)).toBe("");
+  });
+});

@@ -69,3 +69,26 @@ describe("buildDocDetail", () => {
     expect(buildDocDetail(g, "docs/none.md")).toBeNull();
   });
 });
+
+describe("buildDocDetail lifecycle", () => {
+  const fr = (n: number, extra = "") => `---\ntype: functional-requirement\nx-pm-status: approved\n${extra}---\n# FR\n`;
+  const lg = buildGraph(
+    Object.entries({
+      "docs/requirements/functional/FR-001-a.md": fr(1, "status: deprecated\nsuperseded_by: /requirements/functional/FR-002-b.md\n"),
+      "docs/requirements/functional/FR-002-b.md": fr(2, "status: deprecated\nsuperseded_by: /requirements/functional/FR-003-c.md\n"),
+      "docs/requirements/functional/FR-003-c.md": fr(3),
+      "docs/requirements/functional/FR-004-d.md": fr(4, "status: deprecated\n"),
+    }).map(([path, content]) => parseDocument({ path, content })!),
+  );
+  it("buildDocDetail lifecycle: supersededBy, latest via chain, replaces list", () => {
+    const old = buildDocDetail(lg, "docs/requirements/functional/FR-001-a.md")!.lifecycle;
+    expect(old.retired).toBe(true);
+    expect(old.supersededBy?.id).toBe("FR-002");
+    expect(old.latest?.id).toBe("FR-003");
+    const cur = buildDocDetail(lg, "docs/requirements/functional/FR-003-c.md")!.lifecycle;
+    expect(cur).toMatchObject({ retired: false, supersededBy: null, latest: null });
+    expect(cur.replaces.map((r) => r.id)).toEqual(["FR-002"]);
+    const bare = buildDocDetail(lg, "docs/requirements/functional/FR-004-d.md")!.lifecycle;
+    expect(bare).toMatchObject({ retired: true, supersededBy: null, latest: null, replaces: [] });
+  });
+});

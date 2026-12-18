@@ -1,8 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { stringify } from "yaml";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { MarkdownView } from "@/components/editor/markdown-view";
+import { LifecycleBanner } from "@/components/detail/lifecycle-banner";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";
@@ -57,17 +58,22 @@ export function DocDetailView({
   detail,
   repoPath,
   actions,
+  pending = null,
+  reviewHref = null,
 }: {
   detail: DocDetail;
   repoPath: string;
   actions?: ReactNode;
+  pending?: ComponentProps<typeof LifecycleBanner>["pending"];
+  reviewHref?: string | null;
 }) {
   const { doc, ancestors, computedStatus, outgoing, incoming, children, external, warnings } = detail;
   const shownStatus = computedStatus ?? doc.status;
   const badge = statusLabel(shownStatus);
   const assignee = text(doc.fields["x-pm-assignee"]);
   const layer = text(doc.fields["x-pm-layer"]);
-  const hasLinks = outgoing.length > 0 || incoming.length > 0 || children.length > 0;
+  const { lifecycle } = detail;
+  const hasLinks = outgoing.length > 0 || incoming.length > 0 || children.length > 0 || lifecycle.replaces.length > 0;
 
   return (
     <article className="flex max-w-3xl flex-col gap-6">
@@ -126,6 +132,7 @@ export function DocDetailView({
             </a>
           ) : null}
         </div>
+        <LifecycleBanner lifecycle={lifecycle} pending={pending} repoPath={repoPath} reviewHref={reviewHref} />
         {actions}
       </header>
 
@@ -185,6 +192,16 @@ export function DocDetailView({
                     </ul>
                   </div>
                 ))}
+              </div>
+            ) : null}
+            {lifecycle.replaces.length > 0 ? (
+              <div>
+                <h3 className="font-medium">대체한 문서</h3>
+                <ul className="list-disc pl-5">
+                  {lifecycle.replaces.map((r) => (
+                    <RefItem key={r.path} repoPath={repoPath} doc={r} />
+                  ))}
+                </ul>
               </div>
             ) : null}
             {children.length > 0 ? (
