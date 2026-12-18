@@ -161,6 +161,16 @@ describe("editMembers", () => {
       expect(f.prs.size).toBe(0);
     });
 
+    it("allows removing and re-adding the same login in one request", async () => {
+      const f = setup();
+      await collaborators(f);
+      const r = await run(f, [
+        { op: "remove", login: "bob" },
+        { op: "add", login: "bob", roles: ["qa"], layers: [] },
+      ]);
+      expect(r.ok).toBe(true);
+    });
+
     it("rejects adding a login already on the roster", async () => {
       const f = setup();
       await collaborators(f);

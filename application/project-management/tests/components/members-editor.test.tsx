@@ -66,4 +66,3 @@ describe("setRole", () => {
     expect(toEdits([off])).toEqual([{ op: "update", login: "bob", roles: [], layers: ["bff"] }]);
   });
 });
-

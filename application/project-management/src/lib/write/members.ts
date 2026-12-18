@@ -142,8 +142,13 @@ export async function editMembers(
       } catch (e) {
         if (!(e instanceof VcsForbiddenError)) throw e;
       }
-      if (adds.some((e) => !collaborators.includes(lower(e.login)) || roster.has(lower(e.login)))) {
-        return invalid(INVALID_REQUEST_MESSAGE);
+      for (const e of input.edits) {
+        const login = lower(e.login);
+        if (e.op === "remove") roster.delete(login);
+        else if (e.op === "add") {
+          if (!collaborators.includes(login) || roster.has(login)) return invalid(INVALID_REQUEST_MESSAGE);
+          roster.add(login);
+        }
       }
     }
     const knownLayers = new Set<string>([...LAYERS, ...rows.flatMap((r) => r.layers)]);
