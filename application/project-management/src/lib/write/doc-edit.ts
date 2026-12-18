@@ -150,7 +150,13 @@ export async function changeDocStatus(
     const seen = await readForWrite(vcs, state, input.path);
     const seenDoc = seen ? parseDocument({ path: input.path, content: seen.content }) : null;
     if (seenDoc && isRetired(seenDoc)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
-    const r = await saveBoard(vcs, state, [{ path: input.path, status: { from: input.from, to: input.to } }], label);
+    const r = await saveBoard(
+      vcs,
+      state,
+      [{ path: input.path, status: { from: input.from, to: input.to } }],
+      label,
+      seen ? new Map([[input.path, seen]]) : undefined,
+    );
     if (r.stale.length > 0) return changedFirst();
     if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
     return { ...r.result, message: `${id} 상태를 바꿨습니다${viaSuffix(r.result)}` };

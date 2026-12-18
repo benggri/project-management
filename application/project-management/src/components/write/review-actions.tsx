@@ -30,7 +30,7 @@ export function ReviewActions({
   decision,
   action,
   done = false,
-  lifecycle = false,
+  lifecycle,
 }: {
   owner: string;
   repo: string;
@@ -43,7 +43,7 @@ export function ReviewActions({
   // 결정 후 병합·닫힘 상태: 버튼 없이 결과 메시지만 남긴다
   done?: boolean;
   // 수명 변경 요청(대체·폐기·되살리기)이면 변경 요청 닫기를 함께 보인다
-  lifecycle?: boolean;
+  lifecycle?: "대체" | "폐기" | "되살리기";
 }) {
   const [open, setOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
@@ -63,7 +63,7 @@ export function ReviewActions({
 
   const positive = kind === "REQ" ? "accept" : "approve";
   const negative = kind === "REQ" ? "reject" : "request-changes";
-  const positiveLabel = isEdit ? "변경 수락" : kind === "REQ" ? "수락" : "승인";
+  const positiveLabel = lifecycle ? `${lifecycle} 승인` : isEdit ? "변경 수락" : kind === "REQ" ? "수락" : "승인";
   const negativeLabel = isEdit ? "변경 반려…" : "반려…";
   const hidden = (
     <>

@@ -63,6 +63,23 @@ describe("changeDocStatus", () => {
     expect(commit.message.split("\n")[0]).toBe("pm: 상태·담당자 변경 1건");
   });
 
+  it("changeDocStatus reads the doc once", async () => {
+    const ops = "---\ntype: ops-task\ntitle: O\nx-pm-status: todo\nx-pm-layer: infra\n---\n\n# O\n";
+    const BUG = `${STORY}/bug/BUG-001-x.md`;
+    const bug = "---\ntype: bug\ntitle: B\nx-pm-status: open\n---\n\n# B\n";
+    const cases = [
+      { path: T1, from: "in-progress", to: "review" },
+      { path: OPS, from: "todo", to: "in-progress" },
+      { path: BUG, from: "open", to: "in-progress" },
+    ];
+    for (const c of cases) {
+      const f = setup({ extra: { [OPS]: ops, [BUG]: bug } });
+      const r = await changeDocStatus(f.client, (await f.state())!, c, label);
+      expect(r).toMatchObject({ ok: true });
+      expect(f.callsOf("readFile").filter((x) => x.args[2] === c.path)).toHaveLength(1);
+    }
+  });
+
   it("returns conflict when task status changed", async () => {
     const f = setup();
     const state = (await f.state())!;

@@ -12,7 +12,7 @@ import { DocEditForm } from "@/components/write/doc-edit-form";
 import { ReviewActions } from "@/components/write/review-actions";
 import { ReviewThread } from "@/components/write/review-thread";
 import { docHrefIn } from "@/lib/pm/detail";
-import { lifecycleChangeOf, lifecycleEditLocked, lifecycleSentence } from "@/lib/pm/lifecycle";
+import { lifecycleChangeOf, lifecycleEditLocked, lifecycleSentence, lifecycleVerbOf } from "@/lib/pm/lifecycle";
 import { parseDocument } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { reviewBadge, serviceAuthorOf } from "@/lib/pm/review";
@@ -206,7 +206,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
           decision={decision}
           action={decideAction}
           done={cr.state !== "open"}
-          lifecycle={change !== null}
+          lifecycle={change ? lifecycleVerbOf(change) : undefined}
         />
       ) : cr.state === "open" ? (
         <Alert>

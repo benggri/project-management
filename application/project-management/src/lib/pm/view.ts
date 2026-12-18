@@ -66,7 +66,7 @@ export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | 
 }
 
 export function isFilterActive(f: TraceFilter): boolean {
-  return f.query.trim() !== "" || f.kind !== "all" || f.approval !== "all" || f.failedOnly;
+  return f.query.trim() !== "" || f.kind !== "all" || f.approval !== "all" || f.failedOnly || f.includeRetired;
 }
 
 export function filterTraces(views: TraceView[], f: TraceFilter): TraceView[] {

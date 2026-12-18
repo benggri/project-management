@@ -9,7 +9,8 @@ const NFR = "docs/requirements/non-functional/NFR-001-speed.md";
 const TEST_1 = "docs/test/TEST-001-login.md";
 const TABLE = "## 실행 이력\n\n| 일시 | 실행자 | 결과 | 메모 |\n|---|---|---|---|\n";
 const testDoc = (status: string, body = `# 로그인\n\n${TABLE}`) =>
-  `---\ntype: test\ntitle: 로그인\nx-pm-status: ${status}\nx-pm-requirements:\n  - /requirements/functional/FR-001-login.md\n---\n\n${body}`;
+  `---\ntype: test\ntitle: 로그인\nx-pm-status: ${status}\n` +
+  `x-pm-requirements:\n  - /requirements/functional/FR-001-login.md\n---\n\n${body}`;
 const NOW = new Date("2026-12-18T01:30:00Z");
 
 const setup = (opts: { viewer?: string; extra?: Record<string, string> } = {}) =>
@@ -39,14 +40,20 @@ describe("loadTestForm", () => {
 describe("createTest", () => {
   it("createTest writes draft with empty run table", async () => {
     const f = setup();
-    const r = await createTest(f.client, (await f.state())!, { title: "카카오 로그인 실패 처리", requirements: [FR, FR], body: "절차 설명" });
+    const r = await createTest(
+      f.client,
+      (await f.state())!,
+      { title: "카카오 로그인 실패 처리", requirements: [FR, FR], body: "절차 설명" },
+    );
     expect(r).toEqual({
       ok: true,
       message: "TEST-002을(를) 만들었습니다",
       links: [{ label: "TEST-002", url: "/repos/o/r/docs/test/TEST-002.md" }],
     });
     expect(f.file("main", "docs/test/TEST-002.md")).toBe(
-      `---\ntype: test\ntitle: 카카오 로그인 실패 처리\nx-pm-status: draft\nx-pm-requirements:\n  - /requirements/functional/FR-001-login.md\n---\n\n# 카카오 로그인 실패 처리\n\n절차 설명\n\n${TABLE}`,
+      "---\ntype: test\ntitle: 카카오 로그인 실패 처리\nx-pm-status: draft\n" +
+        "x-pm-requirements:\n  - /requirements/functional/FR-001-login.md\n---\n\n" +
+        `# 카카오 로그인 실패 처리\n\n절차 설명\n\n${TABLE}`,
     );
   });
 
@@ -88,7 +95,9 @@ describe("createTest", () => {
       code: "invalid",
       message: "잘못된 요청입니다",
     });
-    expect(await createTest(f.client, state, { title: "x", requirements: ["docs/none.md"], body: "" })).toMatchObject({ ok: false });
+    expect(await createTest(f.client, state, { title: "x", requirements: ["docs/none.md"], body: "" })).toMatchObject(
+      { ok: false },
+    );
     expect(await createTest(f.client, state, { title: "x", requirements: [], body: "" })).toMatchObject({
       ok: false,
       message: "연결 요구사항을 1개 이상 고르세요",
@@ -98,7 +107,9 @@ describe("createTest", () => {
 
   it("rejects bad title and developer", async () => {
     const f = setup();
-    expect(await createTest(f.client, (await f.state())!, { title: "  ", requirements: [FR], body: "" })).toMatchObject({
+    expect(
+      await createTest(f.client, (await f.state())!, { title: "  ", requirements: [FR], body: "" }),
+    ).toMatchObject({
       ok: false,
       message: "제목은 1~100자로 입력하세요",
     });
@@ -112,7 +123,9 @@ describe("createTest", () => {
 
 describe("recordTestRun", () => {
   const run = (f: ReturnType<typeof setup>, over: Partial<Parameters<typeof recordTestRun>[2]> = {}) =>
-    f.state().then((s) => recordTestRun(f.client, s!, { path: TEST_1, passed: false, memo: "토큰 만료", now: NOW, ...over }));
+    f.state().then(
+      (s) => recordTestRun(f.client, s!, { path: TEST_1, passed: false, memo: "토큰 만료", now: NOW, ...over }),
+    );
 
   it("recordTestRun appends row and sets failed", async () => {
     const f = setup();
@@ -135,10 +148,21 @@ describe("recordTestRun", () => {
     const s0 = (await f.state())!;
     const head = (await f.client.getBranchHead(s0.ref, "main"))!;
     await f.client.createBranch(s0.ref, "pm/old", head);
-    await f.client.commitFiles(s0.ref, "pm/old", { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] });
-    await f.client.createChangeRequest(s0.ref, { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    await f.client.commitFiles(
+      s0.ref,
+      "pm/old",
+      { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] },
+    );
+    await f.client.createChangeRequest(
+      s0.ref,
+      { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] },
+    );
     const NEW = "docs/test/TEST-009-new.md";
-    await f.client.commitFiles(s0.ref, "main", { message: "m", files: [{ path: NEW, content: testDoc("ready"), baseBlobSha: null }] });
+    await f.client.commitFiles(
+      s0.ref,
+      "main",
+      { message: "m", files: [{ path: NEW, content: testDoc("ready"), baseBlobSha: null }] },
+    );
     const before = f.callsOf("commitFiles").length;
     const r = await run(f, { path: NEW });
     expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
@@ -222,7 +246,9 @@ describe("retired requirements", () => {
 
 describe("recordTestRun on a retired test", () => {
   it("refuses without committing", async () => {
-    const f = setup({ extra: { [TEST_1]: testDoc("ready").replace("x-pm-status: ready", "x-pm-status: ready\nstatus: deprecated") } });
+    const f = setup(
+      { extra: { [TEST_1]: testDoc("ready").replace("x-pm-status: ready", "x-pm-status: ready\nstatus: deprecated") } },
+    );
     const r = await recordTestRun(f.client, (await f.state())!, { path: TEST_1, passed: true, memo: "", now: NOW });
     expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
     expect(f.callsOf("commitFiles")).toHaveLength(0);

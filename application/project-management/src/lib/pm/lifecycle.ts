@@ -286,7 +286,9 @@ export function lifecycleChangeOf(
     if (h.fields.superseded_by !== undefined && h.fields.superseded_by !== null && to === null) return null;
     return to === null ? { kind: "retire", oldPath } : { kind: "supersede", oldPath, targetPath: to };
   }
-  if (!isRetired(m) || h.fields.superseded_by !== undefined) return null;
+  if (h.fields.superseded_by !== undefined) return null;
+  // 기본 브랜치에서 이미 되살아났어도 상태 외 변경이 없는 1문서 PR은 되살리기 요청으로 알아본다(승인 때 거부된다).
+  if (!isRetired(m) && lifecycleFieldsDiffer(h, m)) return null;
   return { kind: "restore", oldPath };
 }
 
@@ -351,6 +353,8 @@ const VERB_OF: Record<LifecycleChange["kind"], "대체" | "폐기" | "되살리�
   retire: "폐기",
   restore: "되살리기",
 };
+
+export const lifecycleVerbOf = (change: LifecycleChange) => VERB_OF[change.kind];
 
 export function lifecycleSentence(change: LifecycleChange, ids: { old: string; new?: string }): string {
   const head = "이 변경이 병합되면";

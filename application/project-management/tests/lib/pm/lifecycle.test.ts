@@ -243,8 +243,10 @@ describe("lifecycleChangeOf races", () => {
       kind: "supersede-new", oldPath: P("001"), newPath: P("007"),
     });
   });
-  it("returns null for an identical no-op PR and for restore when main is current", () => {
-    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(old))).toBeNull();
+  it("reads a one-doc PR with no change beyond status as a restore even when main is already current", () => {
+    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(old))).toEqual({ kind: "restore", oldPath: P("001") });
+    const stable = fr("001", "title: A\nstatus: stable");
+    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(stable))).toBeNull();
   });
 });
 
@@ -310,6 +312,30 @@ describe("pendingLifecycle", () => {
     const verb = (n: string) => pendingLifecycle(P(n), main, open)?.verb ?? null;
     expect(["001", "002", "003", "004"].map(verb)).toEqual(["폐기", "대체", "되살리기", null]);
     expect(pendingLifecycle(P("001"), main, open)).toMatchObject({ direct: true, changeRequestId: "9" });
+  });
+
+  it("pendingLifecycle reports each doc of a two-doc pm:direct PR", () => {
+    const open = [
+      {
+        changeRequest: crOf([P("001"), P("002")], [], ["pm:direct"]),
+        docs: [fr("001", "status: deprecated"), fr("002", `status: deprecated\nsuperseded_by: ${frLink("003")}`)],
+      },
+    ];
+    const main = mainOf(fr("001"), fr("002"));
+    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("폐기");
+    expect(pendingLifecycle(P("002"), main, open)?.verb).toBe("대체");
+  });
+
+  it("two-doc supersede-new PR stays recognized for the old doc only", () => {
+    const open = [
+      {
+        changeRequest: crOf([P("001"), P("007")], [P("007")], ["pm:direct"]),
+        docs: [retired("001", "007"), fr("007")],
+      },
+    ];
+    const main = mainOf(fr("001"));
+    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("대체");
+    expect(pendingLifecycle(P("007"), main, open)).toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@ import { canTransition } from "@/lib/pm/transitions";
 import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, loadCandidatePool } from "./assignment";
 import { permissionContext, type RepoState } from "./context";
-import { commitOrPropose, directTarget, lockReason, readForWrite } from "./direct";
+import { commitOrPropose, directTarget, lockReason, readForWrite, type WriteBase } from "./direct";
 import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
 export const MAX_BOARD_CHANGES = 50;
@@ -110,6 +110,8 @@ export async function saveBoard(
   state: RepoState,
   changes: BoardChange[],
   label: (s: string | null) => string,
+  // 호출자가 이미 읽은 문서 내용(경로별). 있으면 다시 읽지 않는다.
+  prefetched?: Map<string, WriteBase>,
 ): Promise<BoardSaveResult> {
   if (changes.length === 0 || !changes.every(wellFormed) || new Set(changes.map((c) => c.path)).size !== changes.length) {
     return fail(invalid(INVALID_REQUEST_MESSAGE));
@@ -185,7 +187,7 @@ export async function saveBoard(
     return fail(denied ? forbidden(first) : invalid(first), stale, rejected);
   }
 
-  const bases = await Promise.all(planned.map(({ change }) => readForWrite(vcs, state, change.path)));
+  const bases = await Promise.all(planned.map(({ change }) => prefetched?.get(change.path) ?? readForWrite(vcs, state, change.path)));
   const files: { path: string; content: string; baseBlobSha: string | null }[] = [];
   planned.forEach(({ change, card }, i) => {
     const base = bases[i];

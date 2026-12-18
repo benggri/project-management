@@ -123,6 +123,6 @@ describe("retired traces", () => {
     expect(vs.map((v) => v.retired)).toEqual(["superseded", "retired", null]);
     expect(filterTraces(vs, EMPTY_FILTER).map((v) => v.id)).toEqual(["FR-003"]);
     expect(filterTraces(vs, { ...EMPTY_FILTER, includeRetired: true })).toHaveLength(3);
-    expect(isFilterActive({ ...EMPTY_FILTER, includeRetired: true })).toBe(false);
+    expect(isFilterActive({ ...EMPTY_FILTER, includeRetired: true })).toBe(true);
   });
 });

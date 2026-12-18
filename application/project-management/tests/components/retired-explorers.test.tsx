@@ -101,4 +101,18 @@ describe("retired rows", () => {
     expect(host.textContent).toContain("대체됨");
     expect(host.textContent).toContain("폐기됨");
   });
+
+  it("include-retired checkbox counts as an active filter", async () => {
+    const reset = () => [...host.querySelectorAll("button")].some((b) => b.textContent === "필터 초기화");
+    await mount(<TraceHost />);
+    expect(reset()).toBe(false);
+    await toggle();
+    expect(reset()).toBe(true);
+    await act(async () => root?.unmount());
+    host.remove();
+    await mount(<WorkExplorer items={[work("TASK-1", null)]} repoPath="o/r" />);
+    expect(reset()).toBe(false);
+    await toggle();
+    expect(reset()).toBe(true);
+  });
 });

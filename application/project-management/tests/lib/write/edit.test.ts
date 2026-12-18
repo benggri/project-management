@@ -8,7 +8,8 @@ import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const FR = "docs/requirements/functional/FR-001.md";
 const FR_DOC =
-  "---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: approved\nx-pm-issue: https://github.com/o/r/issues/7\n---\n\n옛 본문\n";
+  "---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: approved\n" +
+  "x-pm-issue: https://github.com/o/r/issues/7\n---\n\n옛 본문\n";
 const setup = (roles = ["manager"]) =>
   createFakeVcs({ files: { "docs/members.md": membersFile({ kim: roles }), [FR]: FR_DOC } });
 const blob = async (f: ReturnType<typeof setup>, branch = "main") =>
@@ -17,8 +18,15 @@ const blob = async (f: ReturnType<typeof setup>, branch = "main") =>
 describe("editDocument orphan cleanup", () => {
   it("keeps the branch when the PR exists but a later step fails", async () => {
     const f = setup();
-    f.failNext("createChangeRequest", new VcsChangeRequestPartialError("labels failed", { id: "9", url: "https://x/pull/9" } as never));
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    f.failNext(
+      "createChangeRequest",
+      new VcsChangeRequestPartialError("labels failed", { id: "9", url: "https://x/pull/9" } as never),
+    );
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" },
+    );
     expect(r).toMatchObject({ ok: false, code: "partial" });
     expect(r.links.map((l) => l.url)).toContain("https://x/pull/9");
     expect(f.callsOf("deleteBranch")).toHaveLength(0);
@@ -38,7 +46,11 @@ describe("editDocument orphan cleanup", () => {
 describe("editDocument", () => {
   it("returns conflict", async () => {
     const f = setup();
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: "stale", body: "x", title: "t" });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: "stale", body: "x", title: "t" },
+    );
     expect(r).toMatchObject({
       ok: false,
       code: "conflict",
@@ -53,15 +65,25 @@ describe("editDocument", () => {
   });
 
   it("returns invalid instead of throwing for a doc without front-matter", async () => {
-    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["manager"] }), [FR]: "front-matter 없음\n" } });
+    const f = createFakeVcs(
+      { files: { "docs/members.md": membersFile({ kim: ["manager"] }), [FR]: "front-matter 없음\n" } },
+    );
     const blobSha = (await f.client.readFile(f.ref, "main", FR))!.blobSha;
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: blobSha, body: "x", title: "t" });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: blobSha, body: "x", title: "t" },
+    );
     expect(r).toMatchObject({ ok: false, code: "invalid" });
   });
 
   it("on merged FR opens new change request and sets in-review", async () => {
     const f = setup();
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "새 본문", title: "새 제목" });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: await blob(f), body: "새 본문", title: "새 제목" },
+    );
     expect(r.ok).toBe(true);
     const pr = [...f.prs.values()][0];
     expect(pr.title).toBe("[FR-001] 새 제목 수정");
@@ -82,7 +104,11 @@ describe("editDocument", () => {
     await editDocument(f.client, state0, { path: FR, baseBlobSha: await blob(f), body: "첫 수정", title: "T" });
     const pr = [...f.prs.values()][0];
     const state = (await f.state())!;
-    const r = await editDocument(f.client, state, { path: FR, baseBlobSha: await blob(f, pr.headBranch), body: "둘째 수정", title: "T2", changeRequestId: pr.id });
+    const r = await editDocument(
+      f.client,
+      state,
+      { path: FR, baseBlobSha: await blob(f, pr.headBranch), body: "둘째 수정", title: "T2", changeRequestId: pr.id },
+    );
     expect(r.ok).toBe(true);
     expect(f.prs.size).toBe(1);
     expect(f.file(pr.headBranch, FR)).toContain("둘째 수정");
@@ -90,7 +116,11 @@ describe("editDocument", () => {
 
   it("forbids non-manager on FR", async () => {
     const f = setup(["client"]);
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" },
+    );
     expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
   });
 
@@ -99,7 +129,11 @@ describe("editDocument", () => {
     await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "수정", title: "T" });
     const pr = [...f.prs.values()][0];
     const other = "docs/requirements/functional/FR-002.md";
-    const r = await editDocument(f.client, (await f.state())!, { path: other, baseBlobSha: "x", body: "b", title: "t", changeRequestId: pr.id });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: other, baseBlobSha: "x", body: "b", title: "t", changeRequestId: pr.id },
+    );
     expect(r).toMatchObject({ ok: false, code: "invalid" });
   });
 
@@ -111,7 +145,11 @@ describe("editDocument", () => {
     await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "수정", title: "T" });
     const pr = [...f.prs.values()][0];
     mutate(pr as never);
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f, pr.headBranch), body: "x", title: "T", changeRequestId: pr.id });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: await blob(f, pr.headBranch), body: "x", title: "T", changeRequestId: pr.id },
+    );
     expect(r).toMatchObject({ ok: false, code: "invalid" });
     expect(f.file(pr.headBranch, FR)).not.toContain("x\n");
   });
@@ -122,7 +160,11 @@ describe("editDocument", () => {
     it("does not let the author edit a merged REQ", async () => {
       const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["developer"] }), [REQ]: REQ_DOC } });
       const blobSha = (await f.client.readFile(f.ref, "main", REQ))!.blobSha;
-      const r = await editDocument(f.client, (await f.state())!, { path: REQ, baseBlobSha: blobSha, body: "x", title: "r" });
+      const r = await editDocument(
+        f.client,
+        (await f.state())!,
+        { path: REQ, baseBlobSha: blobSha, body: "x", title: "r" },
+      );
       expect(r).toMatchObject({ ok: false, code: "forbidden" });
     });
     it("lets the author edit their own REQ while it is under review", async () => {
@@ -132,7 +174,11 @@ describe("editDocument", () => {
       const path = "docs/requirements/REQ-001-r.md";
       expect(parseDocument({ path, content: f.file(pr.headBranch, path)! })!.id).toBe("REQ-001");
       const blobSha = (await f.client.readFile(f.ref, pr.headBranch, path))!.blobSha;
-      const r = await editDocument(f.client, (await f.state())!, { path, baseBlobSha: blobSha, body: "수정", title: "r", changeRequestId: pr.id });
+      const r = await editDocument(
+        f.client,
+        (await f.state())!,
+        { path, baseBlobSha: blobSha, body: "수정", title: "r", changeRequestId: pr.id },
+      );
       expect(r.ok).toBe(true);
     });
   });
@@ -145,16 +191,34 @@ describe("editDocument delegated author", () => {
 
   it("judges ownership by the document actually edited (PR branch vs default branch)", async () => {
     vi.stubEnv("GITHUB_APP_ID", "123");
-    const f = createFakeVcs({ permission: "read", files: { "docs/members.md": membersFile({ kim: ["client"] }), [REQ]: reqDoc("lee") } });
+    const f = createFakeVcs(
+      { permission: "read", files: { "docs/members.md": membersFile({ kim: ["client"] }), [REQ]: reqDoc("lee") } },
+    );
     const head = (await f.client.getBranchHead(f.ref, "main"))!;
     await f.client.createBranch(f.ref, "pm/req-001-abcd", head);
     await f.client.commitFiles(f.ref, "pm/req-001-abcd", {
       message: "m",
-      files: [{ path: REQ, content: reqDoc("kim"), baseBlobSha: (await f.client.readFile(f.ref, "main", REQ))!.blobSha }],
+      files: [
+        { path: REQ, content: reqDoc("kim"), baseBlobSha: (await f.client.readFile(f.ref, "main", REQ))!.blobSha },
+      ],
     });
-    const pr = await f.client.createChangeRequest(f.ref, { head: "pm/req-001-abcd", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const pr = await f.client.createChangeRequest(
+      f.ref,
+      { head: "pm/req-001-abcd", base: "main", title: "t", body: "", labels: ["pm:request"] },
+    );
     const state = (await f.state())!;
-    const own = await editDocument(f.client, state, { path: REQ, baseBlobSha: await f.client.readFile(f.ref, pr.headBranch, REQ).then((x) => x!.blobSha), body: "b", title: "t", changeRequestId: pr.id }, { serviceClient: async () => f.client });
+    const own = await editDocument(
+      f.client,
+      state,
+      {
+        path: REQ,
+        baseBlobSha: await f.client.readFile(f.ref, pr.headBranch, REQ).then((x) => x!.blobSha),
+        body: "b",
+        title: "t",
+        changeRequestId: pr.id,
+      },
+      { serviceClient: async () => f.client },
+    );
     expect(own.ok).toBe(true);
     const other = await editDocument(f.client, state, { path: REQ, baseBlobSha: "x", body: "b", title: "t" });
     expect(other).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
@@ -166,7 +230,11 @@ describe("editDocument lifecycle protection", () => {
 
   it("refuses a retired document without creating a branch", async () => {
     const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["manager"] }), [FR]: RETIRED_DOC } });
-    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    const r = await editDocument(
+      f.client,
+      (await f.state())!,
+      { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" },
+    );
     expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
     expect(f.callsOf("createBranch")).toHaveLength(0);
   });
@@ -197,7 +265,9 @@ describe("editDocument lifecycle protection", () => {
       title: "t",
       changeRequestId: pr.id,
     });
-    for (const r of [direct, viaPr]) expect(r).toMatchObject({ ok: false, code: "invalid", message: LOCKED_MESSAGE(pr.id) });
+    for (const r of [direct, viaPr]) expect(r).toMatchObject(
+      { ok: false, code: "invalid", message: LOCKED_MESSAGE(pr.id) },
+    );
     expect(f.callsOf("createBranch")).toHaveLength(1);
   });
 });
