@@ -176,3 +176,17 @@ describe("retired docs in bug form", () => {
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });
+
+describe("superseded requirement in bug form", () => {
+  it("preselects the story of a task linking the superseded FR", async () => {
+    const f = setup({
+      testReqs: ["/requirements/functional/FR-003-new.md"],
+      extra: {
+        "docs/requirements/functional/FR-001-login.md": `---\ntype: functional-requirement\ntitle: 로그인\nstatus: deprecated\nsuperseded_by: /requirements/functional/FR-003-new.md\n---\n`,
+        "docs/requirements/functional/FR-003-new.md": "---\ntype: functional-requirement\ntitle: 새\n---\n",
+      },
+    });
+    const data = await loadBugForm(f.client, (await f.state())!, TEST_1);
+    expect(data.defaultStory).toBe(STORY_1);
+  });
+});

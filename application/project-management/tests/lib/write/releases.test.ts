@@ -135,3 +135,15 @@ describe("retired docs in release form", () => {
     expect(commits(f)).toHaveLength(0);
   });
 });
+
+describe("superseded requirement in release form", () => {
+  it("task linking a superseded FR lists the latest FR", async () => {
+    const FR3 = "docs/requirements/functional/FR-003-new.md";
+    const f = setup("bob", {
+      [FR]: "---\ntype: functional-requirement\ntitle: R\nx-pm-status: approved\nstatus: deprecated\nsuperseded_by: /requirements/functional/FR-003-new.md\n---\n\nR\n",
+      [FR3]: requirement("functional-requirement", "approved"),
+    });
+    const data = await loadReleaseForm(f.client, (await f.state())!);
+    expect(data.tasks.find((t) => t.path === T1)!.requirements).toEqual([FR3]);
+  });
+});

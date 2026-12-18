@@ -2,7 +2,7 @@ import { assigneeCandidates } from "@/lib/pm/assignees";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
 import { epicOf, storyChain } from "@/lib/pm/board";
-import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
+import { buildGraph, currentLinks } from "@/lib/pm/graph";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -44,11 +44,11 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
   let defaultStory: string | null = null;
   let defaultBody = "";
   if (test) {
-    const wanted = new Set(resolvedLinks(g, test, "x-pm-requirements"));
+    const wanted = new Set(currentLinks(g, test, "x-pm-requirements"));
     const hit = new Set<string>();
     for (const task of g.docs) {
       if (task.type !== "task" || isRetired(task)) continue;
-      if (!resolvedLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
+      if (!currentLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
       const storyPath = storyChain(g, task).storyPath;
       if (storyPath) hit.add(storyPath);
     }

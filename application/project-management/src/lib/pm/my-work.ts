@@ -86,12 +86,13 @@ export function buildMyWork(input: {
   reviews: ReviewRow[];
 }): MyWorkList[] {
   const { roles, rows, reviews } = input;
-  const graph = { ...input.graph, docs: input.graph.docs.filter((d) => !isRetired(d)) };
+  const { graph } = input;
+  const live = graph.docs.filter((d) => !isRetired(d));
   const me = input.viewer.toLowerCase();
   const lists: MyWorkList[] = [];
 
   if (roles.includes("developer")) {
-    const mine = graph.docs
+    const mine = live
       .filter(
         (d) =>
           (d.type === "task" || d.type === "bug" || d.type === "ops-task") &&
@@ -103,7 +104,7 @@ export function buildMyWork(input: {
     lists.push(...cap("developer", "내 할당", "board-me", mine.map((d) => itemOf(d))));
   }
   if (roles.includes("qa")) {
-    const waiting = graph.docs
+    const waiting = live
       .filter(
         (d) => ((d.type === "task" || d.type === "bug") && d.status === "testing") || (d.type === "test" && d.status === "ready"),
       )
@@ -115,7 +116,7 @@ export function buildMyWork(input: {
     lists.push(...cap("owner", "승인 대기", "reviews", ordered.map(reviewItem)));
   }
   if (roles.includes("client") || roles.includes("business-unit")) {
-    const reqs = graph.docs
+    const reqs = live
       .filter((d) => d.type === "requirement" && str(d.fields["x-pm-author"]).toLowerCase() === me)
       .sort(byId);
     const shown = new Set(reqs.map(idOf));

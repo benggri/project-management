@@ -189,3 +189,19 @@ describe("retired docs in aggregates", () => {
     expect(unsplitReqs(g2).map((r) => r.id)).toEqual(["REQ-002"]);
   });
 });
+
+describe("plain retired docs (no superseded_by)", () => {
+  it("retired FR row has zero counts and a task linking it counts nowhere", () => {
+    const g = buildGraph(
+      parse({
+        "docs/requirements/functional/FR-001-a.md": "---\ntype: functional-requirement\nx-pm-status: approved\nstatus: deprecated\n---\n",
+        "docs/dev/TASK-001-a.md": `---\ntype: task\nx-pm-status: done\nx-pm-requirements: [${FR}]\n---\n`,
+        "docs/dev/TASK-002-b.md": `---\ntype: task\nx-pm-status: done\nstatus: deprecated\nx-pm-requirements: [${FR}]\n---\n`,
+      }),
+    );
+    const rows = buildTraceRows(g, {}, "o/r");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ retired: true, tasks: { total: 0, done: 0 } });
+    expect(rows[0].latest).toBeNull();
+  });
+});

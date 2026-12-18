@@ -96,3 +96,10 @@ describe("board with retired docs", () => {
     expect(buildBoardCards(g, opts).map((c) => c.id)).toEqual(["TASK-002"]);
   });
 });
+
+describe("board retired assigned task", () => {
+  it("does not show a retired task assigned to a user", () => {
+    const g = buildGraph([doc("docs/dev/TASK-009-a.md", "type: task\nx-pm-status: todo\nx-pm-assignee: dave\nstatus: deprecated")]);
+    expect(buildBoardCards(g, opts)).toEqual([]);
+  });
+});

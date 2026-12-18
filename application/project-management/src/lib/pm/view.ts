@@ -33,7 +33,9 @@ export interface TraceFilter {
   includeRetired: boolean;
 }
 
-export const EMPTY_FILTER: TraceFilter = { query: "", kind: "all", approval: "all", failedOnly: false, includeRetired: false };
+export const EMPTY_FILTER: TraceFilter = {
+  query: "", kind: "all", approval: "all", failedOnly: false, includeRetired: false,
+};
 
 const tagState = (exists: boolean | null): TagState => (exists === true ? "found" : exists === false ? "missing" : "unknown");
 

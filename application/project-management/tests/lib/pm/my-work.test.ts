@@ -126,3 +126,13 @@ describe("buildMyWork with retired docs", () => {
     expect(client.items[0].meta).toBe("수락 · 요구사항 1 · 작업 0/1 · 테스트 1/1");
   });
 });
+
+describe("buildMyWork retired assigned task", () => {
+  it("omits a retired task assigned to the viewer", () => {
+    const files = {
+      "docs/dev/TASK-009-a.md": "---\ntype: task\nx-pm-status: in-progress\nx-pm-assignee: dave\nstatus: deprecated\n---\n",
+    };
+    const [dev] = run("dave", ["developer"], [], files);
+    expect(dev.items).toEqual([]);
+  });
+});

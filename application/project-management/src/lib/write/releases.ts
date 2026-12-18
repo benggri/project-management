@@ -1,7 +1,7 @@
 import { isApprovedMerged } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
-import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
+import { buildGraph, currentLinks } from "@/lib/pm/graph";
 import { isRetired } from "@/lib/pm/lifecycle";
 import { bundleLink } from "@/lib/pm/ids";
 import { kstIso, createDocument } from "@/lib/pm/okf-write";
@@ -39,7 +39,7 @@ export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promis
       path: d.path,
       id: d.id ?? d.path,
       title: d.title ?? d.id ?? d.path,
-      requirements: resolvedLinks(g, d, "x-pm-requirements"),
+      requirements: currentLinks(g, d, "x-pm-requirements"),
     }))
     .sort((a, b) => compareIds(a.id, b.id));
   return {
