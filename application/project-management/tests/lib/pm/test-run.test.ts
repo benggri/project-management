@@ -39,6 +39,10 @@ describe("appendRunRow", () => {
   it("rejects 3-column table", () => {
     expect(appendRunRow("## 실행 이력\n\n| a | b | c |\n|---|---|---|\n", row)).toEqual({ error: RUN_TABLE_PROBLEM });
   });
+  it("rejects reordered or renamed header columns", () => {
+    expect(appendRunRow("## 실행 이력\n\n| 일시 | 결과 | 실행자 | 메모 |\n|---|---|---|---|\n", row)).toEqual({ error: RUN_TABLE_PROBLEM });
+    expect(appendRunRow("## 실행 이력\n\n| a | b | c | d |\n|---|---|---|---|\n", row)).toEqual({ error: RUN_TABLE_PROBLEM });
+  });
   it("rejects paragraph without table", () => {
     expect(appendRunRow("## 실행 이력\n\n문단\n", row)).toEqual({ error: RUN_TABLE_PROBLEM });
   });

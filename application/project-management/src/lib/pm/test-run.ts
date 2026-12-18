@@ -6,6 +6,7 @@ export const RUN_HEADING = "## 실행 이력";
 export const MAX_MEMO = 500;
 export const RUN_TABLE_PROBLEM = '실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요';
 
+const HEADER = ["일시", "실행자", "결과", "메모"];
 const HEADING_RE = /^##[ \t]+실행 이력[ \t]*$/;
 const SEPARATOR_RE = /^\|[ \t:|-]*-[ \t:|-]*$/;
 
@@ -36,7 +37,7 @@ function locate(body: string): Located {
   while (i < lines.length && bare(i).trim() === "") i++;
   if (i >= lines.length || !bare(i).startsWith("|")) return "broken";
   if (i + 1 >= lines.length || !SEPARATOR_RE.test(bare(i + 1).trim())) return "broken";
-  if (cells(bare(i)).length !== 4) return "broken";
+  if (cells(bare(i)).join("|") !== HEADER.join("|")) return "broken";
   let last = i + 1;
   while (last + 1 < lines.length && bare(last + 1).startsWith("|")) last++;
   return { lines, last, sep: i + 1 };
