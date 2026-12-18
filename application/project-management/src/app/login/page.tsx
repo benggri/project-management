@@ -32,7 +32,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
     <main id="main" className="flex flex-1 items-center justify-center p-8">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <span className="mb-2 rounded-full bg-primary/10 p-3 text-primary">
+          <span className="mb-2 justify-self-center rounded-full bg-primary/10 p-3 text-primary">
             <LayoutDashboard className="size-6" aria-hidden />
           </span>
           <CardTitle className="text-lg">프로젝트 관리 대시보드</CardTitle>
@@ -47,7 +47,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Button nativeButton={false} render={<a href="/api/auth/login" />}>
             GitHub로 로그인
           </Button>
-          <p className="text-center text-xs text-muted-foreground">저장소 읽기 권한만 사용합니다.</p>
+          <p className="text-center text-xs text-muted-foreground">요청·검토를 PR로 남기기 위해 저장소 읽기·쓰기 권한을 요청합니다.</p>
         </CardContent>
       </Card>
     </main>

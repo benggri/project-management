@@ -7,7 +7,7 @@ test("01 로그인 페이지가 렌더링된다", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByText("프로젝트 관리 대시보드")).toBeVisible();
   await expect(page.getByText("GitHub로 로그인")).toBeVisible();
-  await expect(page.getByText("저장소 읽기 권한만 사용합니다.")).toBeVisible();
+  await expect(page.getByText("요청·검토를 PR로 남기기 위해 저장소 읽기·쓰기 권한을 요청합니다.")).toBeVisible();
   await shot(page, "01-login-page");
 });
 

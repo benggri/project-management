@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import {
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -112,7 +113,8 @@ export function ReviewActions({
               </div>
               <WriteResultView result={result} />
               <DialogFooter>
-                <Button type="submit" disabled={pending || comment.trim() === ""} aria-busy={pending}>
+                <DialogClose render={<Button type="button" variant="outline" />}>취소</DialogClose>
+                <Button type="submit" variant="destructive" disabled={pending || comment.trim() === ""} aria-busy={pending}>
                   반려
                 </Button>
               </DialogFooter>
