@@ -40,8 +40,6 @@ export interface BoardSaveResult {
   rejected: { path: string; message: string }[];
 }
 
-const rawLabel = (s: string | null) => s ?? "상태 없음";
-
 function boardCards(state: RepoState) {
   const target = directTarget(state).changeRequest;
   // 대상 pm:direct PR이 건드린 문서는 PR 브랜치 내용이 화면과 저장의 기준이다(readForWrite와 같다).
@@ -50,7 +48,12 @@ function boardCards(state: RepoState) {
     const doc = parseDocument(raw);
     if (doc && target?.changedPaths.includes(raw.path)) inPr.set(raw.path, doc);
   }
-  const g = buildGraph(state.docs.map((d) => inPr.get(d.path) ?? d));
+  // PR이 지운 문서(changedPaths에는 있으나 PR 문서에는 없음)는 보드에서 뺀다. 일부만 읽은 PR은 판단하지 않는다.
+  const prDocs = state.changeRequests.find((c) => c.changeRequest.id === target?.id);
+  const deleted = new Set(
+    prDocs && !prDocs.filesTruncated ? target!.changedPaths.filter((p) => !prDocs.docs.some((d) => d.path === p)) : [],
+  );
+  const g = buildGraph(state.docs.filter((d) => !deleted.has(d.path)).map((d) => inPr.get(d.path) ?? d));
   const cards = buildBoardCards(g, {
     review: (path) => (target?.changedPaths.includes(path) ? { id: target.id, url: target.url } : null),
     lock: (path) => lockReason(state, path),
@@ -86,13 +89,28 @@ const fail = (result: WriteResult, stale: BoardSaveResult["stale"] = [], rejecte
   rejected,
 });
 
-const wellFormed = (c: BoardChange) =>
-  typeof c?.path === "string" &&
-  (c.status !== undefined || c.assignee !== undefined) &&
-  (c.status === undefined || typeof c.status.to === "string") &&
-  (c.assignee === undefined || c.assignee.to === null || typeof c.assignee.to === "string");
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const strOrNull = (v: unknown) => v === null || typeof v === "string";
 
-export async function saveBoard(vcs: VcsClient, state: RepoState, changes: BoardChange[]): Promise<BoardSaveResult> {
+const wellFormed = (c: BoardChange) => {
+  if (!isObject(c) || typeof c.path !== "string" || (c.status === undefined && c.assignee === undefined)) return false;
+  if (c.status !== undefined) {
+    const s: unknown = c.status;
+    if (!isObject(s) || !strOrNull(s.from) || typeof s.to !== "string" || s.to === "") return false;
+  }
+  if (c.assignee !== undefined) {
+    const a: unknown = c.assignee;
+    if (!isObject(a) || !strOrNull(a.from) || !strOrNull(a.to)) return false;
+  }
+  return true;
+};
+
+export async function saveBoard(
+  vcs: VcsClient,
+  state: RepoState,
+  changes: BoardChange[],
+  label: (s: string | null) => string,
+): Promise<BoardSaveResult> {
   if (changes.length === 0 || !changes.every(wellFormed) || new Set(changes.map((c) => c.path)).size !== changes.length) {
     return fail(invalid(INVALID_REQUEST_MESSAGE));
   }
@@ -117,7 +135,7 @@ export async function saveBoard(vcs: VcsClient, state: RepoState, changes: Board
       stale.push({ path: change.path, message: missingMessage(change.path) });
       continue;
     }
-    const message = staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, rawLabel);
+    const message = staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
     if (message) {
       stale.push({ path: change.path, message });
       continue;
@@ -127,6 +145,10 @@ export async function saveBoard(vcs: VcsClient, state: RepoState, changes: Board
       continue;
     }
     if (change.status) {
+      if (change.status.from === change.status.to) {
+        reject(change.path, `${card.id}: 같은 상태입니다`, false);
+        continue;
+      }
       const base = can("work.status", ctx);
       const d = base.allowed
         ? canTransition({
@@ -163,28 +185,29 @@ export async function saveBoard(vcs: VcsClient, state: RepoState, changes: Board
     return fail(denied ? forbidden(first) : invalid(first), stale, rejected);
   }
 
+  const bases = await Promise.all(planned.map(({ change }) => readForWrite(vcs, state, change.path)));
   const files: { path: string; content: string; baseBlobSha: string | null }[] = [];
-  for (const { change, card } of planned) {
-    const base = await readForWrite(vcs, state, change.path);
+  planned.forEach(({ change, card }, i) => {
+    const base = bases[i];
     if (!base) {
       stale.push({ path: change.path, message: missingMessage(change.path) });
-      continue;
+      return;
     }
     const doc = parseDocument({ path: change.path, content: base.content });
     const current = {
       status: doc?.status ?? null,
-      assignee: typeof doc?.fields["x-pm-assignee"] === "string" ? (doc.fields["x-pm-assignee"] as string) : null,
+      assignee: typeof doc?.fields["x-pm-assignee"] === "string" ? (doc.fields["x-pm-assignee"] as string) || null : null,
     };
-    const message = staleMessage(change, card.id, current, rawLabel);
+    const message = staleMessage(change, card.id, current, label);
     if (message) {
       stale.push({ path: change.path, message });
-      continue;
+      return;
     }
     const patch: Record<string, unknown> = {};
     if (change.status) patch["x-pm-status"] = change.status.to;
     if (change.assignee) patch["x-pm-assignee"] = change.assignee.to ?? undefined;
     files.push({ path: change.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha });
-  }
+  });
   if (stale.length > 0) {
     const order = (path: string) => changes.findIndex((c) => c.path === path);
     stale.sort((a, b) => order(a.path) - order(b.path));

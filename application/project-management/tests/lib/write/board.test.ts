@@ -29,6 +29,8 @@ const setup = (opts: { viewer?: string; protect?: boolean; extra?: Record<string
     ["kim", "dave", "erin", "bob"].map((login) => ({ login, avatarUrl: "", permission: "write" as const }));
   return f;
 };
+const LABELS: Record<string, string> = { todo: "할 일", "in-progress": "진행 중", review: "리뷰", testing: "테스트 중" };
+const label = (s: string | null) => (s === null ? "상태 없음" : (LABELS[s] ?? s));
 const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 const move = (path: string, from: string | null, to: string): BoardChange => ({ path, status: { from, to } });
 
@@ -47,7 +49,7 @@ describe("saveBoard", () => {
     const r = await saveBoard(f.client, (await f.state())!, [
       move(T1, "in-progress", "review"),
       { path: T2, assignee: { from: null, to: "erin" } },
-    ]);
+    ], label);
     expect(r.result.ok).toBe(true);
     expect(f.file("main", T1)).toBe(T1_BODY.replace("x-pm-status: in-progress", "x-pm-status: review"));
     expect(f.file("main", T2)).toBe(task("todo", "x-pm-assignee: erin\n"));
@@ -62,10 +64,10 @@ describe("saveBoard", () => {
     const f = setup();
     const state = (await f.state())!;
     await f.client.commitFiles(state.ref, "main", { message: "x", files: [{ path: T2, content: task("review"), baseBlobSha: sha(task("todo")) }] });
-    const r = await saveBoard(f.client, state, [move(T1, "in-progress", "review"), move(T2, "todo", "in-progress"), move(`${STORY}/task/TASK-009-z.md`, "todo", "review")]);
+    const r = await saveBoard(f.client, state, [move(T1, "in-progress", "review"), move(T2, "todo", "in-progress"), move(`${STORY}/task/TASK-009-z.md`, "todo", "review")], label);
     expect(r.result).toMatchObject({ ok: false, code: "conflict" });
     expect(r.stale.map((s) => s.message)).toEqual([
-      "다른 사람이 먼저 바꿨습니다: TASK-002 todo → review",
+      "다른 사람이 먼저 바꿨습니다: TASK-002 할 일 → 리뷰",
       "TASK-009을(를) 찾을 수 없어 대기에서 뺐습니다",
     ]);
     expect(f.file("main", T1)).toBe(T1_BODY);
@@ -75,7 +77,7 @@ describe("saveBoard", () => {
     const f = setup();
     const state = (await f.state())!;
     f.client.readFile = async () => ({ content: task("review"), blobSha: "x" });
-    const r = await saveBoard(f.client, state, [move(T2, "todo", "in-progress")]);
+    const r = await saveBoard(f.client, state, [move(T2, "todo", "in-progress")], label);
     expect(r.result).toMatchObject({ ok: false, code: "conflict" });
     expect(r.stale).toHaveLength(1);
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
@@ -83,7 +85,7 @@ describe("saveBoard", () => {
 
   it("saveBoard rejects forbidden transition", async () => {
     const f = setup({ viewer: "dave" });
-    const r = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "done")]);
+    const r = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "done")], label);
     expect(r.result).toMatchObject({ ok: false, code: "forbidden" });
     expect(r.rejected).toHaveLength(1);
     expect(f.file("main", T1)).toBe(T1_BODY);
@@ -91,7 +93,7 @@ describe("saveBoard", () => {
 
   it("rejects assignee outside candidates", async () => {
     const f = setup();
-    const r = await saveBoard(f.client, (await f.state())!, [{ path: T2, assignee: { from: null, to: "bob" } }]);
+    const r = await saveBoard(f.client, (await f.state())!, [{ path: T2, assignee: { from: null, to: "bob" } }], label);
     expect(r.result).toMatchObject({ ok: false, code: "invalid" });
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
   });
@@ -99,11 +101,11 @@ describe("saveBoard", () => {
   it("rejects invalid requests", async () => {
     const f = setup();
     const s = (await f.state())!;
-    expect((await saveBoard(f.client, s, [])).result).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
-    expect((await saveBoard(f.client, s, [move(T2, "todo", "review"), move(T2, "todo", "review")])).result).toMatchObject({ code: "invalid" });
-    expect((await saveBoard(f.client, s, [{ path: T2 }])).result).toMatchObject({ code: "invalid" });
+    expect((await saveBoard(f.client, s, [], label)).result).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect((await saveBoard(f.client, s, [move(T2, "todo", "review"), move(T2, "todo", "review")], label)).result).toMatchObject({ code: "invalid" });
+    expect((await saveBoard(f.client, s, [{ path: T2 }], label)).result).toMatchObject({ code: "invalid" });
     const many = Array.from({ length: 51 }, (_, i) => move(`p${i}.md`, "todo", "review"));
-    expect((await saveBoard(f.client, s, many)).result).toMatchObject({ code: "invalid", message: "한 번에 50건까지 저장할 수 있습니다" });
+    expect((await saveBoard(f.client, s, many, label)).result).toMatchObject({ code: "invalid", message: "한 번에 50건까지 저장할 수 있습니다" });
   });
 
   it("saveBoard rejects locked cards", async () => {
@@ -112,14 +114,14 @@ describe("saveBoard", () => {
     await f.client.createBranch(f.ref, "pm/other", head);
     await f.client.commitFiles(f.ref, "pm/other", { message: "m", files: [{ path: T2, content: task("review"), baseBlobSha: sha(task("todo")) }] });
     await f.client.createChangeRequest(f.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
-    const r = await saveBoard(f.client, (await f.state())!, [move(T2, "todo", "in-progress")]);
+    const r = await saveBoard(f.client, (await f.state())!, [move(T2, "todo", "in-progress")], label);
     expect(r.result).toMatchObject({ ok: false, code: "forbidden" });
     expect(r.rejected[0].message).toContain("수정 중인 문서");
   });
 
   it("unassign removes x-pm-assignee key", async () => {
     const f = setup();
-    const r = await saveBoard(f.client, (await f.state())!, [{ path: T1, assignee: { from: "dave", to: null } }]);
+    const r = await saveBoard(f.client, (await f.state())!, [{ path: T1, assignee: { from: "dave", to: null } }], label);
     expect(r.result.ok).toBe(true);
     expect(f.file("main", T1)).toBe(task("in-progress"));
   });
@@ -127,24 +129,84 @@ describe("saveBoard", () => {
   it("conflict from commit returns code conflict", async () => {
     const f = setup();
     f.failNext("commitFiles", new VcsConflictError("race"));
-    const r = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "review")]);
+    const r = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "review")], label);
     expect(r.result).toMatchObject({ ok: false, code: "conflict" });
     expect(r.stale).toEqual([]);
   });
 
   it("protected default creates direct PR then second save continues on it", async () => {
     const f = setup({ protect: true });
-    const r1 = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "review")]);
+    const r1 = await saveBoard(f.client, (await f.state())!, [move(T1, "in-progress", "review")], label);
     expect(r1.result).toMatchObject({ ok: true, message: "브랜치 보호로 PR 경유 중" });
     const pr = [...f.prs.values()][0];
     const state2 = (await f.state())!;
     const b = await loadBoard(f.client, state2);
     expect(b.cards.find((c) => c.id === "TASK-001")).toMatchObject({ rawStatus: "review", review: { id: pr.id, url: pr.url } });
-    const r2 = await saveBoard(f.client, state2, [move(T1, "review", "testing"), move(T2, "todo", "in-progress")]);
+    const r2 = await saveBoard(f.client, state2, [move(T1, "review", "testing"), move(T2, "todo", "in-progress")], label);
     expect(r2.result.ok).toBe(true);
     expect(f.prs.size).toBe(1);
     expect(f.file(pr.headBranch, T1)).toContain("x-pm-status: testing");
     expect(f.file(pr.headBranch, T2)).toContain("x-pm-status: in-progress");
     expect(f.file("main", T1)).toBe(T1_BODY);
+  });
+
+  it("labels stale messages", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    f.client.readFile = async () => ({ content: task("testing", "x-pm-assignee: erin\n"), blobSha: "x" });
+    const r = await saveBoard(f.client, state, [move(T2, "todo", "review")], label);
+    expect(r.stale[0].message).toBe("다른 사람이 먼저 바꿨습니다: TASK-002 할 일 → 테스트 중");
+  });
+
+  it("rejects malformed shapes", async () => {
+    const f = setup();
+    const s = (await f.state())!;
+    const bad = [
+      { path: T2, status: "review" },
+      { path: T2, status: { from: 1, to: "review" } },
+      { path: T2, status: { from: "todo", to: "" } },
+      { path: T2, status: { from: "todo" } },
+      { path: T2, status: null },
+      { path: T2, assignee: { from: undefined, to: null } },
+      { path: T2, assignee: { from: null, to: 3 } },
+      { path: T2, assignee: "erin" },
+      { path: 5, status: { from: "todo", to: "review" } },
+    ];
+    for (const c of bad) {
+      expect((await saveBoard(f.client, s, [c as unknown as BoardChange], label)).result).toMatchObject({
+        ok: false,
+        code: "invalid",
+        message: "잘못된 요청입니다",
+      });
+    }
+  });
+
+  it("same-value changes are invalid for status and assignee", async () => {
+    const f = setup();
+    const s = (await f.state())!;
+    const a = await saveBoard(f.client, s, [move(T2, "todo", "todo")], label);
+    expect(a.result).toMatchObject({ ok: false, code: "invalid" });
+    expect(a.rejected[0].message).toContain("같은 상태입니다");
+    const b = await saveBoard(f.client, s, [{ path: T1, assignee: { from: "dave", to: "dave" } }], label);
+    expect(b.result).toMatchObject({ ok: false, code: "invalid" });
+  });
+
+  it("empty x-pm-assignee counts as unassigned", async () => {
+    const f = setup({ extra: { [T2]: task("todo", 'x-pm-assignee: ""\n') } });
+    const state = (await f.state())!;
+    expect((await loadBoard(f.client, state)).cards.find((c) => c.id === "TASK-002")!.assignee).toBeNull();
+    const r = await saveBoard(f.client, state, [{ path: T2, assignee: { from: null, to: "erin" } }], label);
+    expect(r.result.ok).toBe(true);
+    expect(f.file("main", T2)).toMatch(/x-pm-assignee: "?erin"?/);
+  });
+
+  it("hides cards deleted in the target PR", async () => {
+    const f = setup({ protect: true });
+    const head = (await f.client.getBranchHead(f.ref, "main"))!;
+    await f.client.createBranch(f.ref, "pm/del", head);
+    await f.client.commitFiles(f.ref, "pm/del", { message: "m", files: [{ path: T2, content: null, baseBlobSha: sha(task("todo")) }] });
+    await f.client.createChangeRequest(f.ref, { head: "pm/del", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    const b = await loadBoard(f.client, (await f.state())!);
+    expect(b.cards.map((c) => c.id)).toEqual(["TASK-001"]);
   });
 });
