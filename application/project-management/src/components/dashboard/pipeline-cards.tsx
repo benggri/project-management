@@ -1,6 +1,5 @@
-import { ChevronRight } from "lucide-react";
-import { Fragment } from "react";
 import type { Summary } from "@/lib/pm/graph";
+import { cn } from "@/lib/utils";
 
 export function PipelineCards({ summary: s }: { summary: Summary }) {
   const cards = [
@@ -16,21 +15,21 @@ export function PipelineCards({ summary: s }: { summary: Summary }) {
     { label: "배포", value: `${s.released}`, note: "released 상태 RELEASE" },
   ];
   return (
-    <ol aria-label="진행 단계" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <ol
+      aria-label="진행 단계"
+      className="relative grid auto-cols-[7rem] grid-flow-col gap-0 overflow-x-auto sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-6"
+    >
       {cards.map((c, i) => (
-        <Fragment key={c.label}>
-          <li className="relative flex flex-col gap-1 rounded-lg border bg-card p-3">
-            <span className="text-xs text-muted-foreground">{c.label}</span>
-            <span className="text-lg font-semibold tabular-nums">{c.value}</span>
-            <span className="text-xs text-muted-foreground">{c.note}</span>
-            {i < cards.length - 1 ? (
-              <ChevronRight
-                aria-hidden
-                className="absolute top-1/2 -right-3 hidden size-4 -translate-y-1/2 bg-background text-muted-foreground lg:block"
-              />
-            ) : null}
-          </li>
-        </Fragment>
+        <li key={c.label} className="relative flex min-w-28 flex-col gap-1 pt-6 pr-3">
+          <span
+            aria-hidden
+            className={cn("absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-primary", c.value !== "0" && "bg-primary")}
+          />
+          {i < cards.length - 1 ? <span aria-hidden className="absolute top-[11px] right-0 left-3 h-0.5 bg-border" /> : null}
+          <span className="text-xs text-muted-foreground">{c.label}</span>
+          <span className="text-xl font-semibold tabular-nums">{c.value}</span>
+          <span className="text-xs text-muted-foreground">{c.note}</span>
+        </li>
       ))}
     </ol>
   );
