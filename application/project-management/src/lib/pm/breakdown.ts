@@ -1,0 +1,89 @@
+import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import { createDocument } from "@/lib/pm/okf-write";
+
+export const MAX_BREAKDOWN_ITEMS = 20;
+
+export interface BreakdownItem {
+  type: "task" | "ops-task";
+  title: string;
+  layer: string | null;
+  assignee: string | null;
+}
+
+export interface BreakdownInput {
+  requirements: string[];
+  epic: { existing: string } | { title: string } | null;
+  story: { existing: string } | { title: string } | null;
+  items: BreakdownItem[];
+}
+
+export interface PlannedDoc {
+  id: string;
+  path: string;
+  type: "epic" | "story" | "task" | "ops-task";
+  title: string;
+  content: string;
+}
+
+const TITLE_PROBLEM = "제목은 1~100자로 입력하세요";
+const validTitle = (t: string) => t.length >= 1 && t.length <= 100;
+const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
+const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugify(title)}` : ""}`;
+
+export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: string } {
+  const { items } = input;
+  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: `작업은 ${MAX_BREAKDOWN_ITEMS}개까지 만들 수 있습니다` };
+  const story = input.story;
+  const epic = story && "existing" in story ? null : input.epic;
+  if (story && "title" in story && !epic) return { error: "새 Story는 Epic이 있어야 합니다" };
+  if (items.length > 0 && !story) return { error: "작업은 Story가 있어야 합니다" };
+  const newEpic = epic && "title" in epic ? epic : null;
+  const newStory = story && "title" in story ? story : null;
+  if (!newEpic && !newStory && items.length === 0) return { error: "만들 문서가 없습니다" };
+
+  const titles = [
+    ...(newEpic ? [["Epic", newEpic.title.trim()] as const] : []),
+    ...(newStory ? [["Story", newStory.title.trim()] as const] : []),
+    ...items.map((i, n) => [`작업 ${n + 1}`, i.title.trim()] as const),
+  ];
+  for (const [label, title] of titles) if (!validTitle(title)) return { error: `${label}: ${TITLE_PROBLEM}` };
+
+  const requirements = input.requirements.map(bundleLink);
+  const used = [...usedPaths];
+  const docs: PlannedDoc[] = [];
+  const add = (kind: "EPIC" | "STORY" | "TASK" | "OPS", type: PlannedDoc["type"], title: string, place: (id: string) => string, fields: [string, unknown][]) => {
+    const id = nextDocId(kind, used);
+    const path = place(id);
+    used.push(path);
+    const content = createDocument([["type", type], ["title", title], ...fields, ["x-pm-requirements", requirements]], `# ${title}`);
+    docs.push({ id, path, type, title, content });
+    return path;
+  };
+
+  let epicDir: string | null = epic && "existing" in epic ? dirOf(epic.existing) : null;
+  if (newEpic) {
+    const title = newEpic.title.trim();
+    epicDir = dirOf(add("EPIC", "epic", title, (id) => `docs/development/epic/${named(id, title)}/epic.md`, []));
+  }
+  let storyDir: string | null = story && "existing" in story ? dirOf(story.existing) : null;
+  if (newStory && epicDir) {
+    const title = newStory.title.trim();
+    storyDir = dirOf(add("STORY", "story", title, (id) => `${epicDir}/story/${named(id, title)}/story.md`, []));
+  }
+  for (const item of items) {
+    const title = item.title.trim();
+    if (item.type === "task") {
+      add("TASK", "task", title, (id) => `${storyDir}/task/${named(id, title)}.md`, [
+        ["x-pm-status", "todo"],
+        ["x-pm-layer", item.layer ?? undefined],
+        ["x-pm-assignee", item.assignee ?? undefined],
+      ]);
+    } else {
+      add("OPS", "ops-task", title, (id) => `${storyDir}/ops-task/${named(id, title)}.md`, [
+        ["x-pm-status", "todo"],
+        ["x-pm-assignee", item.assignee ?? undefined],
+      ]);
+    }
+  }
+  return { docs };
+}
