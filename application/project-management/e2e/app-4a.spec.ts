@@ -69,13 +69,9 @@ test("refresh failure asks to log in again", async ({ page }) => {
 });
 
 test("refresh failure during a server action sends the user to login", async ({ page }) => {
-  // 갱신 횟수가 흔들려도 폼 제출 시점에 다시 갱신이 필요하도록 넉넉히 5분짜리 토큰을 준다.
-  await mockControl("token-lifetime", { seconds: 300, count: 10 });
-  await loginApp(page, "alice");
-  await page.goto("/repos/new");
-  await expect(page.getByRole("combobox", { name: "소유자" })).toBeVisible();
-  await mockControl("refresh-fail", { mode: "auth" });
-  // 세션이 지워진 뒤 도착하는 링크 prefetch(RSC)는 리다이렉트되어 콘솔에 404를 남기므로 비운 응답으로 대신한다.
+  // 짧은 토큰은 요청마다 갱신을 일으키고, 갱신은 옛 access token을 무효로 만든다. 링크 prefetch(RSC)가 페이지 렌더와
+  // 겹치면 렌더 중인 요청이 방금 무효가 된 토큰으로 401을 받아 폼을 열기도 전에 세션이 만료되므로,
+  // prefetch는 처음부터 비운 응답으로 대신한다(세션이 지워진 뒤 도착한 prefetch가 콘솔에 남기는 404도 함께 막는다).
   await page.route(
     (url) => url.searchParams.has("_rsc"),
     (route) =>
@@ -83,6 +79,16 @@ test("refresh failure during a server action sends the user to login", async ({ 
         ? route.fulfill({ status: 204 })
         : route.continue(),
   );
+  // 갱신 횟수가 흔들려도 폼 제출 시점에 다시 갱신이 필요하도록 넉넉히 5분짜리 토큰을 준다.
+  await mockControl("token-lifetime", { seconds: 300, count: 10 });
+  await loginApp(page, "alice");
+  // 중단된 /repos 렌더가 서버에서 계속 옛 토큰을 쓰지 않도록 목록이 끝까지 그려진 뒤 이동한다.
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.goto("/repos/new");
+  await expect(page.getByRole("combobox", { name: "소유자" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await mockControl("refresh-fail", { mode: "auth" });
   await page.getByRole("combobox", { name: "소유자" }).click();
   await page.getByRole("option", { name: /^alice/ }).click();
   await page.getByLabel("이름").fill("after-expiry");
