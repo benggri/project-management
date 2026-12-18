@@ -122,6 +122,7 @@ function AssignmentForm({
       <Hidden owner={owner} repo={repo} path={data.path} />
       <input type="hidden" name="fromAssignee" value={a.assignee ?? ""} />
       <input type="hidden" name="fromLayer" value={a.layer ?? ""} />
+      {a.layers ? null : <input type="hidden" name="toLayer" value={a.layer ?? ""} />}
       <div className="flex flex-wrap items-center gap-2">
         {a.layers ? (
           <>

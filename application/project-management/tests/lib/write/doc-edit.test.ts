@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CONFLICT_MESSAGE } from "@/lib/write/result";
-import { changeDocStatus, editWorkDocument, loadDocEdit, updateAssignment } from "@/lib/write/doc-edit";
+import { VcsAuthError, VcsConflictError } from "@/lib/vcs";
+import { changeDocStatus, editWorkDocument, loadDocEdit, tryLoadDocEdit, updateAssignment } from "@/lib/write/doc-edit";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
@@ -42,6 +42,16 @@ const setup = (opts: { viewer?: string; extra?: Record<string, string> } = {}) =
 const label = (s: string | null) => s ?? "상태 없음";
 const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 const message = (r: { message: string }) => r.message;
+const CHANGED = "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요";
+const OPS = `${STORY}/ops-task/OPS-001-app.md`;
+const lockWith = async (f: ReturnType<typeof setup>, path: string, content: string, base: string) => {
+  const s0 = (await f.state())!;
+  const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+  await f.client.ensureLabels(s0.ref, ["pm:request"]);
+  await f.client.createBranch(s0.ref, "pm/other", head);
+  await f.client.commitFiles(s0.ref, "pm/other", { message: "x", files: [{ path, content, baseBlobSha: sha(base) }] });
+  await f.client.createChangeRequest(s0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
+};
 
 describe("changeDocStatus", () => {
   it("delegates task to saveBoard", async () => {
@@ -61,7 +71,25 @@ describe("changeDocStatus", () => {
       files: [{ path: T1, content: task("review"), baseBlobSha: sha(T1_BODY) }],
     });
     const r = await changeDocStatus(f.client, state, { path: T1, from: "in-progress", to: "testing" }, label);
-    expect(r).toMatchObject({ ok: false, code: "conflict" });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED });
+    expect(f.callsOf("commitFiles")).toHaveLength(1);
+  });
+
+  it("refuses locked task", async () => {
+    const f = setup();
+    await lockWith(f, T1, task("review"), T1_BODY);
+    const before = f.callsOf("commitFiles").length;
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: T1, from: "in-progress", to: "review" }, label);
+    expect(r).toMatchObject({ ok: false, code: "forbidden" });
+    expect(message(r)).toMatch(/수정 중인 문서입니다/);
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+  });
+
+  it("maps a repository conflict to the changed-first message", async () => {
+    const f = setup();
+    f.failNext("commitFiles", new VcsConflictError("x"));
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "ready" }, label);
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED });
   });
 
   it("test draft→ready commits", async () => {
@@ -127,7 +155,7 @@ describe("changeDocStatus", () => {
   it("returns conflict when status changed", async () => {
     const f = setup();
     const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "ready", to: "draft" }, label);
-    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요" });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
@@ -172,7 +200,7 @@ describe("updateAssignment", () => {
   it("returns conflict when assignee changed", async () => {
     const f = setup();
     const r = await updateAssignment(f.client, (await f.state())!, input(["erin", "fay"], ["frontend", "frontend"]));
-    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요" });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
@@ -183,8 +211,25 @@ describe("updateAssignment", () => {
       },
     });
     const r = await updateAssignment(f.client, (await f.state())!, input(["dave", "dave"], ["frontend", "backend"]));
-    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "담당자를 후보에서 고르세요" });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("keeps an unchanged legacy layer", async () => {
+    const f = setup({ extra: { [T1]: task("in-progress", "x-pm-layer: mobile\nx-pm-assignee: dave\n") } });
+    const r = await updateAssignment(f.client, (await f.state())!, { path: T1, assignee: { from: "dave", to: "erin" }, layer: { from: "mobile", to: "mobile" } });
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", T1)).toContain("x-pm-layer: mobile");
+    expect(f.file("main", T1)).toContain("x-pm-assignee: erin");
+  });
+
+  it("ignores layer input for ops-task", async () => {
+    const ops = "---\ntype: ops-task\ntitle: O\nx-pm-status: todo\nx-pm-layer: infra\n---\n\nops\n";
+    const f = setup({ extra: { [OPS]: ops } });
+    const state = (await f.state())!;
+    const r = await updateAssignment(f.client, state, { path: OPS, assignee: { from: null, to: "dave" }, layer: { from: "infra", to: null } });
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", OPS)).toBe(ops.replace("x-pm-layer: infra\n", "x-pm-layer: infra\nx-pm-assignee: dave\n"));
   });
 
   it("rejects unknown layer and no-op", async () => {
@@ -231,7 +276,7 @@ describe("editWorkDocument", () => {
   it("conflicts on blob change", async () => {
     const f = setup();
     const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: "stale", title: "T", body: "x" });
-    expect(r).toMatchObject({ ok: false, code: "conflict", message: CONFLICT_MESSAGE });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
@@ -250,7 +295,8 @@ describe("editWorkDocument", () => {
   it("refuses requirement documents", async () => {
     const f = setup({ extra: { "docs/requirements/FR-001-a.md": "---\ntype: functional-requirement\ntitle: F\n---\n\n# F\n" } });
     const r = await editWorkDocument(f.client, (await f.state())!, { path: "docs/requirements/FR-001-a.md", baseBlobSha: "x", title: "T", body: "x" });
-    expect(r).toMatchObject({ ok: false });
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "이 문서는 여기서 수정할 수 없습니다" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
   it("refuses locked", async () => {
@@ -304,6 +350,16 @@ describe("loadDocEdit", () => {
       allowed: false,
       reason: "태그 v1.0.0가 o/r에 없습니다. 태그를 만든 뒤 다시 시도하세요",
     });
+  });
+
+  it("tryLoadDocEdit hides the section on read errors but rethrows auth errors", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    f.failNext("readFile", new Error("boom"));
+    expect(await tryLoadDocEdit(f.client, state, T1)).toBeNull();
+    f.failNext("readFile", new VcsAuthError("expired"));
+    await expect(tryLoadDocEdit(f.client, state, T1)).rejects.toBeInstanceOf(VcsAuthError);
+    expect(await tryLoadDocEdit(f.client, state, T1)).not.toBeNull();
   });
 
   it("returns null for other types and missing paths", async () => {

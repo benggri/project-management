@@ -9,29 +9,26 @@ import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import type { VcsClient } from "@/lib/vcs";
 import { withVcs } from "@/lib/with-vcs";
 
+const text = (form: FormData, key: string) => {
+  const v = form.get(key);
+  return typeof v === "string" ? v : "";
+};
+
 export async function commentConversationAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
-  const text = (key: string) => {
-    const v = form.get(key);
-    return typeof v === "string" ? v : "";
-  };
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"));
     if (!state) return invalid("저장소를 찾을 수 없습니다");
-    return commentOnConversation(vcs, state, { path: text("path"), body: text("body") });
+    return commentOnConversation(vcs, state, { path: text(form, "path"), body: text(form, "body") });
   });
   if (wroteSomething(result)) revalidateRepoLayout();
   return result;
 }
 
-const field = (form: FormData, key: string) => {
-  const v = form.get(key);
-  return typeof v === "string" ? v : "";
-};
 const orNull = (v: string) => (v === "" ? null : v);
 
 async function run(form: FormData, write: (vcs: VcsClient, state: RepoState) => Promise<WriteResult>): Promise<WriteResult> {
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, field(form, "owner"), field(form, "repo"));
+    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"));
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return write(vcs, state);
   });
@@ -44,7 +41,7 @@ export async function changeStatusAction(_prev: WriteResult | null, form: FormDa
     changeDocStatus(
       vcs,
       state,
-      { path: field(form, "path"), from: orNull(field(form, "from")), to: field(form, "to") },
+      { path: text(form, "path"), from: orNull(text(form, "from")), to: text(form, "to") },
       (s) => statusLabel(s)?.label ?? s ?? "상태 없음",
     ),
   );
@@ -53,9 +50,9 @@ export async function changeStatusAction(_prev: WriteResult | null, form: FormDa
 export async function updateAssignmentAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   return run(form, (vcs, state) =>
     updateAssignment(vcs, state, {
-      path: field(form, "path"),
-      assignee: { from: orNull(field(form, "fromAssignee")), to: orNull(field(form, "toAssignee")) },
-      layer: { from: orNull(field(form, "fromLayer")), to: orNull(field(form, "toLayer")) },
+      path: text(form, "path"),
+      assignee: { from: orNull(text(form, "fromAssignee")), to: orNull(text(form, "toAssignee")) },
+      layer: { from: orNull(text(form, "fromLayer")), to: orNull(text(form, "toLayer")) },
     }),
   );
 }
@@ -63,10 +60,10 @@ export async function updateAssignmentAction(_prev: WriteResult | null, form: Fo
 export async function editWorkDocumentAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   return run(form, (vcs, state) =>
     editWorkDocument(vcs, state, {
-      path: field(form, "path"),
-      baseBlobSha: field(form, "baseBlobSha"),
-      title: field(form, "title"),
-      body: field(form, "body"),
+      path: text(form, "path"),
+      baseBlobSha: text(form, "baseBlobSha"),
+      title: text(form, "title"),
+      body: text(form, "body"),
     }),
   );
 }

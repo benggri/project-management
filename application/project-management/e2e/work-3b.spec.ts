@@ -74,7 +74,7 @@ test("developer cannot edit title or assignment", async ({ page }) => {
   await loginAs(page, "dave");
   await page.goto(TASK_002);
   const section = page.getByRole("region", { name: "편집" });
-  await expect(section.getByText("manager 역할이 필요합니다").first()).toBeVisible();
+  await expect(section.getByText("manager 역할이 필요합니다")).toHaveCount(2);
   await expect(section.getByRole("button", { name: "담당 저장" })).toBeDisabled();
   await expect(section.getByRole("button", { name: "제목·본문 수정" })).toBeDisabled();
 });

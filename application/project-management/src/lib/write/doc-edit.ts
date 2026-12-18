@@ -7,12 +7,12 @@ import { can, workEditDecision, type Decision } from "@/lib/pm/permissions";
 import { releaseStatusDecision } from "@/lib/pm/release";
 import { testStatusDecision } from "@/lib/pm/test-run";
 import { canTransition, type BoardType } from "@/lib/pm/transitions";
-import { VcsAuthError, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, atLeast, type VcsClient } from "@/lib/vcs";
 import { loadCandidatePool } from "./breakdown";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, lockReason, readForWrite } from "./direct";
 import { saveBoard } from "./board";
-import { CONFLICT_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
+import { forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
 export const EDIT_TYPES = ["epic", "story", "task", "ops-task", "bug", "test", "release"];
 const ASSIGN_TYPES: readonly string[] = ["task", "bug", "ops-task"];
@@ -38,6 +38,9 @@ export interface DocEditData {
 
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const idOf = (doc: ParsedDoc) => doc.id ?? doc.type;
+const changedFirst = (): WriteResult => ({ ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] });
+// 저장소 쪽 충돌(VcsConflictError)도 같은 문구로 보여준다.
+const unify = (r: WriteResult): WriteResult => (!r.ok && r.code === "conflict" ? changedFirst() : r);
 const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
 
 interface TagInfo {
@@ -96,6 +99,10 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
     if (LAYER_TYPES.includes(type)) {
       for (const layer of LAYERS) candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
     }
+    const legacy = str(doc.fields["x-pm-layer"]);
+    if (legacy && !(legacy in candidates) && LAYER_TYPES.includes(type)) {
+      candidates[legacy] = assigneeCandidates(entries, collaborators, type as BoardType, legacy);
+    }
     assignment = {
       assignee: str(doc.fields["x-pm-assignee"]),
       layer: str(doc.fields["x-pm-layer"]),
@@ -133,15 +140,13 @@ export async function changeDocStatus(
 
   if (doc.type === "task" || doc.type === "bug" || doc.type === "ops-task") {
     const r = await saveBoard(vcs, state, [{ path: input.path, status: { from: input.from, to: input.to } }], label);
-    if (r.stale.length > 0) return { ok: false, code: "conflict", message: r.stale[0].message, links: [] };
-    if (r.rejected.length > 0 || !r.result.ok) return r.result;
+    if (r.stale.length > 0) return changedFirst();
+    if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
     return { ...r.result, message: `${id} 상태를 바꿨습니다${via(r.result)}` };
   }
   if (doc.type !== "test" && doc.type !== "release") return invalid("이 문서는 상태를 바꿀 수 없습니다");
 
   const ctx = permissionContext(state);
-  const perm = can(doc.type === "test" ? "test.write" : "release.write", ctx);
-  if (!perm.allowed) return forbidden(perm.reason);
   const d =
     doc.type === "test"
       ? testStatusDecision(ctx, input.from, input.to)
@@ -149,7 +154,7 @@ export async function changeDocStatus(
           ctx,
           input.from,
           input.to,
-          input.to === "released" ? await tagInfo(vcs, state, doc) : { name: null, repo: "", exists: true },
+          input.to === "released" ? await tagInfo(vcs, state, doc) : undefined,
         );
   if (!d.allowed) return invalid(d.reason);
   const locked = lockReason(state, input.path);
@@ -158,7 +163,7 @@ export async function changeDocStatus(
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
   const current = parseDocument({ path: input.path, content: base.content })?.status ?? null;
-  if (current !== input.from) return { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] };
+  if (current !== input.from) return changedFirst();
   try {
     const title = `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
     const r = await commitOrPropose(vcs, state, {
@@ -166,7 +171,7 @@ export async function changeDocStatus(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, { "x-pm-status": input.to }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${via(r)}` } : r;
+    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${via(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -186,12 +191,14 @@ export async function updateAssignment(
   const perm = can("work.assign", permissionContext(state));
   if (!perm.allowed) return forbidden(perm.reason);
   if (!ASSIGN_TYPES.includes(doc.type)) return invalid("이 문서는 담당자를 지정할 수 없습니다");
-  const { assignee, layer } = input;
-  if (layer.to !== null && (!LAYER_TYPES.includes(doc.type) || !(LAYERS as readonly string[]).includes(layer.to))) {
-    return invalid("레이어를 확인하세요");
-  }
+  const { assignee } = input;
+  // 레이어가 없는 유형(ops-task)은 기존 값을 그대로 둔다.
+  const layer = LAYER_TYPES.includes(doc.type) ? input.layer : { from: input.layer.from, to: input.layer.from };
   const assigneeChanged = assignee.to !== assignee.from;
   const layerChanged = layer.to !== layer.from;
+  if (layerChanged && layer.to !== null && !(LAYERS as readonly string[]).includes(layer.to)) {
+    return invalid("레이어를 확인하세요");
+  }
   if (!assigneeChanged && !layerChanged) return invalid("바뀐 내용이 없습니다");
   if (assignee.to !== null && (assigneeChanged || layerChanged)) {
     const { entries, collaborators } = await loadCandidatePool(vcs, state);
@@ -205,9 +212,8 @@ export async function updateAssignment(
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
   const fields = parseDocument({ path: input.path, content: base.content })?.fields ?? {};
-  if (str(fields["x-pm-assignee"]) !== assignee.from || str(fields["x-pm-layer"]) !== layer.from) {
-    return { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] };
-  }
+  const layerStale = LAYER_TYPES.includes(doc.type) && str(fields["x-pm-layer"]) !== layer.from;
+  if (str(fields["x-pm-assignee"]) !== assignee.from || layerStale) return changedFirst();
   const id = idOf(doc);
   try {
     const patch: Record<string, unknown> = {};
@@ -219,7 +225,7 @@ export async function updateAssignment(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${via(r)}` } : r;
+    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${via(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -242,7 +248,7 @@ export async function editWorkDocument(
 
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
-  if (base.baseBlobSha !== input.baseBlobSha) return { ok: false, code: "conflict", message: CONFLICT_MESSAGE, links: [] };
+  if (base.baseBlobSha !== input.baseBlobSha) return changedFirst();
   const id = idOf(doc);
   try {
     const message = `pm: ${id} 수정`;
@@ -251,8 +257,19 @@ export async function editWorkDocument(
       message,
       files: [{ path: input.path, content: setFields(replaceBody(base.content, input.body), { title }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${via(r)}` } : r;
+    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${via(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
+  }
+}
+
+// 읽기 실패가 상세 화면 전체를 막지 않게 한다. 인증 만료만 그대로 올린다.
+export async function tryLoadDocEdit(vcs: VcsClient, state: RepoState, path: string): Promise<DocEditData | null> {
+  if (!atLeast(state.repo.permission, "write") || state.roles.length === 0) return null;
+  try {
+    return await loadDocEdit(vcs, state, path);
+  } catch (e) {
+    if (e instanceof VcsAuthError) throw e;
+    return null;
   }
 }

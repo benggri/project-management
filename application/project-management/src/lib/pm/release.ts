@@ -27,14 +27,14 @@ export function releaseStatusDecision(
   ctx: PermissionContext,
   from: string | null,
   to: string,
-  tag: { name: string | null; repo: string; exists: boolean },
+  tag?: { name: string | null; repo: string; exists: boolean },
 ): Decision {
   const perm = can("release.write", ctx);
   if (!perm.allowed) return perm;
   if (!STATUSES.release.includes(to)) return { allowed: false, reason: "이 유형에 없는 상태입니다" };
   if (from === to) return { allowed: false, reason: "같은 상태입니다" };
   if (to === "released") {
-    if (!tag.name) return { allowed: false, reason: "태그(x-pm-tag)가 없습니다" };
+    if (!tag?.name) return { allowed: false, reason: "태그(x-pm-tag)가 없습니다" };
     if (!tag.exists) {
       return { allowed: false, reason: `태그 ${tag.name}가 ${tag.repo}에 없습니다. 태그를 만든 뒤 다시 시도하세요` };
     }

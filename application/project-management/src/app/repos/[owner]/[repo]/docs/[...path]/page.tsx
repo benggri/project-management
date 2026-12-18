@@ -12,7 +12,7 @@ import { breakdownAction } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
-import { loadDocEdit } from "@/lib/write/doc-edit";
+import { tryLoadDocEdit } from "@/lib/write/doc-edit";
 import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, updateAssignmentAction } from "./actions";
@@ -28,7 +28,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   const repoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const { doc } = detail;
   const decision = breakdownAction(permissionContext(state), doc);
-  const edit = await withVcs((vcs) => loadDocEdit(vcs, state, doc.path));
+  const edit = await withVcs((vcs) => tryLoadDocEdit(vcs, state, doc.path));
   const breakdown = decision ? (
     decision.allowed ? (
       <div>
