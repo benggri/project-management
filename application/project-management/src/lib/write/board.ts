@@ -187,7 +187,9 @@ export async function saveBoard(
     return fail(denied ? forbidden(first) : invalid(first), stale, rejected);
   }
 
-  const bases = await Promise.all(planned.map(({ change }) => prefetched?.get(change.path) ?? readForWrite(vcs, state, change.path)));
+  const bases = await Promise.all(
+    planned.map(({ change }) => prefetched?.get(change.path) ?? readForWrite(vcs, state, change.path)),
+  );
   const files: { path: string; content: string; baseBlobSha: string | null }[] = [];
   planned.forEach(({ change, card }, i) => {
     const base = bases[i];

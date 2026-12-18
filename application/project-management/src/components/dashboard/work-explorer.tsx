@@ -160,7 +160,8 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
   const [sorting, setSorting] = useState<SortingState>([{ id: "work", desc: false }]);
 
   const shown = useMemo(() => filterWork(items, filter), [items, filter]);
-  const active = filter.query !== "" || filter.type !== "all" || filter.status !== "all" || filter.includeRetired;
+  const active =
+    filter.query !== "" || filter.type !== "all" || filter.status !== "all" || filter.includeRetired;
   const reset = () => setFilter(EMPTY_WORK_FILTER);
 
   return (

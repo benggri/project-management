@@ -244,7 +244,8 @@ describe("lifecycleChangeOf races", () => {
     });
   });
   it("reads a one-doc PR with no change beyond status as a restore even when main is already current", () => {
-    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(old))).toEqual({ kind: "restore", oldPath: P("001") });
+    const current = old;
+    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(current))).toEqual({ kind: "restore", oldPath: P("001") });
     const stable = fr("001", "title: A\nstatus: stable");
     expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(stable))).toBeNull();
   });
