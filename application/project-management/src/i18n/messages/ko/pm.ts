@@ -1,5 +1,6 @@
 export const pm = {
   // 아직 Msg가 아닌 문자열(lib/write의 잠금 사유 등)을 그대로 싣는 임시 통로.
+  // Task 6이 lib/write 사용처를, Task 8이 나머지 UI 사용처를 없앤다(tests/i18n/passthrough.test.ts의 목록이 비면 삭제).
   passthrough: "{text}",
   board: {
     none: "없음",
@@ -20,7 +21,7 @@ export const pm = {
     titleProblem: "제목은 1~{max}자로 입력하세요",
     titleInvalid: "{label}: {problem}",
     itemLabel: "작업 {n}",
-    tooMany: "작업은 {max}개까지 만들 수 있습니다",
+    tooMany: { other: "작업은 {count}개까지 만들 수 있습니다" },
     storyNeedsEpic: "새 스토리는 에픽이 있어야 합니다",
     itemsNeedStory: "작업은 스토리가 있어야 합니다",
     nothing: "만들 문서가 없습니다",
@@ -131,6 +132,7 @@ export const pm = {
   },
   testRun: {
     tableProblem: '실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요',
+    needReady: "준비(ready) 상태로 바꾼 뒤 기록하세요",
     memoTooLong: "메모는 {max}자 이하로 입력하세요",
     cannotChangeFrom: "이 상태에서는 바꿀 수 없습니다",
   },

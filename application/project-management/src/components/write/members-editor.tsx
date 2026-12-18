@@ -276,7 +276,7 @@ export function MembersEditor({
         }}
       />
       <div className="flex flex-wrap items-start gap-2">
-        <DisabledReason decision={edits.length ? { allowed: true, via: "user" } : { allowed: false, reason: msg("pm.passthrough", { text: "변경 사항이 없습니다" }) }}>
+        <DisabledReason decision={edits.length ? { allowed: true, via: "user" } : { allowed: false, reason: msg("pm.members.noChange") }}>
           <Button type="submit" disabled={pending} aria-busy={pending}>
             PR 만들기
           </Button>

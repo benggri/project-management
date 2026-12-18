@@ -32,7 +32,11 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
           <MsgText msg={label.label} />
         </StatusBadge>
       ) : null}
-      {item.meta ? <span className="text-muted-foreground"><MsgText msg={item.meta} /></span> : null}
+      {item.meta ? (
+        <span className="text-muted-foreground">
+          <MsgText msg={item.meta} />
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -43,7 +47,9 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
   const items = expanded ? [...list.items, ...list.rest] : list.items;
   return (
     <section aria-label={t.msg(list.title)} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
-      <h3 className="font-medium"><MsgText msg={list.title} /></h3>
+      <h3 className="font-medium">
+        <MsgText msg={list.title} />
+      </h3>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
       ) : (

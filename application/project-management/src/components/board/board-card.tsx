@@ -42,9 +42,11 @@ function MenuItems({ options, onPick }: { options: MenuOption[]; onPick: (value:
       className="flex-col items-start gap-0"
     >
       <MsgText msg={o.label} />
-      {!o.decision.allowed ? <span className="text-xs text-muted-foreground">
+      {!o.decision.allowed ? (
+        <span className="text-xs text-muted-foreground">
           <MsgText msg={o.decision.reason} />
-        </span> : null}
+        </span>
+      ) : null}
     </DropdownMenuItem>
   ));
 }

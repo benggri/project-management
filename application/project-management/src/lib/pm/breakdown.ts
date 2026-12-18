@@ -57,7 +57,7 @@ const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugif
 
 export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: Msg } {
   const { items } = input;
-  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: msg("pm.breakdown.tooMany", { max: MAX_BREAKDOWN_ITEMS }) };
+  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: msg("pm.breakdown.tooMany", { count: MAX_BREAKDOWN_ITEMS }) };
   const story = input.story;
   const epic = story && "existing" in story ? null : input.epic;
   if (story && "title" in story && !epic) return { error: msg("pm.breakdown.storyNeedsEpic") };

@@ -120,7 +120,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       ? testWrite
       : ["ready", "passed", "failed"].includes(doc.status ?? "")
         ? testWrite
-        : ({ allowed: false, reason: msg("pm.passthrough", { text: "준비(ready) 상태로 바꾼 뒤 기록하세요" }) } as const);
+        : ({ allowed: false, reason: msg("pm.testRun.needReady") } as const);
     const bug = can("bug.create", ctx);
     const bugLink = (
       <Link href={bugFromTestHref(owner, repo, doc.path)} className={buttonVariants({ variant: "outline" })}>

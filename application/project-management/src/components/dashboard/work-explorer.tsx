@@ -123,7 +123,7 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     header: "레이어",
     enableSorting: false,
     accessorFn: (v) => v.layer,
-    cell: ({ row: { original: v } }) => (v.layer ? (LAYER_LABEL[v.layer] ?? v.layer) : "-"),
+    cell: ({ row: { original: v } }) => (v.layer ? <MsgText msg={LAYER_LABEL[v.layer] ?? v.layer} /> : "-"),
   },
   {
     id: "epic",

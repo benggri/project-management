@@ -74,9 +74,11 @@ function Column({
         <h2 className="text-sm font-semibold">
           {name} <span className="font-normal text-muted-foreground">{count}</span>
         </h2>
-        {refused ? <p className="text-xs text-muted-foreground">
+        {refused ? (
+          <p className="text-xs text-muted-foreground">
             <MsgText msg={reason} />
-          </p> : null}
+          </p>
+        ) : null}
       </header>
       <div role="list" aria-label={`${name} ${count}건`} className="flex flex-1 flex-col gap-2">
         {children}

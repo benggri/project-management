@@ -55,7 +55,8 @@ export function WarningsPanel({
                   ) : (
                     <code className="break-all text-xs">{w.path}</code>
                   )}
-                  <span className="break-words text-xs text-muted-foreground"><MsgText msg={w.message} />
+                  <span className="break-words text-xs text-muted-foreground">
+                    <MsgText msg={w.message} />
                   </span>
                 </li>
               ))}
