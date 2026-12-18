@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import type { TraceRow } from "@/lib/pm/graph";
 import type { ParsedDoc } from "@/lib/pm/okf";
@@ -43,7 +44,7 @@ describe("toTraceViews", () => {
   it("derives breakdown decisions from the permission context", () => {
     const ctx = { roles: ["manager" as const], permission: "write" as const, membersKnown: true };
     const rows = [row({}, { status: "approved" }), row({}, { status: "in-review" }), row({}, { id: null, status: "approved" })];
-    expect(toTraceViews(rows, ctx).map((v) => v.breakdown)).toEqual([
+    expect(tr(toTraceViews(rows, ctx).map((v) => v.breakdown))).toEqual([
       { allowed: true, via: "user" },
       { allowed: false, reason: "승인된 요구사항에서만 분해할 수 있습니다" },
       null,

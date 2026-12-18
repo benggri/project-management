@@ -1,4 +1,5 @@
 import { scrollShadowClass } from "@/components/shared/field-styles";
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { MEMBER_LABEL } from "@/components/dashboard/status-labels";
@@ -156,7 +157,7 @@ export function MembersPanel({
                   <TableCell className="py-2.5">{m.permission}</TableCell>
                   <TableCell className="py-2.5">
                     <StatusBadge tone={s.tone} icon={s.icon}>
-                      {s.label}
+                      <MsgText msg={s.label} />
                     </StatusBadge>
                   </TableCell>
                 </TableRow>

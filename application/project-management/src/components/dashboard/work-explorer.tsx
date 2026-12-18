@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -97,10 +99,10 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     sortDescFirst: false,
     sortFn: (a, b) => compareWorkStatus(a.original.status, b.original.status) || compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => {
-      const s = statusLabel(v.status ?? "none") ?? { ...STATUS_LABEL.none, label: v.status };
+      const s = statusLabel(v.status ?? "none") ?? { ...STATUS_LABEL.none, label: v.status ?? "" };
       return (
         <StatusBadge tone={s.tone} icon={s.icon}>
-          {s.label}
+          <MsgText msg={s.label} />
         </StatusBadge>
       );
     },
@@ -155,6 +157,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
 const getRowId = (v: WorkItemView) => v.key;
 
 export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoPath: string }) {
+  const t = useT();
+  const statusItems = STATUS_ITEMS.map((i) => ({ value: i.value, label: t.msg(i.label) }));
   const columns = useMemo(() => makeColumns(repoPath), [repoPath]);
   const [filter, setFilter] = useState<WorkFilter>(EMPTY_WORK_FILTER);
   const [sorting, setSorting] = useState<SortingState>([{ id: "work", desc: false }]);
@@ -198,7 +202,7 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
               </SelectContent>
             </Select>
             <Select
-              items={STATUS_ITEMS}
+              items={statusItems}
               value={filter.status}
               onValueChange={(v) => setFilter({ ...filter, status: v as WorkFilter["status"] })}
             >
@@ -206,7 +210,7 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {STATUS_ITEMS.map((i) => (
+                {statusItems.map((i) => (
                   <SelectItem key={i.value} value={i.value}>
                     {i.label}
                   </SelectItem>

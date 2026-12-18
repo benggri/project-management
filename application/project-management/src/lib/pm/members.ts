@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { Member, Permission } from "@/lib/vcs/types";
 
@@ -22,50 +23,50 @@ export interface ReconciledMember {
 const isRole = (v: string): v is Role => (ROLES as readonly string[]).includes(v);
 const key = (login: string) => login.toLowerCase();
 
-export function parseMembers(doc: ParsedDoc | undefined): { entries: MemberEntry[]; warnings: string[] } {
+export function parseMembers(doc: ParsedDoc | undefined): { entries: MemberEntry[]; warnings: Msg[] } {
   if (!doc) return { entries: [], warnings: [] };
-  const warnings: string[] = [];
+  const warnings: Msg[] = [];
   if (doc.type !== "members") {
-    return { entries: [], warnings: [`members 파일의 type이 "${doc.type}"임 (members 필요)`] };
+    return { entries: [], warnings: [msg("pm.warn.membersType", { type: doc.type })] };
   }
   const raw = doc.fields["x-pm-members"];
   if (raw === undefined || raw === null) return { entries: [], warnings };
   if (!Array.isArray(raw)) {
-    return { entries: [], warnings: ["x-pm-members가 배열이 아님"] };
+    return { entries: [], warnings: [msg("pm.warn.membersNotArray")] };
   }
 
   const entries: MemberEntry[] = [];
   const seen = new Set<string>();
   raw.forEach((item: unknown, i) => {
     if (item === null || typeof item !== "object" || Array.isArray(item)) {
-      warnings.push(`x-pm-members[${i}]가 객체가 아님`);
+      warnings.push(msg("pm.warn.memberNotObject", { index: i }));
       return;
     }
     const { login, roles, layers } = item as Record<string, unknown>;
     if (typeof login !== "string" || !login) {
-      warnings.push(`x-pm-members[${i}]의 login이 없거나 문자열이 아님`);
+      warnings.push(msg("pm.warn.loginMissing", { index: i }));
       return;
     }
     if (seen.has(key(login))) {
-      warnings.push(`중복된 login "${login}" (첫 항목만 사용)`);
+      warnings.push(msg("pm.warn.loginDuplicate", { login }));
       return;
     }
     seen.add(key(login));
 
     if (roles !== undefined && roles !== null && !Array.isArray(roles)) {
-      warnings.push(`roles가 배열이 아님 (login: ${login})`);
+      warnings.push(msg("pm.warn.rolesNotArray", { login }));
     }
     if (
       layers !== undefined &&
       layers !== null &&
       (!Array.isArray(layers) || layers.some((l) => typeof l !== "string"))
     ) {
-      warnings.push(`layers가 문자열 배열이 아님 (login: ${login})`);
+      warnings.push(msg("pm.warn.layersNotArray", { login }));
     }
     const validRoles: Role[] = [];
     for (const r of Array.isArray(roles) ? roles : []) {
       if (typeof r === "string" && isRole(r)) validRoles.push(r);
-      else warnings.push(`알 수 없는 role "${String(r)}" (login: ${login})`);
+      else warnings.push(msg("pm.warn.unknownRole", { role: String(r), login }));
     }
     entries.push({
       login,

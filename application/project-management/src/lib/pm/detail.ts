@@ -1,3 +1,4 @@
+import type { Msg } from "@/i18n/types";
 import { compareIds } from "@/lib/pm/compare";
 import { LINK_FIELDS, isExternal, linkValues, resolvedLinks, type DocGraph } from "@/lib/pm/graph";
 import { resolveLink, type ParsedDoc } from "@/lib/pm/okf";
@@ -43,7 +44,7 @@ export interface DocDetail {
   incoming: { field: string; sources: DocRef[] }[];
   children: DocRef[];
   external: { label: string; url: string }[];
-  warnings: string[];
+  warnings: Msg[];
   lifecycle: { retired: boolean; supersededBy: DocRef | null; latest: DocRef | null; replaces: DocRef[] };
 }
 

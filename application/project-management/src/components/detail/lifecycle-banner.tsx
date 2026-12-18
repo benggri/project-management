@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MsgText } from "@/i18n/msg-text";
+import { msg } from "@/i18n/types";
 import type { ReactNode } from "react";
 import type { DocDetail } from "@/lib/pm/detail";
 import { docHrefIn } from "@/lib/pm/detail";
@@ -23,7 +25,12 @@ export function LifecycleBanner({
   const { retired, supersededBy, latest } = lifecycle;
   if (!retired && !pending) return null;
   const pendingText = pending
-    ? `${pending.verb} ${pending.direct ? "반영 대기" : "검토 중"} (PR #${pending.changeRequestId})`
+    ? (
+        <>
+          <MsgText msg={msg(`pm.lifecycle.verb.${pending.verb}`)} /> {pending.direct ? "반영 대기" : "검토 중"} (PR #
+          {pending.changeRequestId})
+        </>
+      )
     : null;
   return (
     <div className="flex flex-col gap-1 rounded-xl border bg-muted/40 p-4 text-sm">

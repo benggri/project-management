@@ -1,3 +1,4 @@
+import type { Msg } from "@/i18n/types";
 import { cache } from "react";
 import { authMode } from "@/lib/env";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
@@ -111,7 +112,7 @@ export function kindOfPath(path: string): DocKind | null {
 
 export const MAX_BODY_BYTES = 100 * 1024;
 
-export function validateTitleBody(title: string, body: string): string | null {
+export function validateTitleBody(title: string, body: string): Msg | string | null {
   const t = title.trim();
   if (t.length < 1 || t.length > MAX_TITLE) return TITLE_PROBLEM;
   if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return "본문은 100KB 이하여야 합니다";

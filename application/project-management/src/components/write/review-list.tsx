@@ -1,5 +1,6 @@
 "use client";
 
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { useState } from "react";
 import { ClipboardCheck } from "lucide-react";
@@ -45,7 +46,7 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
       const l = REVIEW_BADGE_LABEL[r.badge];
       return (
         <StatusBadge tone={l.tone} icon={l.icon}>
-          {l.label}
+          <MsgText msg={l.label} />
         </StatusBadge>
       );
     },

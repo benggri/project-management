@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it, vi } from "vitest";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
 import { VcsAuthError, VcsForbiddenError, type DocsSnapshot, type Permission, type RepoSummary, type VcsClient } from "@/lib/vcs/types";
@@ -96,7 +97,7 @@ describe("loadDashboard", () => {
     const noRole = await loadDashboard(fake("write"), ref);
     expect(noRole.kind === "ok" && noRole.membersEdit.allowed).toBe(false);
     const read = await loadDashboard(fake("read", owner), ref);
-    expect(read.kind === "ok" && read.membersEdit).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
+    expect(tr(read.kind === "ok" && read.membersEdit)).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
     expect(ok.kind === "ok" && ok.permissions).toEqual({ roles: ["owner"], permission: "write", membersKnown: true });
     expect(read.kind === "ok" && read.permissions).toEqual({ roles: [], permission: "read", membersKnown: true });
   });
@@ -113,7 +114,7 @@ describe("loadDashboard", () => {
     ];
     const r = await loadDashboard(fake("read", withRole), ref);
     if (r.kind !== "ok") throw new Error("expected ok");
-    expect(r.myWork.map((l) => l.title)).toEqual(["내 REQ 진행"]);
+    expect(tr(r.myWork.map((l) => l.title))).toEqual(["내 REQ 진행"]);
     expect(r.permissions.roles).toEqual([]);
     const none = await loadDashboard(fake("read", [...withRole.filter((d) => d.path !== "docs/members.md")]), ref);
     expect(none.kind === "ok" && none.myWork).toEqual([]);

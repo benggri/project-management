@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import { parseMembers } from "@/lib/pm/members";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { createDocument } from "@/lib/pm/okf-write";
@@ -96,7 +97,7 @@ export function opsChangeRequests(crs: ChangeRequest[], defaultBranch: string): 
   return { init: by("pm:init"), members: by("pm:members"), direct: by("pm:direct") };
 }
 
-export const NO_FIRST_COMMIT_REASON = "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요";
+export const NO_FIRST_COMMIT_REASON: Msg = msg("pm.skeleton.noFirstCommit");
 
 export function skeletonDecision(permission: Permission, commitSha: string | null): Decision {
   const decision = can("skeleton.init", { roles: [], permission, membersKnown: false });

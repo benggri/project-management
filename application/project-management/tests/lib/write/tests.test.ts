@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsConflictError } from "@/lib/vcs";
 import { RUN_TABLE_PROBLEM } from "@/lib/pm/test-run";
@@ -200,7 +201,7 @@ describe("recordTestRun", () => {
   it("refuses a reordered header and commits nothing", async () => {
     const reordered = "# 로그인\n\n## 실행 이력\n\n| 일시 | 결과 | 실행자 | 메모 |\n|---|---|---|---|\n";
     const f = setup({ extra: { [TEST_1]: testDoc("ready", reordered) } });
-    expect(await run(f, { passed: true })).toMatchObject({ ok: false, code: "invalid", message: RUN_TABLE_PROBLEM });
+    expect(tr(await run(f, { passed: true }))).toMatchObject({ ok: false, code: "invalid", message: tr(RUN_TABLE_PROBLEM) });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 

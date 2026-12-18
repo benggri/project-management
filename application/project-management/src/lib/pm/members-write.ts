@@ -1,9 +1,10 @@
 import { isMap, isScalar, isSeq, parseDocument as parseYaml, stringify, type Scalar, type YAMLMap, type YAMLSeq } from "yaml";
+import { msg, type Msg } from "@/i18n/types";
 import { parseMembers, ROLES, type Role } from "@/lib/pm/members";
 import { parseDocument } from "@/lib/pm/okf";
 import { FrontMatterError, splitFrontMatter } from "@/lib/pm/okf-write";
 
-export const MEMBERS_UNPARSABLE_MESSAGE = "수정 결과를 해석할 수 없어 저장하지 않습니다";
+export const MEMBERS_UNPARSABLE_MESSAGE: Msg = msg("pm.members.unparsable");
 export const LAYERS = ["frontend", "bff", "backend", "db", "infra"] as const;
 
 export interface EditorRow {
@@ -50,7 +51,7 @@ type Pair = { key: unknown; value: unknown };
 
 const rng = (n: unknown): Range => {
   const r = (n as { range?: Range | null } | null)?.range;
-  if (!r) throw new FrontMatterError("YAML 위치를 찾을 수 없습니다");
+  if (!r) throw new FrontMatterError(msg("pm.frontMatter.positionNotFound"));
   return r;
 };
 const lineStart = (s: string, i: number) => s.lastIndexOf("\n", i - 1) + 1;
@@ -75,9 +76,9 @@ function insertLinesAfter(s: string, endOfLine: number, lines: string[], eol: st
 function parseYamlDoc(yaml: string) {
   const doc = parseYaml(yaml);
   if (doc.errors.length) {
-    throw new FrontMatterError(`front-matter YAML을 해석할 수 없습니다: ${doc.errors[0].message.split("\n")[0]}`);
+    throw new FrontMatterError(msg("pm.frontMatter.yamlUnparsable", { reason: doc.errors[0].message.split("\n")[0] }));
   }
-  if (doc.contents !== null && !isMap(doc.contents)) throw new FrontMatterError("front-matter가 객체가 아닙니다");
+  if (doc.contents !== null && !isMap(doc.contents)) throw new FrontMatterError(msg("pm.frontMatter.notObject"));
   return doc;
 }
 
@@ -113,7 +114,7 @@ function setList(s: string, eol: string, map: YAMLMap, key: string, desired: str
     const dropped = node.items.filter((it) => knownItem(it) && !want.has(it.value));
     if (node.flow) {
       const [a, b] = rng(node);
-      if (/(^|\s)#/.test(s.slice(a, b))) throw new FrontMatterError(`${key} 목록 안의 주석 때문에 자동 편집할 수 없습니다`);
+      if (/(^|\s)#/.test(s.slice(a, b))) throw new FrontMatterError(msg("pm.frontMatter.listComment", { key }));
       const parts = node.items
         .filter((it) => !dropped.includes(it))
         .map((it) => s.slice(rng(it)[0], rng(it)[1]))
@@ -140,7 +141,7 @@ function setList(s: string, eol: string, map: YAMLMap, key: string, desired: str
     const colon = s.indexOf(":", rng(pair.key)[1]);
     return splice(s, colon + 1, colon + 1, ` ${text}`);
   }
-  if (map.flow) throw new FrontMatterError("flow 형식 항목에는 키를 추가할 수 없습니다");
+  if (map.flow) throw new FrontMatterError(msg("pm.frontMatter.flowItemKey"));
   const first = rng((map.items[0] as Pair).key)[0];
   const col = first - lineStart(s, first);
   return insertLinesAfter(s, lineEndAfter(s, trimBack(s, rng(map)[1])), [`${" ".repeat(col)}${key}: ${text}`], eol);
@@ -155,7 +156,7 @@ function deleteKey(s: string, map: YAMLMap, key: string): string {
   const ls = lineStart(s, kStart);
   if (/^\s*$/.test(s.slice(ls, kStart))) return splice(s, ls, lineEndAfter(s, trimBack(s, valueEnd)), "");
   const next = map.items[idx + 1] as Pair | undefined;
-  if (!next) throw new FrontMatterError("항목에서 키를 삭제할 수 없습니다");
+  if (!next) throw new FrontMatterError(msg("pm.frontMatter.itemKeyDelete"));
   return splice(s, kStart, rng(next.key)[0], "");
 }
 
@@ -177,12 +178,12 @@ function applyOne(s: string, edit: MemberEdit, eol: string): string {
   const doc = parseYamlDoc(s);
   const { map: root, node, pairIdx } = rootSeq(doc);
   const seq = isSeq(node) ? node : null;
-  if (node && !seq && !(isScalar(node) && node.value === null)) throw new FrontMatterError("x-pm-members가 배열이 아닙니다");
+  if (node && !seq && !(isScalar(node) && node.value === null)) throw new FrontMatterError(msg("pm.frontMatter.membersNotArray"));
   const idx = seq ? findIndex(seq, edit.login) : -1;
 
   if (edit.op === "remove") {
     if (!seq || idx < 0) return s;
-    if (seq.flow) throw new FrontMatterError("flow 형식 x-pm-members는 편집할 수 없습니다");
+    if (seq.flow) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
     const item = seq.items[idx];
     const dash = dashBefore(s, rng(item)[0]);
     return splice(s, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(item)[1])), "");
@@ -214,7 +215,7 @@ function applyOne(s: string, edit: MemberEdit, eol: string): string {
     ...(layers.length ? [`${pre}  layers: [${layers.map(fmt).join(", ")}]`] : []),
   ];
   if (seq) {
-    if (seq.flow && seq.items.length) throw new FrontMatterError("flow 형식 x-pm-members는 편집할 수 없습니다");
+    if (seq.flow && seq.items.length) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
     if (!seq.flow) {
       const last = seq.items[seq.items.length - 1];
       const dash = dashBefore(s, rng(last)[0]);
@@ -244,21 +245,21 @@ export function applyMemberEdits(content: string, edits: MemberEdit[]): string {
   return head + out + tail;
 }
 
-export function validateMemberEdits(before: string, after: string, edits: MemberEdit[]): string | null {
+export function validateMemberEdits(before: string, after: string, edits: MemberEdit[]): Msg | null {
   const existing = new Set(readEditorRows(before).map((r) => lower(r.login)));
   for (const e of edits) {
     if (e.op === "remove") existing.delete(lower(e.login));
     else if (e.op === "add") {
-      if (existing.has(lower(e.login))) return `이미 명단에 있는 멤버입니다: ${e.login}`;
+      if (existing.has(lower(e.login))) return msg("pm.members.alreadyListed", { login: e.login });
       existing.add(lower(e.login));
     }
   }
-  if (after === before) return "변경 사항이 없습니다";
-  if (edits.some((e) => e.op !== "remove" && !e.roles.some(isRole))) return "역할을 하나 이상 고르거나 행을 삭제하세요";
+  if (after === before) return msg("pm.members.noChange");
+  if (edits.some((e) => e.op !== "remove" && !e.roles.some(isRole))) return msg("pm.members.needRole");
   const parsed = parseDocument({ path: "docs/members.md", content: after });
   if (!parsed) return MEMBERS_UNPARSABLE_MESSAGE;
   if (!parseMembers(parsed).entries.some((e) => e.roles.includes("owner"))) {
-    return "owner가 한 명 이상 있어야 합니다";
+    return msg("pm.members.needOwner");
   }
   return null;
 }

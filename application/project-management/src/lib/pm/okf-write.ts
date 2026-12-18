@@ -1,13 +1,18 @@
 import { createHash } from "node:crypto";
 import { Document, parseDocument } from "yaml";
+import { msg, type Msg } from "@/i18n/types";
 
 const FM_RE = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(^---[ \t]*(?:\r?\n|$))/m;
 
-export class FrontMatterError extends Error {}
+export class FrontMatterError extends Error {
+  constructor(readonly detail: Msg) {
+    super(detail.key);
+  }
+}
 
 export function splitFrontMatter(content: string): { head: string; yaml: string; tail: string } {
   const m = FM_RE.exec(content);
-  if (!m || m.index !== 0) throw new FrontMatterError("front-matter가 없습니다");
+  if (!m || m.index !== 0) throw new FrontMatterError(msg("pm.frontMatter.missing"));
   return { head: m[1], yaml: m[2], tail: content.slice(m[0].length - m[3].length) };
 }
 

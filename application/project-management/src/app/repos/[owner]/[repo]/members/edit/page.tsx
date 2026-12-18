@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { MsgText } from "@/i18n/msg-text";
 import { Lock } from "lucide-react";
 import { MembersEditor } from "@/components/write/members-editor";
 import { StateMessage } from "@/components/shared/state-message";
@@ -28,7 +29,7 @@ async function MembersEditContent({ params }: { params: Promise<{ owner: string;
   );
   const { decision, data } = loaded;
   if (!decision.allowed) {
-    return <StateMessage as="h2" icon={Lock} title="역할을 편집할 수 없습니다" description={decision.reason} action={back} />;
+    return <StateMessage as="h2" icon={Lock} title="역할을 편집할 수 없습니다" description={<MsgText msg={decision.reason} />} action={back} />;
   }
   if (!data) {
     return <StateMessage as="h2" icon={Lock} title="역할 파일이 필요합니다(골격 초기화)" description="대시보드에서 골격을 먼저 초기화하세요." action={back} />;

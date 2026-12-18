@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { msg } from "@/i18n/types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -124,7 +125,7 @@ describe("LifecycleForm", () => {
   });
 
   it("not-allowed state shows the reason, disables submit and fields", async () => {
-    await mount({ ...base, decision: { allowed: false, reason: "권한이 없습니다" } });
+    await mount({ ...base, decision: { allowed: false, reason: msg("pm.passthrough", { text: "권한이 없습니다" }) } });
     expect(host.textContent).toContain("권한이 없습니다");
     expect(button("대체하기")!.disabled).toBe(true);
     const fields = host.querySelector("fieldset[disabled]")!;

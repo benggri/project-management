@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { msg } from "@/i18n/types";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { TestForm } from "@/components/write/test-form";
@@ -26,7 +27,7 @@ async function NewTestContent({
       {data?.decision.allowed ? (
         <TestForm owner={owner} repo={repo} data={data} action={createTestAction} />
       ) : (
-        <DisabledReason decision={data?.decision ?? { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}>
+        <DisabledReason decision={data?.decision ?? { allowed: false, reason: msg("pm.permission.noWrite") }}>
           <Button type="button">만들기</Button>
         </DisabledReason>
       )}

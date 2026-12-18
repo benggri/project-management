@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { VcsConflictError } from "@/lib/vcs";
@@ -246,7 +247,7 @@ describe("loadBreakdown", () => {
   it("disables unapproved start and unknown id", async () => {
     const f = setup({ status: "draft" });
     const state = (await f.state())!;
-    expect((await loadBreakdown(f.client, state, "FR-001"))!.decision).toEqual({
+    expect(tr((await loadBreakdown(f.client, state, "FR-001"))!.decision)).toEqual({
       allowed: false,
       reason: "승인된 요구사항에서만 분해할 수 있습니다",
     });

@@ -1,4 +1,5 @@
 import { parse } from "yaml";
+import { msg, type Msg } from "@/i18n/types";
 import type { RawDoc } from "@/lib/vcs/types";
 
 export type DocType =
@@ -30,7 +31,7 @@ export interface ParsedDoc {
   status: string | null;
   fields: Record<string, unknown>;
   body: string;
-  warnings: string[];
+  warnings: Msg[];
   review?: DocReview;
 }
 
@@ -75,14 +76,14 @@ export function parseDocument(raw: RawDoc): ParsedDoc | null {
   if (split === null) return null;
 
   const base = { path: raw.path, id: docIdFromPath(raw.path), title: null, status: null, fields: {} };
-  const malformed = (reason: string, body: string): ParsedDoc => ({
+  const malformed = (reason: Msg | string, body: string): ParsedDoc => ({
     ...base,
     type: "unknown",
     body,
-    warnings: [`front-matter 파싱 실패: ${reason}`],
+    warnings: [msg("pm.warn.malformed", { reason })],
   });
 
-  if (split === "unclosed") return malformed("닫는 --- 없음", raw.content);
+  if (split === "unclosed") return malformed(msg("pm.warn.unclosed"), raw.content);
 
   let data: unknown;
   try {
@@ -91,23 +92,23 @@ export function parseDocument(raw: RawDoc): ParsedDoc | null {
     return malformed(e instanceof Error ? e.message.split("\n")[0] : String(e), split.body);
   }
   if (data === null || typeof data !== "object" || Array.isArray(data)) {
-    return malformed("front-matter가 객체가 아님", split.body);
+    return malformed(msg("pm.warn.notObject"), split.body);
   }
 
   const fields = data as Record<string, unknown>;
   if (fields.type === undefined || fields.type === null) return null;
-  if (typeof fields.type !== "string") return malformed("type이 문자열이 아님", split.body);
+  if (typeof fields.type !== "string") return malformed(msg("pm.warn.typeNotString"), split.body);
 
   const type = fields.type;
-  const warnings: string[] = [];
+  const warnings: Msg[] = [];
   const rawStatus = fields["x-pm-status"];
   const status = typeof rawStatus === "string" ? rawStatus : null;
   if (rawStatus !== undefined && rawStatus !== null && status === null) {
-    warnings.push("x-pm-status가 문자열이 아님");
+    warnings.push(msg("pm.warn.statusNotString"));
   }
   const allowed = STATUSES[type];
   if (status !== null && allowed && !allowed.includes(status)) {
-    warnings.push(`알 수 없는 status "${status}" (type: ${type})`);
+    warnings.push(msg("pm.warn.unknownStatus", { status, type }));
   }
 
   const title = typeof fields.title === "string" && fields.title ? fields.title : firstHeading(split.body);

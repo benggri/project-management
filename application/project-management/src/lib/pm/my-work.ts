@@ -1,10 +1,11 @@
+import { msg, type Msg } from "@/i18n/types";
 import { compareIds } from "@/lib/pm/compare";
 import { currentLinks, type DocGraph, type TraceRow } from "@/lib/pm/graph";
 import { isRetired } from "@/lib/pm/lifecycle";
 import type { Role } from "@/lib/pm/members";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ReviewRow } from "@/lib/pm/review";
-import { REVIEW_BADGE_TEXT, STATUS_TEXT, statusText } from "@/lib/pm/status-text";
+import { reviewBadgeKey, statusKey } from "@/lib/pm/status-text";
 import { compareWorkStatus } from "@/lib/pm/work";
 
 export const MY_WORK_LIMIT = 10;
@@ -16,12 +17,12 @@ export interface MyWorkItem {
   status: string | null;
   href: "doc" | "review";
   reviewId?: string;
-  meta?: string;
+  meta?: Msg;
 }
 
 export interface MyWorkList {
   role: "developer" | "qa" | "owner" | "client";
-  title: "내 할당" | "테스트 대기" | "승인 대기" | "내 REQ 진행";
+  title: Msg;
   items: MyWorkItem[];
   more: number;
   // "expand"는 링크 대신 같은 목록에서 `rest`를 펼친다(한 보드 화면에 Task·BUG·TEST가 함께 없다).
@@ -31,7 +32,7 @@ export interface MyWorkList {
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const idOf = (d: ParsedDoc) => d.id ?? d.path;
-const itemOf = (d: ParsedDoc, meta?: string): MyWorkItem => ({
+const itemOf = (d: ParsedDoc, meta?: Msg): MyWorkItem => ({
   path: d.path,
   id: idOf(d),
   title: d.title ?? idOf(d),
@@ -51,7 +52,7 @@ function cap(
   return [{ role, title, items: all.slice(0, MY_WORK_LIMIT), more: rest.length, moreHref, rest: moreHref === "expand" ? rest : [] }];
 }
 
-function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string {
+function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): Msg {
   const mine = rows.filter((r) => !r.retired && r.req?.path === req.path);
   const reqPaths = new Set(mine.map((r) => r.requirement.path));
   // 한 문서가 같은 REQ의 FR/NFR 여러 개에 걸려 있어도 한 번만 센다.
@@ -62,13 +63,15 @@ function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string 
     );
   const tasks = linked("task");
   const tests = linked("test");
-  return [
-    statusText(req.status) ?? req.status ?? STATUS_TEXT.none,
-    `요구사항 ${reqPaths.size}`,
-    `작업 ${tasks.filter((d) => d.status === "done").length}/${tasks.length}`,
-    `테스트 ${tests.filter((d) => d.status === "passed").length}/${tests.length}`,
-    ...(mine.some((r) => r.releases.length > 0) ? ["배포 있음"] : []),
-  ].join(" · ");
+  const key = statusKey(req.status);
+  return msg(mine.some((r) => r.releases.length > 0) ? "pm.myWork.progressReleased" : "pm.myWork.progress", {
+    status: key ? msg(key) : (req.status ?? msg("status.none")),
+    reqs: reqPaths.size,
+    tasksDone: tasks.filter((d) => d.status === "done").length,
+    tasks: tasks.length,
+    testsDone: tests.filter((d) => d.status === "passed").length,
+    tests: tests.length,
+  });
 }
 
 const reviewItem = (r: ReviewRow): MyWorkItem => ({
@@ -78,7 +81,7 @@ const reviewItem = (r: ReviewRow): MyWorkItem => ({
   status: null,
   href: "review",
   reviewId: r.changeRequestId,
-  meta: REVIEW_BADGE_TEXT[r.badge],
+  meta: msg(reviewBadgeKey(r.badge)),
 });
 
 export function buildMyWork(input: {
@@ -104,7 +107,7 @@ export function buildMyWork(input: {
           d.status !== "closed",
       )
       .sort((a, b) => compareWorkStatus(a.status, b.status) || byId(a, b));
-    lists.push(...cap("developer", "내 할당", "board-me", mine.map((d) => itemOf(d))));
+    lists.push(...cap("developer", msg("pm.myWork.titleDeveloper"), "board-me", mine.map((d) => itemOf(d))));
   }
   if (roles.includes("qa")) {
     const waiting = live
@@ -112,11 +115,11 @@ export function buildMyWork(input: {
         (d) => ((d.type === "task" || d.type === "bug") && d.status === "testing") || (d.type === "test" && d.status === "ready"),
       )
       .sort(byId);
-    lists.push(...cap("qa", "테스트 대기", "expand", waiting.map((d) => itemOf(d))));
+    lists.push(...cap("qa", msg("pm.myWork.titleQa"), "expand", waiting.map((d) => itemOf(d))));
   }
   if (roles.includes("owner")) {
     const ordered = [...reviews].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    lists.push(...cap("owner", "승인 대기", "reviews", ordered.map(reviewItem)));
+    lists.push(...cap("owner", msg("pm.myWork.titleOwner"), "reviews", ordered.map(reviewItem)));
   }
   if (roles.includes("client") || roles.includes("business-unit")) {
     const reqs = live
@@ -126,7 +129,7 @@ export function buildMyWork(input: {
     const pending = reviews
       .filter((r) => r.kind === "REQ" && r.author.toLowerCase() === me && !shown.has(r.docId))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    lists.push(...cap("client", "내 REQ 진행", "trace", [...reqs.map((d) => itemOf(d, reqProgress(d, graph, rows))), ...pending.map(reviewItem)]));
+    lists.push(...cap("client", msg("pm.myWork.titleClient"), "trace", [...reqs.map((d) => itemOf(d, reqProgress(d, graph, rows))), ...pending.map(reviewItem)]));
   }
   return lists;
 }

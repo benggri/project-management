@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { buildGraph } from "@/lib/pm/graph";
 import { buildDocDetail, docHref, pathFromSegments } from "@/lib/pm/detail";
@@ -62,7 +63,7 @@ describe("buildDocDetail", () => {
     expect(buildDocDetail(g, FR)!.external).toEqual([{ label: "x-pm-issue", url: "https://github.com/a/b/issues/1" }]);
   });
   it("warnings only for this path", () => {
-    expect(buildDocDetail(g, T1)!.warnings).toEqual(["끊어진 링크: /nope.md"]);
+    expect(tr(buildDocDetail(g, T1)!.warnings)).toEqual(["끊어진 링크: /nope.md"]);
     expect(buildDocDetail(g, FR)!.warnings).toEqual([]);
   });
   it("returns null for unknown path", () => {

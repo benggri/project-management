@@ -1,4 +1,5 @@
 import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
+import { MsgText } from "@/i18n/msg-text";
 import type { Decision } from "@/lib/pm/permissions";
 
 // inline: 표 셀처럼 좁은 곳용. 자식은 초점을 받을 수 있는 aria-disabled 요소가 되고 이유는 보조 기술에 설명으로 전달된다.
@@ -21,7 +22,7 @@ export function DisabledReason({ decision, inline = false, children }: { decisio
       <>
         {child}
         <span id={id} className="sr-only">
-          {decision.reason}
+          <MsgText msg={decision.reason} />
         </span>
       </>
     );
@@ -30,7 +31,7 @@ export function DisabledReason({ decision, inline = false, children }: { decisio
     <div className="flex flex-col gap-1">
       <div className="flex gap-2">{child}</div>
       <p id={id} className="text-sm text-muted-foreground">
-        {decision.reason}
+        <MsgText msg={decision.reason} />
       </p>
     </div>
   );

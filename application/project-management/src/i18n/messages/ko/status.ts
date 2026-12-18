@@ -1,0 +1,45 @@
+export const status = {
+  draft: "작성 중",
+  "in-review": "검토 중",
+  approved: "승인",
+  "changes-requested": "수정 요청",
+  accepted: "수락",
+  rejected: "반려",
+  todo: "할 일",
+  "in-progress": "진행 중",
+  review: "리뷰",
+  testing: "테스트 중",
+  done: "완료",
+  open: "열림",
+  closed: "닫힘",
+  ready: "준비",
+  passed: "통과",
+  failed: "실패",
+  planned: "계획",
+  released: "배포됨",
+  none: "상태 없음",
+} as const;
+
+export const reviewBadge = {
+  "in-review": "검토 중",
+  "changes-requested": "수정 요청",
+  "approved-pending-merge": "승인됨 · 병합 대기",
+  "change-in-review": "변경 검토 중",
+  "approval-stale": "마지막 변경 전에 승인됨",
+  "supersede-in-review": "대체 검토 중",
+  "retire-in-review": "폐기 검토 중",
+  "restore-in-review": "되살리기 검토 중",
+} as const;
+
+export const badge = {
+  approvalApproved: "승인",
+  approvalPending: "검토 중",
+  failedCount: "실패 {count}",
+  tagFound: "태그 확인",
+  tagMissing: "태그 없음",
+  tagUnknown: "확인 불가",
+  memberActive: "활성",
+  memberRoleRequired: "역할 지정 필요",
+  memberNoAccess: "접근 불가",
+  layerUnassigned: "미지정",
+} as const;

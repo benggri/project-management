@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { resolveLink } from "@/lib/pm/okf";
 import { isRetired, lifecycleWarnings, resolveChain, supersessionTarget } from "@/lib/pm/lifecycle";
@@ -11,7 +12,7 @@ export interface DocGraph {
   byPath: Map<string, ParsedDoc>;
   byId: Map<string, ParsedDoc>;
   parentOf(path: string): ParsedDoc | null;
-  warnings: { path: string; message: string }[];
+  warnings: { path: string; message: Msg }[];
   latestOf(path: string): ParsedDoc | null;
   isCurrent(path: string): boolean;
 }
@@ -22,13 +23,13 @@ const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 export function releaseTarget(
   doc: ParsedDoc,
   defaultRepo: string,
-): { repo: string; tag: string | null; warning: string | null } {
+): { repo: string; tag: string | null; warning: Msg | null } {
   const rawTag = doc.fields["x-pm-tag"];
   const tag = typeof rawTag === "string" && rawTag ? rawTag : null;
   const rawRepo = doc.fields["x-pm-repo"];
   if (rawRepo === undefined || rawRepo === null) return { repo: defaultRepo, tag, warning: null };
   if (typeof rawRepo === "string" && REPO_RE.test(rawRepo)) return { repo: rawRepo, tag, warning: null };
-  return { repo: defaultRepo, tag, warning: `x-pm-repo가 "owner/name" 형식이 아님: ${String(rawRepo)}` };
+  return { repo: defaultRepo, tag, warning: msg("pm.warn.repoFormat", { value: String(rawRepo) }) };
 }
 
 export const tagKey = (repo: string, tag: string) => `${repo.toLowerCase()}#${tag}`;
@@ -91,7 +92,7 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
     if (!d.id) continue;
     const first = byId.get(d.id);
     if (first) {
-      warnings.push({ path: d.path, message: `중복된 문서 id ${d.id}: ${first.path}, ${d.path} (첫 문서만 사용)` });
+      warnings.push({ path: d.path, message: msg("pm.warn.duplicateId", { id: d.id, first: first.path, path: d.path }) });
     } else byId.set(d.id, d);
   }
 
@@ -105,13 +106,13 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
       for (const link of linkValues(d, field)) {
         if (isExternal(link)) continue;
         const p = resolveLink(d.path, link);
-        if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: `끊어진 링크: ${link}` });
+        if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: msg("pm.warn.brokenLink", { link }) });
       }
     }
     for (const link of linkValues(d, "superseded_by")) {
       if (isExternal(link)) continue;
       const p = resolveLink(d.path, link);
-      if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: `끊어진 링크: ${link}` });
+      if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: msg("pm.warn.brokenLink", { link }) });
     }
   }
   warnings.push(...lifecycleWarnings(docs, byPath));

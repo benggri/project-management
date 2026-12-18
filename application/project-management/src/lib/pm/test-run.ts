@@ -1,10 +1,11 @@
+import { msg, type Msg } from "@/i18n/types";
 import { kstIso } from "@/lib/pm/okf-write";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
 import { STATUSES } from "@/lib/pm/okf";
 
 export const RUN_HEADING = "## 실행 이력";
 export const MAX_MEMO = 500;
-export const RUN_TABLE_PROBLEM = '실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요';
+export const RUN_TABLE_PROBLEM: Msg = msg("pm.testRun.tableProblem");
 
 const HEADER = ["일시", "실행자", "결과", "메모"];
 const HEADING_RE = /^##[ \t]+실행 이력[ \t]*$/;
@@ -12,9 +13,9 @@ const SEPARATOR_RE = /^\|[ \t:|-]*-[ \t:|-]*$/;
 
 export const emptyRunTable = (): string => `${RUN_HEADING}\n\n| 일시 | 실행자 | 결과 | 메모 |\n|---|---|---|---|\n`;
 
-export function formatRunRow(r: { at: Date; login: string; passed: boolean; memo: string }): string | { error: string } {
+export function formatRunRow(r: { at: Date; login: string; passed: boolean; memo: string }): string | { error: Msg } {
   const memo = r.memo.trim().replace(/\r\n|\n|\r/g, " ");
-  if ([...memo].length > MAX_MEMO) return { error: "메모는 500자 이하로 입력하세요" };
+  if ([...memo].length > MAX_MEMO) return { error: msg("pm.testRun.memoTooLong", { max: MAX_MEMO }) };
   const at = kstIso(r.at).slice(0, 16).replace("T", " ");
   const cell = memo.replace(/[\\|]/g, "\\$&");
   return `| ${at} | ${r.login} | ${r.passed ? "통과" : "실패"} | ${cell}${cell ? " " : ""}|`;
@@ -43,7 +44,7 @@ function locate(body: string): Located {
   return { lines, last, sep: i + 1 };
 }
 
-export function appendRunRow(body: string, row: string): string | { error: string } {
+export function appendRunRow(body: string, row: string): string | { error: Msg } {
   const loc = locate(body);
   if (loc === "broken") return { error: RUN_TABLE_PROBLEM };
   if (loc === "none") {
@@ -72,9 +73,9 @@ export function lastRunMemo(body: string): string | null {
 export function testStatusDecision(ctx: PermissionContext, from: string | null, to: string): Decision {
   const perm = can("test.write", ctx);
   if (!perm.allowed) return perm;
-  if (!STATUSES.test.includes(to)) return { allowed: false, reason: "이 유형에 없는 상태입니다" };
-  if (from === to) return { allowed: false, reason: "같은 상태입니다" };
+  if (!STATUSES.test.includes(to)) return { allowed: false, reason: msg("pm.transition.unknownStatus") };
+  if (from === to) return { allowed: false, reason: msg("pm.transition.sameStatus") };
   const manual = (s: string | null) => s === null || s === "draft" || s === "ready";
-  if (!manual(from) || !manual(to)) return { allowed: false, reason: "이 상태에서는 바꿀 수 없습니다" };
+  if (!manual(from) || !manual(to)) return { allowed: false, reason: msg("pm.testRun.cannotChangeFrom") };
   return { allowed: true, via: "user" };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { useT } from "@/i18n/client";
 import {
   Button,
   Dialog,
@@ -43,8 +44,9 @@ export function ReviewActions({
   // 결정 후 병합·닫힘 상태: 버튼 없이 결과 메시지만 남긴다
   done?: boolean;
   // 수명 변경 요청(대체·폐기·되살리기)이면 변경 요청 닫기를 함께 보인다
-  lifecycle?: "대체" | "폐기" | "되살리기";
+  lifecycle?: "supersede" | "retire" | "restore";
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [closeComment, setCloseComment] = useState("");
@@ -63,7 +65,13 @@ export function ReviewActions({
 
   const positive = kind === "REQ" ? "accept" : "approve";
   const negative = kind === "REQ" ? "reject" : "request-changes";
-  const positiveLabel = lifecycle ? `${lifecycle} 승인` : isEdit ? "변경 수락" : kind === "REQ" ? "수락" : "승인";
+  const positiveLabel = lifecycle
+    ? `${t.t(`pm.lifecycle.verb.${lifecycle}`)} 승인`
+    : isEdit
+      ? "변경 수락"
+      : kind === "REQ"
+        ? "수락"
+        : "승인";
   const negativeLabel = isEdit ? "변경 반려…" : "반려…";
   const hidden = (
     <>

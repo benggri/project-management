@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ChangeRequest } from "@/lib/vcs";
 import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
@@ -62,8 +63,8 @@ const label = (d: ParsedDoc) => d.id ?? d.path;
 export function lifecycleWarnings(
   docs: ParsedDoc[],
   byPath: Map<string, ParsedDoc>,
-): { path: string; message: string }[] {
-  const out: { path: string; message: string }[] = [];
+): { path: string; message: Msg }[] {
+  const out: { path: string; message: Msg }[] = [];
   const reportedCycles = new Set<string>();
   const chains = new Map<string, Chain>();
   const chainOf = (d: ParsedDoc) => {
@@ -75,7 +76,7 @@ export function lifecycleWarnings(
   for (const d of docs) {
     if (!isRetired(d)) {
       if (d.fields.superseded_by !== undefined && d.fields.superseded_by !== null) {
-        out.push({ path: d.path, message: "superseded_by는 status: deprecated일 때만 쓰입니다" });
+        out.push({ path: d.path, message: msg("pm.warn.supersededByNotDeprecated") });
       }
       if (d.type === "release") continue;
       for (const field of LINK_FIELDS[d.type] ?? []) {
@@ -89,8 +90,8 @@ export function lifecycleWarnings(
           out.push({
             path: d.path,
             message: latest
-              ? `대체된 문서를 가리킴: ${label(target)} → ${label(latest)}`
-              : `폐기된 문서를 가리킴: ${label(target)}`,
+              ? msg("pm.warn.pointsToSuperseded", { target: label(target), latest: label(latest) })
+              : msg("pm.warn.pointsToRetired", { target: label(target) }),
           });
         }
       }
@@ -105,14 +106,14 @@ export function lifecycleWarnings(
       const key = [...new Set(ring.map((r) => r.path))].sort().join("|");
       if (!reportedCycles.has(key)) {
         reportedCycles.add(key);
-        out.push({ path: d.path, message: `대체 순환: ${ring.map(label).join(" → ")}` });
+        out.push({ path: d.path, message: msg("pm.warn.supersedeCycle", { ring: ring.map(label).join(" → ") }) });
       }
     } else if (problem === "too-long") {
       // 문서마다 자기 체인을 따로 세므로 끝에서 MAX_CHAIN 단계 이내인 문서는 경고하지 않는다.
-      out.push({ path: d.path, message: "대체 체인이 너무 깁니다" });
+      out.push({ path: d.path, message: msg("pm.warn.chainTooLong") });
     } else if (problem === "type-mismatch") {
       const next = byPath.get(supersededByPath(steps.length ? steps[steps.length - 1] : d)!)!;
-      out.push({ path: d.path, message: `다른 유형 문서로 대체됨: ${label(next)}` });
+      out.push({ path: d.path, message: msg("pm.warn.typeMismatch", { target: label(next) }) });
     }
   }
   return out;
@@ -129,11 +130,11 @@ export const INITIAL_STATUS: Record<string, string> = {
 };
 
 export const LIFECYCLE_MESSAGES = {
-  notAllowed: "이 문서는 대체·폐기할 수 없습니다",
-  alreadyRetired: "이미 대체·폐기된 문서입니다",
-  notRetired: "폐기된 문서가 아닙니다",
-  badTarget: "같은 유형의 현재 문서만 고를 수 있습니다",
-  cycle: "고른 문서로 대체하면 대체 순환이 생깁니다",
+  notAllowed: msg("pm.lifecycle.notAllowed"),
+  alreadyRetired: msg("pm.lifecycle.alreadyRetired"),
+  notRetired: msg("pm.lifecycle.notRetired"),
+  badTarget: msg("pm.lifecycle.badTarget"),
+  cycle: msg("pm.lifecycle.cycle"),
 };
 
 const DROPPED_KEYS = [
@@ -190,7 +191,7 @@ export function supersedeTargetProblem(
   targetPath: string,
   pending: Map<string, string> = new Map(),
   byPath: Map<string, ParsedDoc> = new Map(docs.map((d) => [d.path, d])),
-): string | null {
+): Msg | null {
   const target = byPath.get(targetPath);
   if (!target || target.type !== doc.type || target.review?.isNew || target.path === doc.path || isRetired(target)) {
     return LIFECYCLE_MESSAGES.badTarget;
@@ -234,8 +235,7 @@ export type LifecycleChange =
 export const lifecycleEditLocked = (change: LifecycleChange | null): boolean =>
   change !== null && change.kind !== "supersede-new";
 
-export const TARGET_CHANGED = (reason: string) =>
-  `대체 대상이 바뀌었습니다: ${reason}. 이 변경 요청을 닫고 다시 만드세요`;
+export const TARGET_CHANGED = (reason: Msg): Msg => msg("pm.lifecycle.targetChanged", { reason });
 
 const LIFECYCLE_KEYS = ["status", "superseded_by"];
 
@@ -322,48 +322,47 @@ export function revalidateLifecycle(
   main: ParsedDoc[],
   newDoc?: ParsedDoc,
   pending: PendingLifecycle = { supersedes: new Map(), retired: new Set() },
-): string | null {
+): Msg | null {
   const byPath = new Map(main.map((d) => [d.path, d]));
   const old = byPath.get(change.oldPath);
-  if (change.kind === "restore") return old && isRetired(old) ? null : "옛 문서가 폐기 상태가 아닙니다";
-  if (!old || isRetired(old)) return "옛 문서가 이미 폐기됐습니다";
+  if (change.kind === "restore") return old && isRetired(old) ? null : msg("pm.lifecycle.oldNotRetired");
+  if (!old || isRetired(old)) return msg("pm.lifecycle.oldAlreadyRetired");
   if (change.kind === "retire") return null;
   if (change.kind === "supersede-new") {
-    if (!newDoc) return "대체 문서가 없습니다";
-    return newDoc.type !== old.type ? "유형이 다릅니다" : null;
+    if (!newDoc) return msg("pm.lifecycle.noReplacement");
+    return newDoc.type !== old.type ? msg("pm.lifecycle.typeDiffers") : null;
   }
   const target = byPath.get(change.targetPath);
-  if (!target) return "대체 문서가 없습니다";
-  if (target.type !== old.type) return "유형이 다릅니다";
-  if (isRetired(target)) return "대체 문서가 폐기됐습니다";
+  if (!target) return msg("pm.lifecycle.noReplacement");
+  if (target.type !== old.type) return msg("pm.lifecycle.typeDiffers");
+  if (isRetired(target)) return msg("pm.lifecycle.replacementRetired");
   const seen = new Set<string>();
   let cur: ParsedDoc | undefined = target;
   while (cur && !seen.has(cur.path)) {
-    if (cur.path === old.path) return "대체 순환이 생깁니다";
+    if (cur.path === old.path) return msg("pm.lifecycle.cycleForms");
     seen.add(cur.path);
     const next: string | null = pending.supersedes.get(cur.path) ?? (isRetired(cur) ? supersededByPath(cur) : null);
     cur = next === null ? undefined : byPath.get(next);
   }
-  return pending.retired.has(target.path) ? "대체 문서가 폐기됐습니다" : null;
+  return pending.retired.has(target.path) ? msg("pm.lifecycle.replacementRetired") : null;
 }
 
-const VERB_OF: Record<LifecycleChange["kind"], "대체" | "폐기" | "되살리기"> = {
-  "supersede-new": "대체",
-  supersede: "대체",
-  retire: "폐기",
-  restore: "되살리기",
+type PendingVerb = "supersede" | "retire" | "restore";
+
+const VERB_OF: Record<LifecycleChange["kind"], PendingVerb> = {
+  "supersede-new": "supersede",
+  supersede: "supersede",
+  retire: "retire",
+  restore: "restore",
 };
 
-export const lifecycleVerbOf = (change: LifecycleChange) => VERB_OF[change.kind];
+export const lifecycleVerbOf = (change: LifecycleChange): PendingVerb => VERB_OF[change.kind];
 
-export function lifecycleSentence(change: LifecycleChange, ids: { old: string; new?: string }): string {
-  const head = "이 변경이 병합되면";
-  if (change.kind === "retire") return `${head} ${ids.old}이(가) 폐기됩니다`;
-  if (change.kind === "restore") return `${head} ${ids.old}이(가) 되살아납니다`;
-  return `${head} ${ids.old}이(가) ${ids.new ?? ""}(으)로 대체됩니다`;
+export function lifecycleSentence(change: LifecycleChange, ids: { old: string; new?: string }): Msg {
+  if (change.kind === "retire") return msg("pm.lifecycle.sentenceRetire", { old: ids.old });
+  if (change.kind === "restore") return msg("pm.lifecycle.sentenceRestore", { old: ids.old });
+  return msg("pm.lifecycle.sentenceSupersede", { old: ids.old, new: ids.new ?? "" });
 }
-
-type PendingVerb = "대체" | "폐기" | "되살리기";
 
 // pm:direct PR은 다른 직접 수정도 함께 담으므로 문서별로 폐기 상태가 바뀌었는지 본다.
 function directVerbOf(path: string, head: ParsedDoc[], main: Map<string, ParsedDoc>): PendingVerb | null {
@@ -371,9 +370,9 @@ function directVerbOf(path: string, head: ParsedDoc[], main: Map<string, ParsedD
   const m = main.get(path);
   if (!h || !m) return null;
   if (isRetired(h) && !isRetired(m)) {
-    return h.fields.superseded_by !== undefined && h.fields.superseded_by !== null ? "대체" : "폐기";
+    return h.fields.superseded_by !== undefined && h.fields.superseded_by !== null ? "supersede" : "retire";
   }
-  return isRetired(m) && !isRetired(h) ? "되살리기" : null;
+  return isRetired(m) && !isRetired(h) ? "restore" : null;
 }
 
 export function pendingLifecycle(

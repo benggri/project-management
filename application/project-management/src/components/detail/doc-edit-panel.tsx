@@ -1,5 +1,7 @@
 "use client";
 
+import { MsgText } from "@/i18n/msg-text";
+import { msg, type Msg } from "@/i18n/types";
 import { useActionState, useState } from "react";
 import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { nativeSelectClass } from "@/components/shared/field-styles";
@@ -14,7 +16,7 @@ import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/resu
 
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 
-const optionLabel = (value: string) => statusLabel(value)?.label ?? value;
+const optionLabel = (value: string): Msg | string => statusLabel(value)?.label ?? value;
 
 function Hidden({ owner, repo, path }: { owner: string; repo: string; path: string }) {
   return (
@@ -67,7 +69,7 @@ function StatusForm({
           ) : null}
           {status.options.map((o) => (
             <option key={o.value} value={o.value} disabled={!o.decision.allowed && o.value !== status.current}>
-              {optionLabel(o.value)}
+              <MsgText msg={optionLabel(o.value)} />
             </option>
           ))}
         </select>
@@ -81,7 +83,7 @@ function StatusForm({
             .filter((o) => !o.decision.allowed && o.value !== status.current)
             .map((o) => (
               <li key={o.value}>
-                {optionLabel(o.value)}: {o.decision.allowed ? "" : o.decision.reason}
+                <MsgText msg={optionLabel(o.value)} />: {o.decision.allowed ? "" : <MsgText msg={o.decision.reason} />}
               </li>
             ))}
         </ul>
@@ -145,7 +147,7 @@ function AssignmentForm({
               <option value="">레이어 없음</option>
               {layers.map((l) => (
                 <option key={l} value={l}>
-                  {LAYER_LABEL[l] ?? l}
+                  <MsgText msg={LAYER_LABEL[l] ?? l} />
                 </option>
               ))}
             </select>
@@ -199,7 +201,11 @@ export function DocEditPanel({
       data.status?.options.find((o) => !o.decision.allowed && o.value !== data.status?.current)?.decision ??
       data.assignment?.decision ??
       data.edit.decision;
-    return reason.allowed ? null : <p className="text-sm text-muted-foreground">{reason.reason}</p>;
+    return reason.allowed ? null : (
+      <p className="text-sm text-muted-foreground">
+        <MsgText msg={reason.reason} />
+      </p>
+    );
   }
   return (
     <section aria-labelledby="doc-edit-heading" className="flex flex-col gap-3 rounded-md border p-4">
@@ -219,7 +225,7 @@ export function DocEditPanel({
         </Button>
       ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
         <DisabledReason
-          decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
+          decision={data.edit.decision.allowed ? { allowed: false, reason: msg("pm.passthrough", { text: NOT_ON_DIRECT_BRANCH_MESSAGE }) } : data.edit.decision}
         >
           <Button type="button" variant="outline" size="sm">
             제목·본문 수정

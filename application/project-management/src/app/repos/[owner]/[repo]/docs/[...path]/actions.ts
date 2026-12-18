@@ -1,5 +1,6 @@
 "use server";
 
+import { msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import { changeDocStatus, editWorkDocument, updateAssignment } from "@/lib/write/doc-edit";
 import { changeLifecycle, type LifecycleMethod } from "@/lib/write/lifecycle";
@@ -45,7 +46,7 @@ export async function changeStatusAction(_prev: WriteResult | null, form: FormDa
       vcs,
       state,
       { path: text(form, "path"), from: orNull(text(form, "from")), to: text(form, "to") },
-      (s) => statusLabel(s)?.label ?? s ?? "상태 없음",
+      (s) => statusLabel(s)?.label ?? s ?? msg("status.none"),
     ),
   );
 }

@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { createHash } from "node:crypto";
 import { VcsChangeRequestPartialError } from "@/lib/vcs";
 import { describe, expect, it } from "vitest";
@@ -155,7 +156,7 @@ describe("changeLifecycle", () => {
     expect(epic).toMatchObject({ ok: false, code: "invalid" });
     for (const target of [BUG, T3, T1, "docs/nope.md", EPIC]) {
       const r = await changeLifecycle(f.client, state, input(T1, { method: "existing", target }));
-      expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.badTarget });
+      expect(tr(r)).toMatchObject({ ok: false, message: tr(LIFECYCLE_MESSAGES.badTarget) });
     }
     const dev = setup({ viewer: "bob" });
     const denied = await changeLifecycle(dev.client, (await dev.state())!, input(T1, { method: "retire" }));
@@ -371,7 +372,7 @@ describe("changeLifecycle", () => {
       (await f.state())!,
       input(T1, { method: "retire", baseBlobSha: sha(retired) }),
     );
-    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.alreadyRetired });
+    expect(tr(r)).toMatchObject({ ok: false, message: tr(LIFECYCLE_MESSAGES.alreadyRetired) });
     expect(commits(f)).toHaveLength(1);
   });
 });
@@ -403,7 +404,7 @@ describe("changeLifecycle input and branch state", () => {
       labels: ["pm:direct"],
     });
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "existing", target: T2 }));
-    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.badTarget });
+    expect(tr(r)).toMatchObject({ ok: false, message: tr(LIFECYCLE_MESSAGES.badTarget) });
     expect(commits(f)).toHaveLength(1);
   });
 
@@ -474,7 +475,7 @@ describe("loadLifecycleForm", () => {
     expect(data?.candidates.map((c) => c.id)).toEqual(["TASK-004"]);
     const seeded = commits(f).length;
     const r = await changeLifecycle(f.client, state, input(T1, { method: "existing", target: T2 }));
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: LIFECYCLE_MESSAGES.badTarget });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: tr(LIFECYCLE_MESSAGES.badTarget) });
     expect(commits(f)).toHaveLength(seeded);
   });
 });

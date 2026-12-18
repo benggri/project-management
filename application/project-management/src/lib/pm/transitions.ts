@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import type { Role } from "@/lib/pm/members";
 import { STATUSES } from "@/lib/pm/okf";
 import type { Decision } from "@/lib/pm/permissions";
@@ -18,33 +19,33 @@ export interface TransitionInput {
   roles: Role[];
 }
 
-const deny = (reason: string): Decision => ({ allowed: false, reason });
+const deny = (reason: Msg): Decision => ({ allowed: false, reason });
 const ALLOW: Decision = { allowed: true, via: "user" };
 
 export function canTransition(i: TransitionInput): Decision {
   const statuses = STATUSES[i.type];
   const { type, from, to, roles } = i;
-  if (!statuses.includes(to)) return deny("이 유형에 없는 상태입니다");
-  if (from === to) return deny("같은 상태입니다");
+  if (!statuses.includes(to)) return deny(msg("pm.transition.unknownStatus"));
+  if (from === to) return deny(msg("pm.transition.sameStatus"));
   const isManager = roles.includes("manager");
   const isQa = roles.includes("qa");
   const fin = finalStatus(type);
 
   if (from === null || !statuses.includes(from)) {
-    return isManager && to !== fin ? ALLOW : deny("상태가 없는 항목은 manager만 바꿀 수 있습니다");
+    return isManager && to !== fin ? ALLOW : deny(msg("pm.transition.noStatusManagerOnly"));
   }
 
   if (fin && (to === fin || from === fin)) {
     if (!isQa) {
-      if (from === fin) return deny("다시 열기는 qa만 할 수 있습니다");
-      return deny(`${type === "task" ? "완료(done)" : "닫기(closed)"} 전환은 qa만 할 수 있습니다`);
+      if (from === fin) return deny(msg("pm.transition.reopenQaOnly"));
+      return deny(msg(type === "task" ? "pm.transition.doneQaOnly" : "pm.transition.closeQaOnly"));
     }
     if (to === fin) {
       return from === "testing"
         ? ALLOW
-        : deny(`테스트(testing) 상태에서만 ${type === "task" ? "완료할" : "닫을"} 수 있습니다`);
+        : deny(msg(type === "task" ? "pm.transition.doneFromTesting" : "pm.transition.closeFromTesting"));
     }
-    return to === "in-progress" ? ALLOW : deny("다시 열기는 진행 중(in-progress)으로만 할 수 있습니다");
+    return to === "in-progress" ? ALLOW : deny(msg("pm.transition.reopenToInProgress"));
   }
 
   if (isQa && type !== "ops-task" && from === "testing" && to === "in-progress") return ALLOW;
@@ -53,5 +54,5 @@ export function canTransition(i: TransitionInput): Decision {
     const ok = type === "ops-task" ? roles.length > 0 : roles.includes("developer");
     if (ok) return ALLOW;
   }
-  return deny(i.assignee === null ? "담당자가 없는 항목은 manager만 바꿀 수 있습니다" : "담당자만 상태를 바꿀 수 있습니다");
+  return deny(msg(i.assignee === null ? "pm.transition.unassignedManagerOnly" : "pm.transition.assigneeOnly"));
 }

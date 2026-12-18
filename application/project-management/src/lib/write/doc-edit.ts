@@ -1,3 +1,4 @@
+import { msg, type Msg, type MsgParam } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { releaseTarget } from "@/lib/pm/graph";
 import { LIFECYCLE_MESSAGES, isRetired } from "@/lib/pm/lifecycle";
@@ -113,7 +114,7 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
 
   // 직접 쓰는 브랜치에 파일이 없으면 상태·담당자 변경도 거부되므로 미리 막는다.
   if (base.baseBlobSha === null) {
-    const off: Decision = { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE };
+    const off: Decision = { allowed: false, reason: msg("pm.passthrough", { text: NOT_ON_DIRECT_BRANCH_MESSAGE }) };
     // 이미 거부된 항목은 원래 사유(역할 등)를 유지한다.
     const only = (d: Decision) => (d.allowed ? off : d);
     if (status) status = { ...status, options: status.options.map((o) => ({ ...o, decision: only(o.decision) })) };
@@ -140,7 +141,7 @@ export async function changeDocStatus(
   vcs: VcsClient,
   state: RepoState,
   input: { path: string; from: string | null; to: string },
-  label: (s: string | null) => string,
+  label: (s: string | null) => MsgParam,
 ): Promise<WriteResult> {
   const doc = state.docs.find((d) => d.path === input.path);
   if (!doc) return invalid("문서를 찾을 수 없습니다");
@@ -300,7 +301,7 @@ export async function tryLoadDocEdit(vcs: VcsClient, state: RepoState, path: str
 }
 
 // 쓰기 권한이나 역할이 없는 사람에게는 읽기 없이 거부 사유 한 줄만 보여준다.
-export function editRefusal(state: RepoState, type: string): string | null {
+export function editRefusal(state: RepoState, type: string): Msg | null {
   if (!EDIT_TYPES.includes(type)) return null;
   const d = workEditDecision(permissionContext(state), type);
   return d.allowed ? null : d.reason;

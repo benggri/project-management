@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { msg } from "@/i18n/types";
 import { RequestForm } from "@/components/write/request-form";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { Button, Skeleton } from "@/components/shared/ui";
@@ -14,7 +15,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
   const ctx = state ? permissionContext(state) : null;
   const decision = ctx
     ? can("request.create", ctx)
-    : ({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" } as const);
+    : ({ allowed: false, reason: msg("pm.permission.noWrite") } as const);
   return (
     <>
       <h1 className="mb-4 text-title font-semibold">새 요청</h1>

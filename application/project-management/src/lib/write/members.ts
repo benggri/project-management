@@ -25,6 +25,7 @@ import {
   MEMBERS_PR_CREATED_MESSAGE,
   forbidden,
   invalid,
+  koText,
   toWriteError,
   type ResultLink,
   type WriteResult,
@@ -130,7 +131,7 @@ export async function editMembers(
     try {
       rows = readEditorRows(file.content);
     } catch (e) {
-      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.message));
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(koText(e.detail)));
       throw e;
     }
     const roster = new Set(rows.map((r) => lower(r.login)));
@@ -159,7 +160,7 @@ export async function editMembers(
     try {
       after = applyMemberEdits(file.content, input.edits);
     } catch (e) {
-      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.message));
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(koText(e.detail)));
       throw e;
     }
     const violation = validateMemberEdits(file.content, after, input.edits);

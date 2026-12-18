@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { isRetired } from "@/lib/pm/lifecycle";
 import type { ParsedDoc } from "@/lib/pm/okf";
@@ -6,7 +7,7 @@ import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions
 import { atLeast } from "@/lib/vcs/types";
 
 export const MAX_BREAKDOWN_ITEMS = 20;
-export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 수 있습니다";
+export const NOT_APPROVED_MESSAGE: Msg = msg("pm.breakdown.notApproved");
 
 export const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
 // 열린 PR에만 있거나 열린 PR이 바꾸는 문서(review 겹침)는 병합된 것이 아니다.
@@ -49,28 +50,28 @@ export interface PlannedDoc {
 }
 
 export const MAX_TITLE = 100;
-export const TITLE_PROBLEM = `제목은 1~${MAX_TITLE}자로 입력하세요`;
+export const TITLE_PROBLEM: Msg = msg("pm.breakdown.titleProblem", { max: MAX_TITLE });
 const validTitle = (t: string) => t.length >= 1 && t.length <= MAX_TITLE;
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugify(title)}` : ""}`;
 
-export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: string } {
+export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: Msg } {
   const { items } = input;
-  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: `작업은 ${MAX_BREAKDOWN_ITEMS}개까지 만들 수 있습니다` };
+  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: msg("pm.breakdown.tooMany", { max: MAX_BREAKDOWN_ITEMS }) };
   const story = input.story;
   const epic = story && "existing" in story ? null : input.epic;
-  if (story && "title" in story && !epic) return { error: "새 Story는 Epic이 있어야 합니다" };
-  if (items.length > 0 && !story) return { error: "작업은 Story가 있어야 합니다" };
+  if (story && "title" in story && !epic) return { error: msg("pm.breakdown.storyNeedsEpic") };
+  if (items.length > 0 && !story) return { error: msg("pm.breakdown.itemsNeedStory") };
   const newEpic = epic && "title" in epic ? epic : null;
   const newStory = story && "title" in story ? story : null;
-  if (!newEpic && !newStory && items.length === 0) return { error: "만들 문서가 없습니다" };
+  if (!newEpic && !newStory && items.length === 0) return { error: msg("pm.breakdown.nothing") };
 
   const titles = [
-    ...(newEpic ? [["Epic", newEpic.title.trim()] as const] : []),
-    ...(newStory ? [["Story", newStory.title.trim()] as const] : []),
-    ...items.map((i, n) => [`작업 ${n + 1}`, i.title.trim()] as const),
+    ...(newEpic ? [[msg("entity.epic"), newEpic.title.trim()] as const] : []),
+    ...(newStory ? [[msg("entity.story"), newStory.title.trim()] as const] : []),
+    ...items.map((i, n) => [msg("pm.breakdown.itemLabel", { n: n + 1 }), i.title.trim()] as const),
   ];
-  for (const [label, title] of titles) if (!validTitle(title)) return { error: `${label}: ${TITLE_PROBLEM}` };
+  for (const [label, title] of titles) if (!validTitle(title)) return { error: msg("pm.breakdown.titleInvalid", { label, problem: TITLE_PROBLEM }) };
 
   const requirements = input.requirements.map(bundleLink);
   const used = [...usedPaths];

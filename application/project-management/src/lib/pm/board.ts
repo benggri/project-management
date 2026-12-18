@@ -1,3 +1,4 @@
+import { msg, type Msg, type MsgParam } from "@/i18n/types";
 import { compareIds } from "@/lib/pm/compare";
 import type { DocGraph } from "@/lib/pm/graph";
 import { isRetired } from "@/lib/pm/lifecycle";
@@ -86,20 +87,22 @@ export function applyPending(cards: BoardCard[], pending: BoardChange[]): BoardC
   });
 }
 
-export const missingMessage = (path: string) => `${docIdFromPath(path) ?? path}을(를) 찾을 수 없어 대기에서 뺐습니다`;
+export const missingMessage = (path: string): Msg => msg("pm.board.missing", { id: docIdFromPath(path) ?? path });
+
+const noneMsg = (v: string | null): MsgParam => v ?? msg("pm.board.none");
 
 // 변경이 가정한 값이 현재와 다르면 문구를, 같으면 null을 준다.
 export function staleMessage(
   change: BoardChange,
   id: string,
   current: { status: string | null; assignee: string | null },
-  label: (s: string | null) => string,
-): string | null {
+  label: (s: string | null) => MsgParam,
+): Msg | null {
   if (change.status && change.status.from !== current.status) {
-    return `다른 사람이 먼저 바꿨습니다: ${id} ${label(change.status.from)} → ${label(current.status)}`;
+    return msg("pm.board.staleStatus", { id, from: label(change.status.from), to: label(current.status) });
   }
   if (change.assignee && change.assignee.from !== current.assignee) {
-    return `다른 사람이 먼저 바꿨습니다: ${id} 담당 ${change.assignee.from ?? "없음"} → ${current.assignee ?? "없음"}`;
+    return msg("pm.board.staleAssignee", { id, from: noneMsg(change.assignee.from), to: noneMsg(current.assignee) });
   }
   return null;
 }
@@ -107,27 +110,32 @@ export function staleMessage(
 export function reapplyPending(
   pending: BoardChange[],
   cards: BoardCard[],
-  label: (s: string | null) => string,
-): { kept: BoardChange[]; dropped: { change: BoardChange; message: string }[] } {
+  label: (s: string | null) => MsgParam,
+): { kept: BoardChange[]; dropped: { change: BoardChange; message: Msg }[] } {
   const byPath = new Map(cards.map((c) => [c.path, c]));
   const kept: BoardChange[] = [];
-  const dropped: { change: BoardChange; message: string }[] = [];
+  const dropped: { change: BoardChange; message: Msg }[] = [];
   for (const change of pending) {
     const card = byPath.get(change.path);
     const message = !card
       ? missingMessage(change.path)
-      : (card.lock ?? staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label));
+      : card.lock
+        ? msg("pm.passthrough", { text: card.lock })
+        : staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
     if (message) dropped.push({ change, message });
     else kept.push(change);
   }
   return { kept, dropped };
 }
 
-export function describeChange(c: BoardChange, card: BoardCard): string {
-  const parts: string[] = [];
-  if (c.status) parts.push(`${c.status.from ?? "없음"} → ${c.status.to}`);
-  if (c.assignee) parts.push(`담당 ${c.assignee.from ?? "없음"} → ${c.assignee.to ?? "없음"}`);
-  return `- ${card.id}: ${parts.join(", ")}`;
+export function describeChange(c: BoardChange, card: BoardCard): Msg {
+  const id = card.id;
+  const status = c.status ? { from: noneMsg(c.status.from), to: c.status.to } : null;
+  const assignee = c.assignee ? { from: noneMsg(c.assignee.from), to: noneMsg(c.assignee.to) } : null;
+  if (status && assignee) {
+    return msg("pm.board.describeBoth", { id, from: status.from, to: status.to, aFrom: assignee.from, aTo: assignee.to });
+  }
+  return status ? msg("pm.board.describeStatus", { id, ...status }) : msg("pm.board.describeAssignee", { id, ...assignee! });
 }
 
 // 방향으로 가장 가까운, 놓을 수 있는 열. 상태 없음(null) 열은 목적지가 될 수 없다.

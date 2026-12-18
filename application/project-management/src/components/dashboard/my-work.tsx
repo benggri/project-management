@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import { MsgText } from "@/i18n/msg-text";
 import { useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -27,20 +29,21 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
       </Link>
       {label ? (
         <StatusBadge tone={label.tone} icon={label.icon}>
-          {label.label}
+          <MsgText msg={label.label} />
         </StatusBadge>
       ) : null}
-      {item.meta ? <span className="text-muted-foreground">{item.meta}</span> : null}
+      {item.meta ? <span className="text-muted-foreground"><MsgText msg={item.meta} /></span> : null}
     </li>
   );
 }
 
 function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const items = expanded ? [...list.items, ...list.rest] : list.items;
   return (
-    <section aria-label={list.title} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
-      <h3 className="font-medium">{list.title}</h3>
+    <section aria-label={t.msg(list.title)} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+      <h3 className="font-medium"><MsgText msg={list.title} /></h3>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
       ) : (

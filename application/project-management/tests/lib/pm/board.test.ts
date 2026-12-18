@@ -1,3 +1,5 @@
+import { msg } from "@/i18n/types";
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { applyPending, buildBoardCards, describeChange, nextAllowedColumn, reapplyPending, type BoardChange } from "@/lib/pm/board";
 import { buildGraph } from "@/lib/pm/graph";
@@ -54,7 +56,7 @@ describe("board domain", () => {
     ];
     const { kept, dropped } = reapplyPending(pending, cards, label);
     expect(kept).toEqual([pending[0]]);
-    expect(dropped.map((d) => d.message)).toEqual([
+    expect(tr(dropped.map((d) => d.message))).toEqual([
       "다른 사람이 먼저 바꿨습니다: TASK-002 todo → weird",
       "TASK-009을(를) 찾을 수 없어 대기에서 뺐습니다",
       "PR #9 잠금",
@@ -64,15 +66,15 @@ describe("board domain", () => {
 
   it("describeChange lines", () => {
     const [t1] = buildBoardCards(graph(), opts).filter((c) => c.id === "TASK-001");
-    expect(describeChange({ path: T1, status: { from: "in-progress", to: "testing" } }, t1)).toBe("- TASK-001: in-progress → testing");
-    expect(describeChange({ path: T1, assignee: { from: "dave", to: null } }, t1)).toBe("- TASK-001: 담당 dave → 없음");
+    expect(tr(describeChange({ path: T1, status: { from: "in-progress", to: "testing" } }, t1))).toBe("- TASK-001: in-progress → testing");
+    expect(tr(describeChange({ path: T1, assignee: { from: "dave", to: null } }, t1))).toBe("- TASK-001: 담당 dave → 없음");
   });
 });
 
 describe("nextAllowedColumn", () => {
   const columns = [null, "todo", "in-progress", "review", "testing", "done"];
   const card = { ...buildBoardCards(graph(), opts).find((c) => c.id === "TASK-001")!, status: "in-progress" };
-  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const, via: "user" as const } : { allowed: false as const, reason: "x" });
+  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const, via: "user" as const } : { allowed: false as const, reason: msg("pm.passthrough", { text: "x" }) });
 
   it("skips disallowed columns", () => {
     expect(nextAllowedColumn(columns, card, 1, allow(["testing", "done"]))).toBe("testing");

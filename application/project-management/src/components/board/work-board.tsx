@@ -14,6 +14,9 @@ import {
 } from "@dnd-kit/core";
 import { BoardCardView, cardName, type MenuOption } from "@/components/board/board-card";
 import { BoardFilters, type BoardFilterValues } from "@/components/board/board-filters";
+import { useT } from "@/i18n/client";
+import { MsgText } from "@/i18n/msg-text";
+import { msg, type Msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import { Alert, AlertDescription, Button } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
@@ -31,11 +34,12 @@ import { docHref } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";
 import type { BoardData, BoardSaveResult } from "@/lib/write/board";
 
-type Note = { path: string; message: string };
+type Note = { path: string; message: Msg };
 
-const label = (s: string | null) => statusLabel(s)?.label ?? s ?? "상태 없음";
+const label = (s: string | null): Msg | string => statusLabel(s)?.label ?? s ?? msg("status.none");
 const ALLOW: Decision = { allowed: true, via: "user" };
-const NO_STATUS_REASON = "상태 없음 열로는 옮길 수 없습니다";
+const NO_STATUS_REASON = msg("pm.board.noStatusColumn");
+const NO_MOVABLE_COLUMN = msg("pm.board.noMovableColumn");
 const NONE_KEY = "__none__";
 
 const mergeNotes = (a: Note[], b: Note[]) => [...a, ...b.filter((n) => !a.some((x) => x.path === n.path))];
@@ -50,12 +54,13 @@ function Column({
   status: string | null;
   count: number;
   dragging: boolean;
-  reason: string | null;
+  reason: Msg | null;
   children: React.ReactNode;
 }) {
   const refused = dragging && reason !== null;
   const { setNodeRef, isOver } = useDroppable({ id: status ?? NONE_KEY, disabled: refused });
-  const name = label(status);
+  const t = useT();
+  const name = t.msg(label(status));
   return (
     <section
       ref={setNodeRef}
@@ -69,7 +74,9 @@ function Column({
         <h2 className="text-sm font-semibold">
           {name} <span className="font-normal text-muted-foreground">{count}</span>
         </h2>
-        {refused ? <p className="text-xs text-muted-foreground">{reason}</p> : null}
+        {refused ? <p className="text-xs text-muted-foreground">
+            <MsgText msg={reason} />
+          </p> : null}
       </header>
       <div role="list" aria-label={`${name} ${count}건`} className="flex flex-1 flex-col gap-2">
         {children}
@@ -91,6 +98,7 @@ export function WorkBoard({
   action: (prev: BoardSaveResult | null, form: FormData) => Promise<BoardSaveResult>;
   limit: { max: number; message: string };
 }) {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const { viewer, roles, canEdit, canAssign } = data;
@@ -146,7 +154,7 @@ export function WorkBoard({
     if (code === "conflict") {
       const stale = new Set(out.stale.map((s) => s.path));
       setPending((cur) => cur.filter((c) => !stale.has(c.path)));
-      setNotes(out.stale);
+      setNotes(out.stale.map((s) => ({ path: s.path, message: msg("pm.passthrough", { text: s.message }) })));
       setAwaitingCards(true);
     } else if (out.result.ok) {
       setPending([]);
@@ -194,8 +202,8 @@ export function WorkBoard({
 
   const decide = (base: BoardCard, to: string): Decision => {
     if (!canEdit.allowed) return canEdit;
-    if (base.lock) return { allowed: false, reason: base.lock };
-    if (to === effectiveStatus(base)) return { allowed: false, reason: "같은 상태입니다" };
+    if (base.lock) return { allowed: false, reason: msg("pm.passthrough", { text: base.lock }) };
+    if (to === effectiveStatus(base)) return { allowed: false, reason: msg("pm.board.sameStatus") };
     if (to === base.rawStatus) return ALLOW;
     return canTransition({ type: base.type, from: base.rawStatus, to, assignee: base.assignee, viewer, roles });
   };
@@ -221,7 +229,7 @@ export function WorkBoard({
   const moveStatus = (base: BoardCard, to: string, focus = false) => {
     if (!decide(base, to).allowed) return;
     patch(base, { status: to });
-    setAnnouncement(`${base.id} → ${label(to)}. 저장 전입니다.`);
+    setAnnouncement(`${base.id} → ${t.msg(label(to))}. 저장 전입니다.`);
     if (focus) focusAfterRender.current = base.id;
   };
 
@@ -240,14 +248,14 @@ export function WorkBoard({
     const neighbor = columns[columns.indexOf(card.status) + dir];
     const reason =
       neighbor === undefined
-        ? "이동할 수 있는 열이 없습니다"
+        ? NO_MOVABLE_COLUMN
         : neighbor === null
           ? NO_STATUS_REASON
           : (() => {
               const d = decide(base, neighbor);
-              return d.allowed ? "이동할 수 있는 열이 없습니다" : d.reason;
+              return d.allowed ? NO_MOVABLE_COLUMN : d.reason;
             })();
-    setAnnouncement(`${base.id}: ${reason}`);
+    setAnnouncement(`${base.id}: ${t.msg(reason)}`);
   };
 
   const menuFor = (card: BoardCard) => {
@@ -260,13 +268,13 @@ export function WorkBoard({
     const names = byLayer ? (byLayer[base.layer ?? ""] ?? byLayer[""] ?? []) : data.candidates.ops;
     const pick = (to: string | null): MenuOption => ({
       value: to,
-      label: to ?? "담당자 없음",
+      label: to ?? msg("pm.board.unassigned"),
       decision: !canAssign.allowed
         ? canAssign
         : base.lock
-          ? { allowed: false, reason: base.lock }
+          ? { allowed: false, reason: msg("pm.passthrough", { text: base.lock }) }
           : to === currentAssignee
-            ? { allowed: false, reason: "현재 담당자입니다" }
+            ? { allowed: false, reason: msg("pm.board.currentAssignee") }
             : ALLOW,
     });
     return { status, assign: [pick(null), ...names.map(pick)] };
@@ -302,7 +310,9 @@ export function WorkBoard({
         <input type="hidden" name="changes" value={JSON.stringify(pending)} />
         <p className="text-sm font-medium">변경 대기 {pending.length}건</p>
         {readOnly ? (
-          <p className="text-sm text-muted-foreground">{canEdit.reason}</p>
+          <p className="text-sm text-muted-foreground">
+            <MsgText msg={canEdit.reason} />
+          </p>
         ) : (
           <>
             <Button type="button" variant="outline" disabled={saving || pending.length === 0} onClick={cancel}>
@@ -326,7 +336,9 @@ export function WorkBoard({
           <AlertDescription>
             <ul className="list-disc pl-4">
               {notes.map((n) => (
-                <li key={n.path}>{n.message}</li>
+                <li key={n.path}>
+                  <MsgText msg={n.message} />
+                </li>
               ))}
             </ul>
           </AlertDescription>
@@ -409,7 +421,7 @@ export function WorkBoard({
         <DragOverlay>
           {active ? (
             <div className="rounded-md border bg-card p-2 text-sm shadow-lg" aria-hidden="true">
-              {cardName(applyPending([active], pending)[0])}
+              {cardName(applyPending([active], pending)[0], t)}
             </div>
           ) : null}
         </DragOverlay>

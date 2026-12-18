@@ -5,7 +5,7 @@ import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
-import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { PARTIAL_MESSAGE, forbidden, invalid, koText, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
   kind: "FR" | "NFR";
@@ -40,7 +40,7 @@ export async function splitRequirement(
   const items = input.items.map((i) => ({ ...i, title: i.title.trim() }));
   for (const [n, item] of items.entries()) {
     const problem = validateTitleBody(item.title, item.body);
-    if (problem) return reject(invalid(`항목 ${n + 1}: ${problem}`));
+    if (problem) return reject(invalid(`항목 ${n + 1}: ${koText(problem)}`));
   }
 
   const head = await vcs.getBranchHead(ref, repo.defaultBranch).catch((e) => e);

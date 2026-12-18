@@ -13,6 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/shared/ui";
 import { LAYER_OPTIONS } from "@/components/board/layer-options";
+import { useT } from "@/i18n/client";
+import { MsgText } from "@/i18n/msg-text";
+import type { Translator } from "@/i18n/translate";
+import { msg, type Msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import type { BoardCard } from "@/lib/pm/board";
 import type { Decision } from "@/lib/pm/permissions";
@@ -20,12 +24,12 @@ import { cn } from "@/lib/utils";
 
 export interface MenuOption {
   value: string | null;
-  label: string;
+  label: Msg | string;
   decision: Decision;
 }
 
-export const cardName = (card: BoardCard) =>
-  `${card.id} ${card.title}, ${statusLabel(card.status)?.label ?? "상태 없음"}, 담당 ${card.assignee ?? "없음"}`;
+export const cardName = (card: BoardCard, t: Translator) =>
+  `${card.id} ${card.title}, ${t.msg(statusLabel(card.status)?.label ?? msg("status.none"))}, 담당 ${card.assignee ?? "없음"}`;
 
 const layerLabel = (layer: string | null) => LAYER_OPTIONS.find((o) => o.value === layer)?.label ?? null;
 
@@ -37,8 +41,10 @@ function MenuItems({ options, onPick }: { options: MenuOption[]; onPick: (value:
       onClick={() => onPick(o.value)}
       className="flex-col items-start gap-0"
     >
-      {o.label}
-      {!o.decision.allowed ? <span className="text-xs text-muted-foreground">{o.decision.reason}</span> : null}
+      <MsgText msg={o.label} />
+      {!o.decision.allowed ? <span className="text-xs text-muted-foreground">
+          <MsgText msg={o.decision.reason} />
+        </span> : null}
     </DropdownMenuItem>
   ));
 }
@@ -70,6 +76,7 @@ export function BoardCardView({
   const inactive = busy || readOnly || blocked !== null;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.path, disabled: inactive });
   const reasonId = `card-reason-${card.id}`;
+  const t = useT();
   const layer = layerLabel(card.layer);
 
   return (
@@ -84,7 +91,7 @@ export function BoardCardView({
           {...listeners}
           ref={setNodeRef}
           id={`card-${card.id}`}
-          aria-label={cardName(card)}
+          aria-label={cardName(card, t)}
           aria-disabled={inactive}
           aria-describedby={blocked ? reasonId : attributes["aria-describedby"]}
           className={cn(

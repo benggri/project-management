@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsConflictError } from "@/lib/vcs";
@@ -418,7 +419,7 @@ describe("document missing on the pm:direct branch", () => {
     const state = (await f.state())!;
     const t = await loadDocEdit(f.client, state, NEW_TASK);
     expect(t?.status?.options.every((o) => !o.decision.allowed)).toBe(true);
-    expect(t?.assignment?.decision).toMatchObject({ allowed: false, reason: expect.stringContaining("pm:direct") });
+    expect(tr(t?.assignment?.decision)).toMatchObject({ allowed: false, reason: expect.stringContaining("pm:direct") });
     const x = await loadDocEdit(f.client, state, NEW_TEST);
     expect(x?.status?.options.every((o) => !o.decision.allowed)).toBe(true);
   });
@@ -429,7 +430,7 @@ describe("editRefusal", () => {
     const f = setup({ viewer: "dave" });
     const state = (await f.state())!;
     const before = f.calls.length;
-    expect(editRefusal(state, "task")).toBe("manager 역할이 필요합니다");
+    expect(tr(editRefusal(state, "task"))).toBe("manager 역할이 필요합니다");
     expect(editRefusal(state, "functional-requirement")).toBeNull();
     expect(f.calls).toHaveLength(before);
     expect(editRefusal((await setup().state())!, "task")).toBeNull();
@@ -443,7 +444,7 @@ describe("loadDocEdit", () => {
     expect(d).toMatchObject({ id: "TASK-001", type: "task", lock: null });
     expect(d.status!.current).toBe("in-progress");
     expect(d.status!.options.find((o) => o.value === "review")!.decision.allowed).toBe(true);
-    expect(d.status!.options.find((o) => o.value === "in-progress")!.decision).toMatchObject({ allowed: false, reason: "같은 상태입니다" });
+    expect(tr(d.status!.options.find((o) => o.value === "in-progress")!.decision)).toMatchObject({ allowed: false, reason: "같은 상태입니다" });
     expect(d.assignment).toMatchObject({ assignee: "dave", layer: "frontend", layers: true });
     expect(d.assignment!.candidates[""]).toEqual(["dave", "erin", "fay"]);
     expect(d.edit).toMatchObject({ title: "T", body: "\n본문 보존\n", baseBlobSha: sha(T1_BODY) });
@@ -453,8 +454,8 @@ describe("loadDocEdit", () => {
     const f = setup({ viewer: "dave" });
     const d = (await loadDocEdit(f.client, (await f.state())!, T1))!;
     expect(d.status!.options.find((o) => o.value === "review")!.decision.allowed).toBe(true);
-    expect(d.assignment!.decision).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
-    expect(d.edit.decision).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(tr(d.assignment!.decision)).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(tr(d.edit.decision)).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
   });
 
   it("has no status or assignment for epics", async () => {
@@ -467,7 +468,7 @@ describe("loadDocEdit", () => {
   it("disables released when the tag is missing", async () => {
     const f = setup();
     const d = (await loadDocEdit(f.client, (await f.state())!, REL))!;
-    expect(d.status!.options.find((o) => o.value === "released")!.decision).toMatchObject({
+    expect(tr(d.status!.options.find((o) => o.value === "released")!.decision)).toMatchObject({
       allowed: false,
       reason: "태그 v1.0.0가 o/r에 없습니다. 태그를 만든 뒤 다시 시도하세요",
     });

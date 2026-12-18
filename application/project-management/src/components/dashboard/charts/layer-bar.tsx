@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartCard, SeriesLegend } from "@/components/dashboard/charts/chart-card";
 import { seriesOf } from "@/components/dashboard/charts/series";
@@ -9,10 +10,11 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 const TASK_ORDER = ["todo", "in-progress", "review", "testing", "done", "none"];
 
 export function LayerBar({ data }: { data: { layer: string; counts: Record<string, number> }[] }) {
+  const t = useT();
   const total = (key: string) => data.reduce((n, d) => n + (d.counts[key] ?? 0), 0);
   const series = TASK_ORDER.filter((k) => total(k) > 0).map((k) => ({ ...seriesOf(k), value: total(k) }));
   const rows = data.map((d) => ({
-    layer: LAYER_LABEL[d.layer] ?? d.layer,
+    layer: t.msg(LAYER_LABEL[d.layer] ?? d.layer),
     ...Object.fromEntries(series.map((s) => [s.key, d.counts[s.key] ?? 0])),
   }));
   const n = series.reduce((sum, s) => sum + s.value, 0);
@@ -22,7 +24,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
       summary={`레이어 ${data.length}개 · Task ${n}건`}
       state={data.length === 0 ? "empty" : "ok"}
       table={{
-        head: ["레이어", ...series.map((s) => s.label)],
+        head: ["레이어", ...series.map((s) => t.msg(s.label))],
         rows: rows.map((r) => [r.layer, ...series.map((s) => (r as Record<string, string | number>)[s.key])]),
       }}
       legend={<SeriesLegend items={series} />}
@@ -37,7 +39,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
             <Bar
               key={s.key}
               dataKey={s.key}
-              name={s.label}
+              name={t.msg(s.label)}
               stackId="task"
               fill={s.fill}
               fillOpacity={s.opacity}

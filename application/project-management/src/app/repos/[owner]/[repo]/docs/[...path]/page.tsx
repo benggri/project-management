@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MsgText } from "@/i18n/msg-text";
+import { msg } from "@/i18n/types";
 import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { ConversationThread } from "@/components/detail/conversation-thread";
@@ -105,7 +107,9 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
             editAction={editWorkDocumentAction}
           />
         ) : refusal ? (
-          <p className="text-sm text-muted-foreground">{refusal}</p>
+          <p className="text-sm text-muted-foreground">
+            <MsgText msg={refusal} />
+          </p>
         ) : null}
       </>
     ) : undefined;
@@ -116,7 +120,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       ? testWrite
       : ["ready", "passed", "failed"].includes(doc.status ?? "")
         ? testWrite
-        : ({ allowed: false, reason: "준비(ready) 상태로 바꾼 뒤 기록하세요" } as const);
+        : ({ allowed: false, reason: msg("pm.passthrough", { text: "준비(ready) 상태로 바꾼 뒤 기록하세요" }) } as const);
     const bug = can("bug.create", ctx);
     const bugLink = (
       <Link href={bugFromTestHref(owner, repo, doc.path)} className={buttonVariants({ variant: "outline" })}>

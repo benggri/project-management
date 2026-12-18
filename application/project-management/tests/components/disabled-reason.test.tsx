@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -5,7 +6,7 @@ import { DisabledReason } from "@/components/write/disabled-reason";
 describe("DisabledReason", () => {
   it("disables every child and points each at the shared reason", () => {
     const html = renderToStaticMarkup(
-      <DisabledReason decision={{ allowed: false, reason: "owner 역할이 필요합니다" }}>
+      <DisabledReason decision={{ allowed: false, reason: msg("pm.passthrough", { text: "owner 역할이 필요합니다" }) }}>
         <button type="button">수락</button>
         <button type="button">반려</button>
       </DisabledReason>,
@@ -19,7 +20,7 @@ describe("DisabledReason", () => {
 
   it("inline mode keeps the child focusable with an aria-disabled link role and a described reason", () => {
     const html = renderToStaticMarkup(
-      <DisabledReason inline decision={{ allowed: false, reason: "manager 역할이 필요합니다" }}>
+      <DisabledReason inline decision={{ allowed: false, reason: msg("pm.passthrough", { text: "manager 역할이 필요합니다" }) }}>
         <span>분해</span>
       </DisabledReason>,
     );

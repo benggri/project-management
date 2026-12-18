@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import {
   appendRunRow,
@@ -20,7 +21,7 @@ describe("formatRunRow", () => {
     expect(formatRunRow({ at, login: "frank", passed: true, memo: "" })).toBe(row);
   });
   it("limits memo to 500 chars", () => {
-    expect(formatRunRow({ at, login: "f", passed: true, memo: "가".repeat(501) })).toEqual({
+    expect(tr(formatRunRow({ at, login: "f", passed: true, memo: "가".repeat(501) }))).toEqual({
       error: "메모는 500자 이하로 입력하세요",
     });
     expect(typeof formatRunRow({ at, login: "f", passed: true, memo: "가".repeat(500) })).toBe("string");
@@ -87,12 +88,12 @@ describe("testStatusDecision", () => {
   });
   it("rejects result states and same state", () => {
     const no = { allowed: false, reason: "이 상태에서는 바꿀 수 없습니다" };
-    expect(testStatusDecision(ctx(["qa"]), "passed", "ready")).toEqual(no);
-    expect(testStatusDecision(ctx(["qa"]), "draft", "passed")).toEqual(no);
-    expect(testStatusDecision(ctx(["qa"]), "ready", "ready")).toEqual({ allowed: false, reason: "같은 상태입니다" });
+    expect(tr(testStatusDecision(ctx(["qa"]), "passed", "ready"))).toEqual(no);
+    expect(tr(testStatusDecision(ctx(["qa"]), "draft", "passed"))).toEqual(no);
+    expect(tr(testStatusDecision(ctx(["qa"]), "ready", "ready"))).toEqual({ allowed: false, reason: "같은 상태입니다" });
   });
   it("checks permission first", () => {
-    expect(testStatusDecision(ctx(["developer"]), "draft", "ready")).toEqual({
+    expect(tr(testStatusDecision(ctx(["developer"]), "draft", "ready"))).toEqual({
       allowed: false,
       reason: "다음 역할 중 하나가 필요합니다: qa, manager",
     });

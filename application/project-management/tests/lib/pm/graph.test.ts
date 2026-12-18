@@ -1,3 +1,4 @@
+import { ko, tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { buildGraph, buildTraceRows, summarize, unsplitReqs } from "@/lib/pm/graph";
@@ -51,7 +52,7 @@ describe("doc graph", () => {
           "---\ntype: task\nx-pm-requirements: [/requirements/functional/FR-999.md, https://example.com/x]\n---\n",
       }),
     );
-    expect(broken.warnings).toEqual([
+    expect(tr(broken.warnings)).toEqual([
       { path: `${STORY}/task/TASK-003-x.md`, message: "끊어진 링크: /requirements/functional/FR-999.md" },
     ]);
   });
@@ -102,9 +103,9 @@ describe("doc graph", () => {
       }),
     );
     expect(g.byId.get("TASK-001")?.path).toBe("docs/a/TASK-001-a.md");
-    const w = g.warnings.find((x) => x.message.includes("TASK-001"));
-    expect(w?.message).toContain("docs/a/TASK-001-a.md");
-    expect(w?.message).toContain("docs/b/TASK-001-b.md");
+    const w = g.warnings.find((x) => ko.msg(x.message).includes("TASK-001"));
+    expect(ko.msg(w!.message)).toContain("docs/a/TASK-001-a.md");
+    expect(ko.msg(w!.message)).toContain("docs/b/TASK-001-b.md");
   });
 
   it("keys release tags by x-pm-repo and warns on malformed x-pm-repo", () => {
@@ -118,17 +119,17 @@ describe("doc graph", () => {
     );
     const row = buildTraceRows(g, { "acme/code#v1": true, "o/r#v1": false }, "o/r")[0];
     expect(row.releases.map((r) => r.tagExists)).toEqual([true, false]);
-    expect(g.warnings.some((w) => w.message.includes("x-pm-repo"))).toBe(true);
+    expect(g.warnings.some((w) => ko.msg(w.message).includes("x-pm-repo"))).toBe(true);
   });
 
   it("bug x-pm-tests broken link warns", () => {
     const g = buildGraph(parse({ "docs/bug/BUG-001-x.md": "---\ntype: bug\nx-pm-tests: [/test/TEST-404.md]\n---\n" }));
-    expect(g.warnings).toEqual([{ path: "docs/bug/BUG-001-x.md", message: "끊어진 링크: /test/TEST-404.md" }]);
+    expect(tr(g.warnings)).toEqual([{ path: "docs/bug/BUG-001-x.md", message: "끊어진 링크: /test/TEST-404.md" }]);
   });
 
   it("release x-pm-tasks broken link warns", () => {
     const g = buildGraph(parse({ "docs/release/RELEASE-2026-12-01.md": "---\ntype: release\nx-pm-tasks: [/development/TASK-404.md]\n---\n" }));
-    expect(g.warnings).toEqual([{ path: "docs/release/RELEASE-2026-12-01.md", message: "끊어진 링크: /development/TASK-404.md" }]);
+    expect(tr(g.warnings)).toEqual([{ path: "docs/release/RELEASE-2026-12-01.md", message: "끊어진 링크: /development/TASK-404.md" }]);
   });
 });
 

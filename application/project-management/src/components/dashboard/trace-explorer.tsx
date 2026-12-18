@@ -1,5 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import type { Msg } from "@/i18n/types";
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -67,6 +70,16 @@ function BreakdownAction({ repoPath, view }: { repoPath: string; view: TraceView
   );
 }
 
+function SplitRefusal({ reason }: { reason: Msg }) {
+  const t = useT();
+  return (
+    <span className="text-sm text-muted-foreground" title={t.msg(reason)}>
+      <span aria-disabled="true">FR/NFR 분리</span>
+      <span className="sr-only"> ({t.msg(reason)})</span>
+    </span>
+  );
+}
+
 const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDef<TraceView>[] => [
   {
     id: "requirement",
@@ -121,13 +134,13 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
       const rb = v.badge ? REVIEW_BADGE_LABEL[v.badge] : null;
       const badge = rb ? (
         <StatusBadge tone={rb.tone} icon={rb.icon}>
-          {rb.label}
+          <MsgText msg={rb.label} />
         </StatusBadge>
       ) : null;
       return (
         <div className="flex flex-col items-start gap-1">
           <StatusBadge tone={a.tone} icon={a.icon}>
-            {a.label}
+            <MsgText msg={a.label} />
           </StatusBadge>
           {badge && v.review ? (
             <Link href={`/repos/${repoPath}/reviews/${encodeURIComponent(v.review.id)}`}>{badge}</Link>
@@ -154,10 +167,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
               FR/NFR 분리
             </Link>
           ) : (
-            <span className="text-sm text-muted-foreground" title={split.reason}>
-              <span aria-disabled="true">FR/NFR 분리</span>
-              <span className="sr-only"> ({split.reason})</span>
-            </span>
+            <SplitRefusal reason={split.reason} />
           )
         ) : null}
       </div>
@@ -190,7 +200,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
           <ProgressMeter value={v.tests.passed} max={v.tests.total} label="테스트 통과" />
           {v.tests.failed > 0 ? (
             <StatusBadge tone={f.tone} icon={f.icon}>
-              {f.label}
+              <MsgText msg={f.label} />
             </StatusBadge>
           ) : null}
         </div>
@@ -216,7 +226,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
             {r.tag ? <code className="shrink-0">{r.tag}</code> : null}
             {t ? (
               <StatusBadge tone={t.tone} icon={t.icon}>
-                {t.label}
+                <MsgText msg={t.label} />
               </StatusBadge>
             ) : null}
             {rest.length ? <span className="shrink-0 text-muted-foreground">+{rest.length}</span> : null}

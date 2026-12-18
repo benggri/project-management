@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { buildGraph, buildTraceRows } from "@/lib/pm/graph";
@@ -42,7 +43,7 @@ const run = (viewer: string, roles: Parameters<typeof buildMyWork>[0]["roles"], 
 describe("buildMyWork", () => {
   it("orders lists by role", () => {
     const lists = run("dave", ["qa", "developer"]);
-    expect(lists.map((l) => [l.role, l.title])).toEqual([
+    expect(tr(lists.map((l) => [l.role, l.title]))).toEqual([
       ["developer", "내 할당"],
       ["qa", "테스트 대기"],
     ]);
@@ -66,14 +67,14 @@ describe("buildMyWork", () => {
 
   it("owner list uses review rows oldest first", () => {
     const [list] = run("alice", ["owner"], [review("2", "FR", "x", "2026-01-02"), review("1", "REQ", "y", "2026-01-01")]);
-    expect(list).toMatchObject({ title: "승인 대기", moreHref: "reviews" });
+    expect(tr(list)).toMatchObject({ title: "승인 대기", moreHref: "reviews" });
     expect(list.items.map((i) => [i.reviewId, i.href])).toEqual([["1", "review"], ["2", "review"]]);
   });
 
   it("client list summarizes req progress", () => {
     const [list] = run("carol", ["client"], [review("7", "REQ", "carol", "2026-01-01"), review("8", "REQ", "x", "2026-01-01")]);
-    expect(list.title).toBe("내 REQ 진행");
-    expect(list.items[0]).toMatchObject({
+    expect(tr(list.title)).toBe("내 REQ 진행");
+    expect(tr(list.items[0])).toMatchObject({
       id: "REQ-001",
       meta: "수락 · 요구사항 1 · 작업 0/2 · 테스트 1/2",
     });
@@ -96,7 +97,7 @@ describe("buildMyWork", () => {
       "docs/dev/TASK-001-a.md": `---\ntype: task\nx-pm-status: done\nx-pm-assignee: dave\nx-pm-requirements: [${FR}, /requirements/functional/FR-002-b.md]\n---\n`,
     };
     const [list] = run("carol", ["client"], [], files);
-    expect(list.items[0].meta).toBe("수락 · 요구사항 2 · 작업 1/2 · 테스트 1/2");
+    expect(tr(list.items[0].meta)).toBe("수락 · 요구사항 2 · 작업 1/2 · 테스트 1/2");
   });
 
   it("labels rejected REQ and appends release marker", () => {
@@ -106,7 +107,7 @@ describe("buildMyWork", () => {
       "docs/release/RELEASE-1.md": `---\ntype: release\nx-pm-status: planned\nx-pm-requirements: [${FR}]\n---\n`,
     };
     const [list] = run("carol", ["client"], [], files);
-    expect(list.items[0].meta).toMatch(/^반려 · .* · 배포 있음$/);
+    expect(tr(list.items[0].meta)).toMatch(/^반려 · .* · 배포 있음$/);
   });
 });
 
@@ -123,7 +124,7 @@ describe("buildMyWork with retired docs", () => {
     const [qa] = run("bob", ["qa"], [], files);
     expect(qa.items.map((i) => i.id)).toEqual(["TASK-003"]);
     const [client] = run("carol", ["client"], [], files);
-    expect(client.items[0].meta).toBe("수락 · 요구사항 1 · 작업 0/1 · 테스트 1/1");
+    expect(tr(client.items[0].meta)).toBe("수락 · 요구사항 1 · 작업 0/1 · 테스트 1/1");
   });
 });
 

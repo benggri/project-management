@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
@@ -7,8 +8,8 @@ describe("WarningsPanel", () => {
     const html = renderToStaticMarkup(
       <WarningsPanel
         warnings={[
-          { path: "docs/a.md", message: "known" },
-          { path: "docs/deleted.md", message: "gone" },
+          { path: "docs/a.md", message: msg("pm.passthrough", { text: "known" }) },
+          { path: "docs/deleted.md", message: msg("pm.passthrough", { text: "gone" }) },
         ]}
         truncated={false}
         repoPath="o/r"

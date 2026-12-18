@@ -1,5 +1,6 @@
 "use client";
 
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { useId } from "react";
 import { usePathname } from "next/navigation";
@@ -58,7 +59,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
             새 요청
           </span>
           <span id={`${reasonId}-create`} className="text-xs">
-            {canCreate.reason}
+            <MsgText msg={canCreate.reason} />
           </span>
         </div>
       )}
@@ -72,7 +73,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
             새 RELEASE
           </span>
           <span id={`${reasonId}-release`} className="text-xs">
-            {canRelease.reason}
+            <MsgText msg={canRelease.reason} />
           </span>
         </div>
       )}

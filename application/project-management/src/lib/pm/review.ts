@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import { bodyHash } from "@/lib/pm/okf-write";
 import type { LifecycleChange } from "@/lib/pm/lifecycle";
 import type { DocReview, ParsedDoc } from "@/lib/pm/okf";
@@ -12,15 +13,15 @@ export interface OpenChangeRequestParsed {
 export function mergeOpenChangeRequests(
   main: ParsedDoc[],
   open: OpenChangeRequestParsed[],
-): { docs: ParsedDoc[]; warnings: { path: string; message: string }[] } {
-  const warnings: { path: string; message: string }[] = [];
+): { docs: ParsedDoc[]; warnings: { path: string; message: Msg }[] } {
+  const warnings: { path: string; message: Msg }[] = [];
   const claimed = new Map<string, { doc: ParsedDoc; changeRequest: ChangeRequest; ids: string[] }>();
 
   for (const { changeRequest, docs, filesTruncated } of open) {
     if (filesTruncated) {
       warnings.push({
         path: `#${changeRequest.id}`,
-        message: `변경 요청 #${changeRequest.id}의 파일이 ${MAX_CR_FILES}개를 넘어 일부만 읽었습니다`,
+        message: msg("pm.review.filesTruncated", { id: changeRequest.id, max: MAX_CR_FILES }),
       });
     }
     for (const doc of docs) {
@@ -34,7 +35,7 @@ export function mergeOpenChangeRequests(
     if (ids.length > 1) {
       warnings.push({
         path,
-        message: `여러 변경 요청이 같은 문서를 수정 중: ${ids.map((id) => `#${id}`).join(", ")}`,
+        message: msg("pm.review.overlap", { ids: ids.map((id) => `#${id}`).join(", ") }),
       });
     }
   }

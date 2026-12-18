@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { FrontMatterError } from "@/lib/pm/okf-write";
 import { parseDocument } from "@/lib/pm/okf";
@@ -48,7 +49,7 @@ describe("applyMemberEdits", () => {
     ];
     const out = applyMemberEdits(src, edits);
     expect(out).toBe(src);
-    expect(validateMemberEdits(src, out, edits)).toBe("변경 사항이 없습니다");
+    expect(tr(validateMemberEdits(src, out, edits))).toBe("변경 사항이 없습니다");
   });
   it("keeps surviving order and appends new roles in ROLES order", () => {
     const src = "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [qa, owner, x]\n---\n";
@@ -149,21 +150,21 @@ describe("validateMemberEdits", () => {
     expect(validateMemberEdits(FIXTURE, "no front matter", edits)).toBe(MEMBERS_UNPARSABLE_MESSAGE);
   });
   it("rejects no-op", () => {
-    expect(validateMemberEdits(FIXTURE, FIXTURE, [])).toBe("변경 사항이 없습니다");
+    expect(tr(validateMemberEdits(FIXTURE, FIXTURE, []))).toBe("변경 사항이 없습니다");
   });
   it("rejects non-removed rows without roles", () => {
     const edits: MemberEdit[] = [{ op: "add", login: "erin", roles: [], layers: [] }];
     const after = applyMemberEdits(FIXTURE, edits);
-    expect(validateMemberEdits(FIXTURE, after, edits)).toBe("역할을 하나 이상 고르거나 행을 삭제하세요");
+    expect(tr(validateMemberEdits(FIXTURE, after, edits))).toBe("역할을 하나 이상 고르거나 행을 삭제하세요");
   });
   it("requires an owner", () => {
     const edits: MemberEdit[] = [{ op: "update", login: "Alice", roles: ["manager"], layers: [] }];
     const after = applyMemberEdits(FIXTURE, edits);
-    expect(validateMemberEdits(FIXTURE, after, edits)).toBe("owner가 한 명 이상 있어야 합니다");
+    expect(tr(validateMemberEdits(FIXTURE, after, edits))).toBe("owner가 한 명 이상 있어야 합니다");
   });
   it("rejects adding an existing login", () => {
     const edits: MemberEdit[] = [{ op: "add", login: "alice", roles: ["qa"], layers: [] }];
-    expect(validateMemberEdits(FIXTURE, applyMemberEdits(FIXTURE, edits), edits)).toBe("이미 명단에 있는 멤버입니다: alice");
+    expect(tr(validateMemberEdits(FIXTURE, applyMemberEdits(FIXTURE, edits), edits))).toBe("이미 명단에 있는 멤버입니다: alice");
   });
   it("allows removing and re-adding the same login in one batch", () => {
     const edits: MemberEdit[] = [

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { Cell, Pie, PieChart } from "recharts";
 import { ChartCard, SeriesLegend } from "@/components/dashboard/charts/chart-card";
 import { seriesOf } from "@/components/dashboard/charts/series";
@@ -14,6 +15,7 @@ export function StatusDonut({
   counts: { key: string; count: number }[];
   summary: string;
 }) {
+  const t = useT();
   const items = counts.filter((c) => c.count > 0).map((c) => ({ ...seriesOf(c.key), value: c.count }));
   return (
     <ChartCard
@@ -21,7 +23,7 @@ export function StatusDonut({
       summary={summary}
       size="sm"
       state={items.length === 0 ? "empty" : "ok"}
-      table={{ head: ["상태", "건수"], rows: items.map((s) => [s.label, s.value]) }}
+      table={{ head: ["상태", "건수"], rows: items.map((s) => [t.msg(s.label), s.value]) }}
       legend={<SeriesLegend items={items} />}
     >
       <ChartContainer config={{}} className="aspect-auto h-full w-full">

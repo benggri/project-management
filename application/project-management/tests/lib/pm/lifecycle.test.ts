@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { buildGraph, currentLinks } from "@/lib/pm/graph";
@@ -45,40 +46,40 @@ describe("lifecycle", () => {
 
   it("self, two-cycle and over-long chains terminate with one warning each", () => {
     const self = messages([retired("001", "001")]);
-    expect(self).toEqual(["대체 순환: FR-001 → FR-001"]);
-    expect(messages([retired("001", "002"), retired("002", "001")])).toEqual(["대체 순환: FR-001 → FR-002 → FR-001"]);
+    expect(tr(self)).toEqual(["대체 순환: FR-001 → FR-001"]);
+    expect(tr(messages([retired("001", "002"), retired("002", "001")]))).toEqual(["대체 순환: FR-001 → FR-002 → FR-001"]);
     const long = Array.from({ length: 12 }, (_, i) => {
       const n = String(i + 1).padStart(3, "0");
       return i === 11 ? fr(n) : retired(n, String(i + 2).padStart(3, "0"));
     });
-    expect(messages(long)).toEqual(["대체 체인이 너무 깁니다"]);
+    expect(tr(messages(long))).toEqual(["대체 체인이 너무 깁니다"]);
   });
 
   it("type mismatch yields no latest and warning 다른 유형 문서로 대체됨: TASK-002", () => {
     const old = fr("001", "status: deprecated\nsuperseded_by: /development/TASK-002-x.md");
     const task = doc("docs/development/TASK-002-x.md", "type: task");
     const g = buildGraph([old, task]);
-    expect(g.warnings.map((w) => w.message)).toEqual(["다른 유형 문서로 대체됨: TASK-002"]);
+    expect(tr(g.warnings.map((w) => w.message))).toEqual(["다른 유형 문서로 대체됨: TASK-002"]);
     expect(g.latestOf(old.path)).toBeNull();
   });
 
   it("superseded_by without deprecated warns and doc stays current", () => {
     const a = fr("001", `superseded_by: ${frLink("002")}`);
     const g = buildGraph([a, fr("002")]);
-    expect(g.warnings.map((w) => w.message)).toEqual(["superseded_by는 status: deprecated일 때만 쓰입니다"]);
+    expect(tr(g.warnings.map((w) => w.message))).toEqual(["superseded_by는 status: deprecated일 때만 쓰입니다"]);
     expect(g.isCurrent(a.path)).toBe(true);
     expect(g.latestOf(a.path)).toBe(a);
   });
 
   it("missing superseded_by target reports 끊어진 링크 once", () => {
-    expect(messages([retired("001", "009")])).toEqual([`끊어진 링크: ${frLink("009")}`]);
+    expect(tr(messages([retired("001", "009")]))).toEqual([`끊어진 링크: ${frLink("009")}`]);
   });
 
   it("current task linking superseded FR warns 대체된 문서를 가리킴: FR-001 → FR-007", () => {
     const task = doc("docs/development/TASK-001-x.md", `type: task\nx-pm-requirements: [${frLink("001")}]`);
-    expect(messages([retired("001", "007"), fr("007"), task])).toEqual(["대체된 문서를 가리킴: FR-001 → FR-007"]);
+    expect(tr(messages([retired("001", "007"), fr("007"), task]))).toEqual(["대체된 문서를 가리킴: FR-001 → FR-007"]);
     const alone = fr("001", "status: deprecated");
-    expect(messages([alone, task])).toEqual(["폐기된 문서를 가리킴: FR-001"]);
+    expect(tr(messages([alone, task]))).toEqual(["폐기된 문서를 가리킴: FR-001"]);
   });
 
   it("release links and links from retired docs do not warn", () => {
@@ -101,7 +102,7 @@ describe("lifecycle", () => {
 
   it("tail into a cycle warns once for the cycle", () => {
     const docs = [retired("001", "002"), retired("002", "003"), retired("003", "002")];
-    expect(messages(docs)).toEqual(["대체 순환: FR-002 → FR-003 → FR-002"]);
+    expect(tr(messages(docs))).toEqual(["대체 순환: FR-002 → FR-003 → FR-002"]);
   });
 
   it("non-string and external superseded_by give no path", () => {
@@ -167,8 +168,8 @@ describe("lifecycle write helpers", () => {
     const docs = [a, b];
     expect(supersedeTargetProblem(docs, a, b.path)).toBeNull();
     const pending = new Map([[b.path, a.path]]);
-    expect(supersedeTargetProblem(docs, a, b.path, pending)).toBe("고른 문서로 대체하면 대체 순환이 생깁니다");
-    expect(supersedeTargetProblem(docs, a, "nope.md")).toBe("같은 유형의 현재 문서만 고를 수 있습니다");
+    expect(tr(supersedeTargetProblem(docs, a, b.path, pending))).toBe("고른 문서로 대체하면 대체 순환이 생깁니다");
+    expect(tr(supersedeTargetProblem(docs, a, "nope.md"))).toBe("같은 유형의 현재 문서만 고를 수 있습니다");
   });
 
   it("pendingSupersedes maps retired heads to targets", () => {
@@ -266,20 +267,20 @@ describe("revalidateLifecycle reasons", () => {
       "유형이 다릅니다",
     ],
   ])("%s", (_n, change, docs, reason) => {
-    expect(revalidateLifecycle(change, docs)).toBe(reason);
+    expect(tr(revalidateLifecycle(change, docs))).toBe(reason);
   });
 
   it("rejects self-targets and retired targets, passes valid changes", () => {
     const a = fr("001", "title: A");
     const b = retired("002", "001");
-    expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("002") }, [a, b])).toBe("대체 문서가 폐기됐습니다");
+    expect(tr(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("002") }, [a, b]))).toBe("대체 문서가 폐기됐습니다");
     const c = fr("003");
     expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("003") }, [a, c])).toBeNull();
-    expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("001") }, [a])).toBe("대체 순환이 생깁니다");
+    expect(tr(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("001") }, [a]))).toBe("대체 순환이 생깁니다");
     expect(revalidateLifecycle({ kind: "supersede-new", oldPath: P("001"), newPath: P("007") }, [a], fr("007"))).toBeNull();
-    expect(
+    expect(tr(
       revalidateLifecycle({ kind: "supersede-new", oldPath: P("001"), newPath: P("007") }, [a], doc("docs/a.md", "type: task")),
-    ).toBe("유형이 다릅니다");
+    )).toBe("유형이 다릅니다");
   });
 });
 
@@ -290,7 +291,7 @@ describe("pendingLifecycle", () => {
       { changeRequest: crOf(["docs/development/TASK-001-x.md"], [], ["pm:direct"]), docs: [task("status: deprecated")] },
     ];
     expect(pendingLifecycle("docs/development/TASK-001-x.md", mainOf(task("")), open)).toEqual({
-      changeRequestId: "9", url: "https://x/pr/9", verb: "폐기", direct: true,
+      changeRequestId: "9", url: "https://x/pr/9", verb: "retire", direct: true,
     });
     expect(pendingLifecycle("docs/development/TASK-002-x.md", mainOf(task("")), open)).toBeNull();
     expect(pendingLifecycle("docs/development/TASK-001-x.md", mainOf(), open)).toBeNull();
@@ -311,7 +312,7 @@ describe("pendingLifecycle", () => {
     ];
     const main = mainOf(fr("001"), fr("002"), fr("003", "status: deprecated"), fr("004"));
     const verb = (n: string) => pendingLifecycle(P(n), main, open)?.verb ?? null;
-    expect(["001", "002", "003", "004"].map(verb)).toEqual(["폐기", "대체", "되살리기", null]);
+    expect(["001", "002", "003", "004"].map(verb)).toEqual(["retire", "supersede", "restore", null]);
     expect(pendingLifecycle(P("001"), main, open)).toMatchObject({ direct: true, changeRequestId: "9" });
   });
 
@@ -323,8 +324,8 @@ describe("pendingLifecycle", () => {
       },
     ];
     const main = mainOf(fr("001"), fr("002"));
-    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("폐기");
-    expect(pendingLifecycle(P("002"), main, open)?.verb).toBe("대체");
+    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("retire");
+    expect(pendingLifecycle(P("002"), main, open)?.verb).toBe("supersede");
   });
 
   it("two-doc supersede-new PR stays recognized for the old doc only", () => {
@@ -335,7 +336,7 @@ describe("pendingLifecycle", () => {
       },
     ];
     const main = mainOf(fr("001"));
-    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("대체");
+    expect(pendingLifecycle(P("001"), main, open)?.verb).toBe("supersede");
     expect(pendingLifecycle(P("007"), main, open)).toBeNull();
   });
 });
@@ -347,31 +348,31 @@ describe("revalidateLifecycle with pending PRs", () => {
 
   it("rejects a target another PR retires or supersedes", () => {
     const main = [a, fr("002"), fr("003")];
-    expect(revalidateLifecycle(sup("002"), main, undefined, pendingOf(retired("002", "003")))).toBe("대체 문서가 폐기됐습니다");
-    expect(revalidateLifecycle(sup("002"), main, undefined, pendingOf(fr("002", "status: deprecated")))).toBe("대체 문서가 폐기됐습니다");
+    expect(tr(revalidateLifecycle(sup("002"), main, undefined, pendingOf(retired("002", "003"))))).toBe("대체 문서가 폐기됐습니다");
+    expect(tr(revalidateLifecycle(sup("002"), main, undefined, pendingOf(fr("002", "status: deprecated"))))).toBe("대체 문서가 폐기됐습니다");
   });
 
   it("rejects a cycle through pending supersedes", () => {
-    expect(revalidateLifecycle(sup("002"), [a, fr("002")], undefined, pendingOf(retired("002", "001")))).toBe("대체 순환이 생깁니다");
+    expect(tr(revalidateLifecycle(sup("002"), [a, fr("002")], undefined, pendingOf(retired("002", "001"))))).toBe("대체 순환이 생깁니다");
   });
 
   it("rejects supersede-new whose new doc is missing from head", () => {
     const change = { kind: "supersede-new", oldPath: P("001"), newPath: P("007") } as const;
-    expect(revalidateLifecycle(change, [a])).toBe("대체 문서가 없습니다");
+    expect(tr(revalidateLifecycle(change, [a]))).toBe("대체 문서가 없습니다");
   });
 });
 
 describe("lifecycleSentence", () => {
   it("review page lifecycle description for supersede-new, supersede, retire and restore", () => {
     const ids = { old: "FR-001", new: "FR-002" };
-    expect(lifecycleSentence({ kind: "supersede-new", oldPath: "a", newPath: "b" }, ids)).toBe(
+    expect(tr(lifecycleSentence({ kind: "supersede-new", oldPath: "a", newPath: "b" }, ids))).toBe(
       "이 변경이 병합되면 FR-001이(가) FR-002(으)로 대체됩니다",
     );
-    expect(lifecycleSentence({ kind: "supersede", oldPath: "a", targetPath: "b" }, ids)).toBe(
+    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: "a", targetPath: "b" }, ids))).toBe(
       "이 변경이 병합되면 FR-001이(가) FR-002(으)로 대체됩니다",
     );
-    expect(lifecycleSentence({ kind: "retire", oldPath: "a" }, ids)).toBe("이 변경이 병합되면 FR-001이(가) 폐기됩니다");
-    expect(lifecycleSentence({ kind: "restore", oldPath: "a" }, ids)).toBe(
+    expect(tr(lifecycleSentence({ kind: "retire", oldPath: "a" }, ids))).toBe("이 변경이 병합되면 FR-001이(가) 폐기됩니다");
+    expect(tr(lifecycleSentence({ kind: "restore", oldPath: "a" }, ids))).toBe(
       "이 변경이 병합되면 FR-001이(가) 되살아납니다",
     );
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { MsgText } from "@/i18n/msg-text";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChartColumn, TriangleAlert } from "lucide-react";
 import { StateMessage } from "@/components/shared/state-message";
@@ -54,7 +55,9 @@ export function SeriesLegend({ items }: { items: (Series & { value: number })[] 
       {items.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
           <MarkerSwatch series={s} />
-          <span>{s.label}</span>
+          <span>
+            <MsgText msg={s.label} />
+          </span>
           <span className="font-medium tabular-nums">{s.value}</span>
         </li>
       ))}

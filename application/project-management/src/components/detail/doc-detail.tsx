@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MsgText } from "@/i18n/msg-text";
 import type { ComponentProps, ReactNode } from "react";
 import { stringify } from "yaml";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
@@ -114,14 +115,16 @@ export function DocDetailView({
             {layer ? (
               <div className="flex gap-1">
                 <dt className="text-muted-foreground">레이어</dt>
-                <dd>{LAYER_LABEL[layer] ?? layer}</dd>
+                <dd>
+                  <MsgText msg={LAYER_LABEL[layer] ?? layer} />
+                </dd>
               </div>
             ) : null}
           </dl>
           {shownStatus ? (
             <span className="flex items-center gap-1">
               <StatusBadge tone={(badge ?? STATUS_LABEL.none).tone} icon={(badge ?? STATUS_LABEL.none).icon}>
-                {badge?.label ?? shownStatus}
+                <MsgText msg={badge?.label ?? shownStatus} />
               </StatusBadge>
               {computedStatus ? <span className="text-muted-foreground">계산됨</span> : null}
             </span>
@@ -249,7 +252,7 @@ export function DocDetailView({
           <ul className="flex flex-col gap-1 text-sm">
             {warnings.map((w, i) => (
               <li key={i} className="rounded-md border p-2">
-                {w}
+                <MsgText msg={w} />
               </li>
             ))}
           </ul>

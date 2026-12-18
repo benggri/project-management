@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { CircleX, GitMerge } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -105,7 +106,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {label ? (
             <StatusBadge tone={label.tone} icon={label.icon}>
-              {label.label}
+              <MsgText msg={label.label} />
             </StatusBadge>
           ) : null}
           {cr.state === "merged" ? (
@@ -142,10 +143,12 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
       {change ? (
         <div className="flex flex-col gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
           <p>
-            {lifecycleSentence(change, {
-              old: docLabel(oldDoc, change.oldPath),
-              new: newPath ? docLabel(newDoc, newPath) : undefined,
-            })}
+            <MsgText
+              msg={lifecycleSentence(change, {
+                old: docLabel(oldDoc, change.oldPath),
+                new: newPath ? docLabel(newDoc, newPath) : undefined,
+              })}
+            />
           </p>
           <p className="flex flex-wrap gap-3">
             <Link href={docHrefIn(repoPath, change.oldPath)} className="underline">

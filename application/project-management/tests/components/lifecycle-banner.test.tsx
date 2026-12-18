@@ -41,7 +41,7 @@ describe("LifecycleBanner", () => {
     const html = renderToStaticMarkup(
       <LifecycleBanner
         lifecycle={base}
-        pending={{ changeRequestId: "7", url: "https://x/7", verb: "대체", direct: true }}
+        pending={{ changeRequestId: "7", url: "https://x/7", verb: "supersede", direct: true }}
         repoPath="o/r"
         reviewHref="/repos/o/r/reviews/7"
       />,
@@ -52,7 +52,7 @@ describe("LifecycleBanner", () => {
     const html = renderToStaticMarkup(
       <LifecycleBanner
         lifecycle={base}
-        pending={{ changeRequestId: "8", url: "https://x/8", verb: "폐기", direct: false }}
+        pending={{ changeRequestId: "8", url: "https://x/8", verb: "retire", direct: false }}
         repoPath="o/r"
         reviewHref="/repos/o/r/reviews/8"
       />,
@@ -68,7 +68,7 @@ describe("LifecycleBanner combined", () => {
     const html = renderToStaticMarkup(
       <LifecycleBanner
         lifecycle={{ ...base, retired: true }}
-        pending={{ changeRequestId: "9", url: "https://x/9", verb: "되살리기", direct: false }}
+        pending={{ changeRequestId: "9", url: "https://x/9", verb: "restore", direct: false }}
         repoPath="o/r"
         reviewHref="/repos/o/r/reviews/9"
       />,

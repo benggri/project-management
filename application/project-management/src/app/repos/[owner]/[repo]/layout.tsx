@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { msg } from "@/i18n/types";
 import { RepoSidebar } from "@/components/shell/repo-sidebar";
 import { can } from "@/lib/pm/permissions";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
@@ -6,7 +7,7 @@ import { VcsAuthError } from "@/lib/vcs";
 import { buildReviewRows } from "@/lib/write/review-rows";
 import { withVcs } from "@/lib/with-vcs";
 
-const noWrite = { allowed: false, reason: "저장소 쓰기 권한이 없습니다" } as const;
+const noWrite = { allowed: false, reason: msg("pm.permission.noWrite") } as const;
 
 async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;

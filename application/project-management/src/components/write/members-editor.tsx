@@ -1,5 +1,7 @@
 "use client";
 
+import { MsgText } from "@/i18n/msg-text";
+import { msg } from "@/i18n/types";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -107,7 +109,7 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
         const s = r.origin && r.state ? MEMBER_LABEL[r.state] : null;
         return s ? (
           <StatusBadge tone={s.tone} icon={s.icon}>
-            {s.label}
+            <MsgText msg={s.label} />
           </StatusBadge>
         ) : null;
       },
@@ -274,7 +276,7 @@ export function MembersEditor({
         }}
       />
       <div className="flex flex-wrap items-start gap-2">
-        <DisabledReason decision={edits.length ? { allowed: true, via: "user" } : { allowed: false, reason: "변경 사항이 없습니다" }}>
+        <DisabledReason decision={edits.length ? { allowed: true, via: "user" } : { allowed: false, reason: msg("pm.passthrough", { text: "변경 사항이 없습니다" }) }}>
           <Button type="submit" disabled={pending} aria-busy={pending}>
             PR 만들기
           </Button>

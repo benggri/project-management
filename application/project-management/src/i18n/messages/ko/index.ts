@@ -1,4 +1,6 @@
 import { common } from "./common";
 import { entity } from "./entity";
+import { pm } from "./pm";
+import { badge, reviewBadge, status } from "./status";
 
-export const ko = { common, entity } as const;
+export const ko = { common, entity, pm, status, reviewBadge, badge } as const;

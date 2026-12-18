@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { VcsConflictError } from "@/lib/vcs";
@@ -74,7 +75,7 @@ describe("saveBoard", () => {
     expect(f.file("main", T2)).toBe(task("todo", "x-pm-assignee: erin\n"));
     const commits = f.calls.filter((c) => c.method === "commitFiles");
     expect(commits).toHaveLength(1);
-    expect((commits[0].args[2] as { message: string }).message).toBe(
+    expect(tr((commits[0].args[2] as { message: string }).message)).toBe(
       "pm: 상태·담당자 변경 2건\n\n- TASK-001: in-progress → review\n- TASK-002: 담당 없음 → erin",
     );
   });

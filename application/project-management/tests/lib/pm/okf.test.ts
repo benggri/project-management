@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { docIdFromPath, parseDocument, resolveLink } from "@/lib/pm/okf";
 
@@ -40,7 +41,7 @@ describe("parseDocument", () => {
   it("malformed yaml yields warning", () => {
     const d = parseDocument(doc("docs/a.md", "---\ntype: [\n---\n"));
     expect(d?.type).toBe("unknown");
-    expect(d?.warnings[0]).toContain("front-matter 파싱 실패");
+    expect(tr(d?.warnings[0])).toContain("front-matter 파싱 실패");
   });
 
   it("non-object or non-string type is malformed", () => {

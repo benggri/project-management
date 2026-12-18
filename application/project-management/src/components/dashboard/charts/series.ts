@@ -1,4 +1,5 @@
 import { STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import type { Msg } from "@/i18n/types";
 import type { Tone } from "@/components/shared/status-badge";
 
 const TONE_COLOR: Record<Tone, { fill: string }> = {
@@ -39,7 +40,7 @@ export const hasEncoding = (key: string) => Object.hasOwn(ENCODING_INDEX, key);
 
 export interface Series {
   key: string;
-  label: string;
+  label: Msg | string;
   fill: string;
   stroke: string;
   opacity: number;

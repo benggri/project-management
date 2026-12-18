@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MsgText } from "@/i18n/msg-text";
+import type { Msg } from "@/i18n/types";
 import { TriangleAlert, CircleCheck, ChevronDown } from "lucide-react";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/shared/ui";
@@ -11,7 +13,7 @@ export function WarningsPanel({
   repoPath,
   knownPaths,
 }: {
-  warnings: { path: string; message: string }[];
+  warnings: { path: string; message: Msg }[];
   truncated: boolean;
   repoPath: string;
   knownPaths: ReadonlySet<string>;
@@ -53,7 +55,8 @@ export function WarningsPanel({
                   ) : (
                     <code className="break-all text-xs">{w.path}</code>
                   )}
-                  <span className="break-words text-xs text-muted-foreground">{w.message}</span>
+                  <span className="break-words text-xs text-muted-foreground"><MsgText msg={w.message} />
+                  </span>
                 </li>
               ))}
             </ul>

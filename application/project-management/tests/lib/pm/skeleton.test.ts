@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { parseMembers } from "@/lib/pm/members";
@@ -96,10 +97,10 @@ describe("opsChangeRequests", () => {
 
 describe("skeletonDecision", () => {
   it("denies read permission first", () => {
-    expect(skeletonDecision("read", null)).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
+    expect(tr(skeletonDecision("read", null))).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
   });
   it("denies a repository without commits", () => {
-    expect(skeletonDecision("write", null)).toEqual({
+    expect(tr(skeletonDecision("write", null))).toEqual({
       allowed: false,
       reason: "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요",
     });

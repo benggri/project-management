@@ -1,5 +1,6 @@
 "use server";
 
+import { msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import type { BoardChange } from "@/lib/pm/board";
 import { saveBoard, type BoardSaveResult } from "@/lib/write/board";
@@ -26,7 +27,7 @@ export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormD
   return withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"));
     if (!state) return rejectedAs("저장소를 찾을 수 없습니다");
-    const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? "상태 없음");
+    const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? msg("status.none"));
     if (wroteSomething(out.result)) revalidateRepoLayout();
     return out;
   });

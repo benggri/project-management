@@ -1,3 +1,5 @@
+import { createTranslator } from "@/i18n/translate";
+import type { Msg } from "@/i18n/types";
 import { FrontMatterError } from "@/lib/pm/okf-write";
 import { authMode } from "@/lib/env";
 import {
@@ -76,17 +78,21 @@ export const SERVICE_NOTICE = "저장소 쓰기 권한이 없어 GitHub App이 �
 export const serviceAuthorLine = (login: string) => `작성자: @${login} (GitHub App 대리 작성)`;
 export const coAuthorTrailer = (user: VcsUser) => `\n\nCo-authored-by: ${user.login} <${user.commitEmail}>`;
 
-export const invalid = (message: string, links: ResultLink[] = []): WriteResult => ({
+// Task 6: WriteResult.message가 Msg가 되면 이 ko 번역(lib/pm의 Msg를 받는 자리)을 없앤다.
+const ko = createTranslator("ko");
+export const koText = (message: Msg | string): string => ko.msg(message);
+
+export const invalid = (message: Msg | string, links: ResultLink[] = []): WriteResult => ({
   ok: false,
   code: "invalid",
-  message,
+  message: ko.msg(message),
   links,
 });
 
-export const forbidden = (message: string, links: ResultLink[] = []): WriteResult => ({
+export const forbidden = (message: Msg | string, links: ResultLink[] = []): WriteResult => ({
   ok: false,
   code: "forbidden",
-  message,
+  message: ko.msg(message),
   links,
 });
 

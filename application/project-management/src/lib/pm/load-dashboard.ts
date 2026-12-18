@@ -1,3 +1,4 @@
+import type { Msg } from "@/i18n/types";
 import { buildChartData, type ChartData } from "@/lib/pm/charts";
 import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
@@ -32,7 +33,7 @@ export type DashboardResult =
       work: WorkItemView[];
       viewer: string | null;
       myWork: MyWorkList[];
-      warnings: { path: string; message: string }[];
+      warnings: { path: string; message: Msg }[];
       docPaths: string[];
       members: ReconciledMember[] | null;
       membersEdit: Decision;

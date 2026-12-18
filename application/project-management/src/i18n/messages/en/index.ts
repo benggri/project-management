@@ -1,5 +1,7 @@
 import type { Messages } from "../../types";
 import { common } from "./common";
 import { entity } from "./entity";
+import { pm } from "./pm";
+import { badge, reviewBadge, status } from "./status";
 
-export const en: Messages = { common, entity };
+export const en: Messages = { common, entity, pm, status, reviewBadge, badge };

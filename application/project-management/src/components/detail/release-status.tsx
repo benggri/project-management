@@ -1,5 +1,6 @@
 "use client";
 
+import { msg } from "@/i18n/types";
 import { useActionState } from "react";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -32,7 +33,7 @@ export function ReleaseStatus({
   return (
     <div className="flex flex-col gap-2">
       {shown.map((b) => {
-        const decision = locked ? { allowed: false as const, reason: data.lock ?? "" } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const, via: "user" });
+        const decision = locked ? { allowed: false as const, reason: msg("pm.passthrough", { text: data.lock ?? "" }) } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const, via: "user" });
         const button = (
           <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
             {b.label}

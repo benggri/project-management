@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { breakdownAction, planBreakdown, type BreakdownInput } from "@/lib/pm/breakdown";
@@ -7,7 +8,7 @@ const NFR = "docs/requirements/non-functional/NFR-001-perf.md";
 const base: BreakdownInput = { requirements: [FR, NFR], epic: null, story: null, items: [] };
 
 const docsOf = (r: ReturnType<typeof planBreakdown>) => {
-  if ("error" in r) throw new Error(r.error);
+  if ("error" in r) throw new Error(r.error.key);
   return r.docs;
 };
 
@@ -82,18 +83,18 @@ describe("planBreakdown", () => {
   it("error copy order", () => {
     const item = { type: "task" as const, title: "t", layer: null, assignee: null };
     const many = Array.from({ length: 21 }, () => item);
-    expect(planBreakdown({ ...base, epic: { title: "" }, story: { title: "" }, items: many }, [])).toEqual({
+    expect(tr(planBreakdown({ ...base, epic: { title: "" }, story: { title: "" }, items: many }, []))).toEqual({
       error: "작업은 20개까지 만들 수 있습니다",
     });
-    expect(planBreakdown({ ...base, story: { title: "" } }, [])).toEqual({ error: "새 Story는 Epic이 있어야 합니다" });
-    expect(planBreakdown({ ...base, epic: { title: "" }, items: [item] }, [])).toEqual({ error: "작업은 Story가 있어야 합니다" });
-    expect(planBreakdown(base, [])).toEqual({ error: "만들 문서가 없습니다" });
-    expect(planBreakdown({ ...base, epic: { title: " " } }, [])).toEqual({ error: "Epic: 제목은 1~100자로 입력하세요" });
-    expect(planBreakdown({ ...base, epic: { title: "e" }, story: { title: "x".repeat(101) } }, [])).toEqual({
-      error: "Story: 제목은 1~100자로 입력하세요",
+    expect(tr(planBreakdown({ ...base, story: { title: "" } }, []))).toEqual({ error: "새 스토리는 에픽이 있어야 합니다" });
+    expect(tr(planBreakdown({ ...base, epic: { title: "" }, items: [item] }, []))).toEqual({ error: "작업은 스토리가 있어야 합니다" });
+    expect(tr(planBreakdown(base, []))).toEqual({ error: "만들 문서가 없습니다" });
+    expect(tr(planBreakdown({ ...base, epic: { title: " " } }, []))).toEqual({ error: "에픽: 제목은 1~100자로 입력하세요" });
+    expect(tr(planBreakdown({ ...base, epic: { title: "e" }, story: { title: "x".repeat(101) } }, []))).toEqual({
+      error: "스토리: 제목은 1~100자로 입력하세요",
     });
     expect(
-      planBreakdown({ ...base, epic: { title: "e" }, story: { title: "s" }, items: [item, { ...item, title: "" }] }, []),
+      tr(planBreakdown({ ...base, epic: { title: "e" }, story: { title: "s" }, items: [item, { ...item, title: "" }] }, [])),
     ).toEqual({ error: "작업 2: 제목은 1~100자로 입력하세요" });
   });
 
@@ -114,7 +115,7 @@ describe("breakdownAction", () => {
     expect(breakdownAction(ctx, { ...fr, type: "task" })).toBeNull();
   });
   it("is disabled with a reason for non-managers and unapproved documents", () => {
-    expect(breakdownAction({ ...ctx, roles: ["developer"] }, fr)).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
-    expect(breakdownAction(ctx, { ...fr, status: "in-review" })).toEqual({ allowed: false, reason: "승인된 요구사항에서만 분해할 수 있습니다" });
+    expect(tr(breakdownAction({ ...ctx, roles: ["developer"] }, fr))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(tr(breakdownAction(ctx, { ...fr, status: "in-review" }))).toEqual({ allowed: false, reason: "승인된 요구사항에서만 분해할 수 있습니다" });
   });
 });

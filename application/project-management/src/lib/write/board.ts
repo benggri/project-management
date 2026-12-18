@@ -1,3 +1,4 @@
+import type { MsgParam } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import {
   buildBoardCards,
@@ -19,7 +20,7 @@ import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, loadCandidatePool } from "./assignment";
 import { permissionContext, type RepoState } from "./context";
 import { commitOrPropose, directTarget, lockReason, readForWrite, type WriteBase } from "./direct";
-import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
+import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, koText, type WriteResult } from "./result";
 
 export const MAX_BOARD_CHANGES = 50;
 export const TOO_MANY_CHANGES_MESSAGE = `한 번에 ${MAX_BOARD_CHANGES}건까지 저장할 수 있습니다`;
@@ -109,7 +110,7 @@ export async function saveBoard(
   vcs: VcsClient,
   state: RepoState,
   changes: BoardChange[],
-  label: (s: string | null) => string,
+  label: (s: string | null) => MsgParam,
   // 호출자가 이미 읽은 문서 내용(경로별). 있으면 다시 읽지 않는다.
   prefetched?: Map<string, WriteBase>,
 ): Promise<BoardSaveResult> {
@@ -134,12 +135,12 @@ export async function saveBoard(
   for (const change of changes) {
     const card = byPath.get(change.path);
     if (!card) {
-      stale.push({ path: change.path, message: missingMessage(change.path) });
+      stale.push({ path: change.path, message: koText(missingMessage(change.path)) });
       continue;
     }
     const message = staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
     if (message) {
-      stale.push({ path: change.path, message });
+      stale.push({ path: change.path, message: koText(message) });
       continue;
     }
     if (card.lock) {
@@ -163,14 +164,14 @@ export async function saveBoard(
           })
         : base;
       if (!d.allowed) {
-        reject(change.path, `${card.id}: ${d.reason}`, true);
+        reject(change.path, `${card.id}: ${koText(d.reason)}`, true);
         continue;
       }
     }
     if (change.assignee) {
       const d = can("work.assign", ctx);
       if (!d.allowed) {
-        reject(change.path, `${card.id}: ${d.reason}`, true);
+        reject(change.path, `${card.id}: ${koText(d.reason)}`, true);
         continue;
       }
       const to = change.assignee.to;
@@ -194,7 +195,7 @@ export async function saveBoard(
   planned.forEach(({ change, card }, i) => {
     const base = bases[i];
     if (!base) {
-      stale.push({ path: change.path, message: missingMessage(change.path) });
+      stale.push({ path: change.path, message: koText(missingMessage(change.path)) });
       return;
     }
     if (base.baseBlobSha === null) {
@@ -208,7 +209,7 @@ export async function saveBoard(
     };
     const message = staleMessage(change, card.id, current, label);
     if (message) {
-      stale.push({ path: change.path, message });
+      stale.push({ path: change.path, message: koText(message) });
       return;
     }
     const patch: Record<string, unknown> = {};
@@ -226,7 +227,7 @@ export async function saveBoard(
   const title = `pm: 상태·담당자 변경 ${planned.length}건`;
   const result = await commitOrPropose(vcs, state, {
     title,
-    message: `${title}\n\n${planned.map((p) => describeChange(p.change, p.card)).join("\n")}`,
+    message: `${title}\n\n${planned.map((p) => koText(describeChange(p.change, p.card))).join("\n")}`,
     files,
   });
   return fail(result);
