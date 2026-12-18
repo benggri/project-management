@@ -50,7 +50,7 @@ async function req(path: string, sealed?: string, init: { headers?: Record<strin
   return new NextRequest(`${BASE}${path}`, { method: init.method, headers });
 }
 
-// NextResponse.next({ request: { headers } }) exposes forwarded headers as x-middleware-request-*.
+// Relies on Next internal x-middleware-request-* headers for forwarded request headers (verified on Next 16.5).
 const forwarded = (res: Response, name: string) => res.headers.get(`x-middleware-request-${name}`);
 const setCookie = (res: Response) => res.headers.get("set-cookie") ?? "";
 const sessionFrom = (cookieHeader: string) => {
@@ -122,6 +122,15 @@ describe("proxy", () => {
     const res = await proxy(await req("/repos", await seal(tokens({ refreshExpiresAt: now - 1 }))));
     expect(refresh).not.toHaveBeenCalled();
     expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
+  });
+
+  it("proxy passes through a fresh access token even if refreshExpiresAt has passed", async () => {
+    const res = await proxy(
+      await req("/repos", await seal(tokens({ expiresAt: now + 11 * 60_000, refreshExpiresAt: now - 1 }))),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(setCookie(res)).toBe("");
   });
 
   it("proxy clears session without redirect for server action requests", async () => {

@@ -392,9 +392,31 @@ describe("auth routes", () => {
       expect(res.headers.get("location")).toBe(`${BASE}/repos/acme/app?tab=x`);
       probe(200);
       for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "/api/auth/logout"]) {
+        jar.delete("pm_retry");
         const r = await sessionExpired(expiredReq(bad));
         expect(r.headers.get("location")).toBe(`${BASE}/repos`);
       }
+    });
+
+    it("second hit for the same next keeps session and stops with error=auth", async () => {
+      await seed(true);
+      probe(200);
+      const first = await sessionExpired(expiredReq("/repos/acme/app"));
+      expect(first.headers.get("location")).toBe(`${BASE}/repos/acme/app`);
+      expect(jar.get("pm_retry")).toBe("/repos/acme/app");
+      const second = await sessionExpired(expiredReq("/repos/acme/app"));
+      expect(second.headers.get("location")).toBe(`${BASE}/login?error=auth`);
+      expect(jar.has("pm_retry")).toBe(false);
+      expect((await getSession()).tokens?.accessToken).toBe("tok");
+    });
+
+    it("retry marker for a different next does not block and is replaced", async () => {
+      await seed(true);
+      probe(200);
+      await sessionExpired(expiredReq("/repos/a"));
+      const res = await sessionExpired(expiredReq("/repos/b"));
+      expect(res.headers.get("location")).toBe(`${BASE}/repos/b`);
+      expect(jar.get("pm_retry")).toBe("/repos/b");
     });
 
     it("app mode refreshes after confirming 401 and redirects to next", async () => {
@@ -413,7 +435,8 @@ describe("auth routes", () => {
       expect(s.tokens?.accessToken).toBe("ghu_new");
       expect(s.tokens?.refreshToken).toBe("ghr_new");
       expect(s.login).toBe("alice");
-      expect(maxAges.at(-1)).toBe(15811200 - 60);
+      expect(maxAges.at(-2)).toBe(15811200 - 60);
+      expect(maxAges.at(-1)).toBe(30);
     });
 
     it("app mode does not refresh when the token is still valid", async () => {

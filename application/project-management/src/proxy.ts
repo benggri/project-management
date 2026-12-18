@@ -5,12 +5,11 @@ import { needsRefresh, refreshExpired, refreshTokens } from "@/lib/auth/refresh"
 import { sessionMatchesMode, sessionOptions, sessionTtl, type SessionData } from "@/lib/session";
 import { VcsAuthError } from "@/lib/vcs";
 
-const COOKIE = "pm_session";
 const DEFAULT_TTL = 1209600; // iron-session 기본값(14일)
 
-function replaceCookie(header: string | null, sealed: string | null): string {
-  const rest = (header ?? "").split("; ").filter((p) => p && !p.startsWith(`${COOKIE}=`));
-  return (sealed === null ? rest : [...rest, `${COOKIE}=${encodeURIComponent(sealed)}`]).join("; ");
+function replaceCookie(name: string, header: string | null, sealed: string | null): string {
+  const rest = (header ?? "").split("; ").filter((p) => p && !p.startsWith(`${name}=`));
+  return (sealed === null ? rest : [...rest, `${name}=${encodeURIComponent(sealed)}`]).join("; ");
 }
 
 export async function proxy(request: NextRequest) {
@@ -19,9 +18,10 @@ export async function proxy(request: NextRequest) {
   const pass = () => NextResponse.next({ request: { headers } });
   if (authMode() !== "app") return pass();
 
-  const raw = request.cookies.get(COOKIE)?.value;
-  if (!raw) return pass();
   const options = sessionOptions();
+  const name = options.cookieName;
+  const raw = request.cookies.get(name)?.value;
+  if (!raw) return pass();
   let data: SessionData;
   try {
     data = await unsealData<SessionData>(raw, { password: options.password });
@@ -30,8 +30,9 @@ export async function proxy(request: NextRequest) {
   }
   const tokens = data.tokens;
   if (!tokens || !sessionMatchesMode(data)) return pass();
+  // 유효한 access token은 refresh token 만료와 무관하게 쓸 수 있다. 만료 임박 시점에 판단한다.
+  if (!needsRefresh(tokens)) return pass();
   const expired = refreshExpired(tokens);
-  if (!expired && !needsRefresh(tokens)) return pass();
 
   let fresh: typeof tokens | null = null;
   if (!expired) {
@@ -45,20 +46,20 @@ export async function proxy(request: NextRequest) {
   if (fresh) {
     const ttl = sessionTtl(fresh);
     const sealed = await sealData({ ...data, tokens: fresh }, { password: options.password, ttl });
-    headers.set("cookie", replaceCookie(headers.get("cookie"), sealed));
+    headers.set("cookie", replaceCookie(name, headers.get("cookie"), sealed));
     const res = pass();
     const age = ttl ?? DEFAULT_TTL;
-    res.cookies.set(COOKIE, sealed, { ...options.cookieOptions, maxAge: age > 60 ? age - 60 : age });
+    res.cookies.set(name, sealed, { ...options.cookieOptions, maxAge: age > 60 ? age - 60 : age });
     return res;
   }
 
   // 인증 실패: 세션을 지운다. Server Action은 리다이렉트할 수 없으므로 뒤쪽 401 처리에 맡긴다.
   const clear = (res: NextResponse) => {
-    res.cookies.set(COOKIE, "", { ...options.cookieOptions, maxAge: 0 });
+    res.cookies.set(name, "", { ...options.cookieOptions, maxAge: 0 });
     return res;
   };
   if (request.method === "POST" && request.headers.has("next-action")) {
-    headers.set("cookie", replaceCookie(headers.get("cookie"), null));
+    headers.set("cookie", replaceCookie(name, headers.get("cookie"), null));
     return clear(pass());
   }
   return clear(NextResponse.redirect(`${env().appBaseUrl}/login?error=expired`));
