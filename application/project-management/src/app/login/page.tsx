@@ -47,7 +47,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Button nativeButton={false} render={<a href="/api/auth/login" />}>
             GitHub로 로그인
           </Button>
-          <p className="text-center text-xs text-muted-foreground">요청·검토를 PR로 남기기 위해 저장소 읽기·쓰기 권한을 요청합니다.</p>
+          <p className="text-balance text-center text-xs text-muted-foreground">요청·검토를 PR로 남기기 위해 저장소 읽기·쓰기 권한을 요청합니다.</p>
         </CardContent>
       </Card>
     </main>

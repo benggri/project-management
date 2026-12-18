@@ -2,10 +2,10 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
 import { MAX_BREAKDOWN_ITEMS, MAX_TITLE } from "@/lib/pm/breakdown";
-import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { BreakdownData } from "@/lib/write/breakdown";
 import type { WriteResult } from "@/lib/write/result";
 

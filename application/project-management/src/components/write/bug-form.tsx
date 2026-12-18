@@ -2,9 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
-import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { BugFormData } from "@/lib/write/bugs";
 import type { WriteResult } from "@/lib/write/result";
 

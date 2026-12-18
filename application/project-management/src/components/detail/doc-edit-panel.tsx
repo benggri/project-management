@@ -2,13 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { ReleaseStatus } from "@/components/detail/release-status";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { WriteResultView } from "@/components/write/write-result";
 import { LAYERS } from "@/lib/pm/members-write";
-import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { DocEditData } from "@/lib/write/doc-edit";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
 
