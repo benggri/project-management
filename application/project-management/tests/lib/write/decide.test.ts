@@ -396,4 +396,17 @@ describe("decide lifecycle change requests", () => {
     expect(f.callsOf("commitFiles")).toHaveLength(before);
     expect(f.prs.get(cr.id)!.state).toBe("open");
   });
+
+  it("rejects a target that another open PR already supersedes", async () => {
+    const FR3 = "docs/requirements/functional/FR-003.md";
+    const f = setup(["owner"], {}, { ...mainFiles, [FR3]: FR_DOC.replace("로그인", "다른") });
+    await openMulti(f, [{ path: FR3, content: retireContent(FR_DOC.replace("로그인", "다른"), "/requirements/functional/FR-009.md") }], ["pm:requirement"]);
+    const cr = await openMulti(f, [{ path: FR, content: retireContent(FR_DOC, "/requirements/functional/FR-003.md") }], ["pm:requirement"]);
+    const before = f.callsOf("commitFiles").length;
+    expect(await run(f, cr, "approve")).toMatchObject({
+      ok: false,
+      message: "대체 대상이 바뀌었습니다: 대체 문서가 폐기됐습니다. 이 변경 요청을 닫고 다시 만드세요",
+    });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+  });
 });

@@ -249,7 +249,7 @@ export function lifecycleChangeOf(
     const oldPath = paths.find((p) => p !== newPath)!;
     const oldHead = headOf(oldPath);
     const oldMain = main.get(oldPath);
-    if (!oldHead || !oldMain || !headOf(newPath) || isRetired(oldMain)) return null;
+    if (!oldHead || !oldMain || !headOf(newPath)) return null;
     if (!isRetired(oldHead) || supersededByPath(oldHead) !== newPath || !sameApartFromLifecycle(oldHead, oldMain)) {
       return null;
     }
@@ -263,7 +263,6 @@ export function lifecycleChangeOf(
   if (isRetired(h)) {
     const to = supersededByPath(h);
     if (h.fields.superseded_by !== undefined && h.fields.superseded_by !== null && to === null) return null;
-    if (isRetired(m) && (supersededByPath(m) ?? null) === to) return null;
     return to === null ? { kind: "retire", oldPath } : { kind: "supersede", oldPath, targetPath: to };
   }
   if (!isRetired(m) || h.fields.superseded_by !== undefined) return null;
@@ -283,13 +282,33 @@ export function lifecycleChanges(
   return out;
 }
 
-export function revalidateLifecycle(change: LifecycleChange, main: ParsedDoc[], newDoc?: ParsedDoc): string | null {
+export interface PendingLifecycle {
+  supersedes: Map<string, string>;
+  retired: Set<string>;
+}
+
+export function pendingLifecycleOf(open: { docs: ParsedDoc[] }[]): PendingLifecycle {
+  return {
+    supersedes: pendingSupersedes(open),
+    retired: new Set(open.flatMap((pr) => pr.docs.filter(isRetired).map((d) => d.path))),
+  };
+}
+
+export function revalidateLifecycle(
+  change: LifecycleChange,
+  main: ParsedDoc[],
+  newDoc?: ParsedDoc,
+  pending: PendingLifecycle = { supersedes: new Map(), retired: new Set() },
+): string | null {
   const byPath = new Map(main.map((d) => [d.path, d]));
   const old = byPath.get(change.oldPath);
   if (change.kind === "restore") return old && isRetired(old) ? null : "옛 문서가 폐기 상태가 아닙니다";
   if (!old || isRetired(old)) return "옛 문서가 이미 폐기됐습니다";
   if (change.kind === "retire") return null;
-  if (change.kind === "supersede-new") return newDoc && newDoc.type !== old.type ? "유형이 다릅니다" : null;
+  if (change.kind === "supersede-new") {
+    if (!newDoc) return "대체 문서가 없습니다";
+    return newDoc.type !== old.type ? "유형이 다릅니다" : null;
+  }
   const target = byPath.get(change.targetPath);
   if (!target) return "대체 문서가 없습니다";
   if (target.type !== old.type) return "유형이 다릅니다";
@@ -299,10 +318,10 @@ export function revalidateLifecycle(change: LifecycleChange, main: ParsedDoc[], 
   while (cur && !seen.has(cur.path)) {
     if (cur.path === old.path) return "대체 순환이 생깁니다";
     seen.add(cur.path);
-    const next: string | null = isRetired(cur) ? supersededByPath(cur) : null;
+    const next: string | null = pending.supersedes.get(cur.path) ?? (isRetired(cur) ? supersededByPath(cur) : null);
     cur = next === null ? undefined : byPath.get(next);
   }
-  return null;
+  return pending.retired.has(target.path) ? "대체 문서가 폐기됐습니다" : null;
 }
 
 const VERB_OF: Record<LifecycleChange["kind"], "대체" | "폐기" | "되살리기"> = {
@@ -314,13 +333,11 @@ const VERB_OF: Record<LifecycleChange["kind"], "대체" | "폐기" | "되살리�
 
 export function pendingLifecycle(
   path: string,
-  main: ParsedDoc | undefined,
+  main: Map<string, ParsedDoc>,
   open: { changeRequest: ChangeRequest; docs: ParsedDoc[] }[],
 ): { changeRequestId: string; url: string; verb: "대체" | "폐기" | "되살리기"; direct: boolean } | null {
-  if (!main) return null;
-  const byPath = new Map([[path, main]]);
   for (const { changeRequest, docs } of open) {
-    const change = lifecycleChangeOf(changeRequest, docs, byPath);
+    const change = lifecycleChangeOf(changeRequest, docs, main);
     if (change?.oldPath !== path) continue;
     return {
       changeRequestId: changeRequest.id,

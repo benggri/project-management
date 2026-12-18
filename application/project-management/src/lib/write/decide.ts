@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { docIdFromPath, parseDocument } from "@/lib/pm/okf";
 import { bundleLink, nextDocId, newDocPath } from "@/lib/pm/ids";
-import { TARGET_CHANGED, lifecycleChangeOf, revalidateLifecycle } from "@/lib/pm/lifecycle";
+import { TARGET_CHANGED, lifecycleChangeOf, pendingLifecycleOf, revalidateLifecycle } from "@/lib/pm/lifecycle";
 import { bodyHash, kstIso, setFields } from "@/lib/pm/okf-write";
 import {
   VcsAuthError,
@@ -99,7 +99,10 @@ async function run(
   }
   if (change && (verdict === "accept" || verdict === "approve")) {
     const newDoc = change.kind === "supersede-new" ? headDocs.find((x) => x.path === change.newPath) : undefined;
-    const reason = revalidateLifecycle(change, mainDocs, newDoc);
+    const others = state.changeRequests
+      .filter((c) => c.changeRequest.id !== cr.id)
+      .map((c) => ({ docs: c.docs.flatMap((raw) => parseDocument(raw) ?? []) }));
+    const reason = revalidateLifecycle(change, mainDocs, newDoc, pendingLifecycleOf(others));
     if (reason) return invalid(TARGET_CHANGED(reason), links);
   }
 

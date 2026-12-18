@@ -7,6 +7,7 @@ import {
   lifecycleChangeOf,
   lifecycleChanges,
   pendingLifecycle,
+  pendingLifecycleOf,
   pendingSupersedes,
   replacementContent,
   replacementPath,
@@ -227,6 +228,24 @@ describe("lifecycleChangeOf", () => {
   });
 });
 
+describe("lifecycleChangeOf races", () => {
+  const old = fr("001", "title: A");
+  const bare = fr("001", "title: A\nstatus: deprecated");
+  it("still recognizes a retire when main already has the same values", () => {
+    expect(lifecycleChangeOf(crOf([P("001")]), [bare], mainOf(bare))).toEqual({ kind: "retire", oldPath: P("001") });
+  });
+  it("recognizes a two-doc PR whose old doc is already retired on main", () => {
+    const to = fr("001", `title: A\nstatus: deprecated\nsuperseded_by: ${frLink("007")}`);
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("007")]), [to, fr("007")], mainOf(retired("001", "003")))).toBeNull();
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("007")]), [to, fr("007")], mainOf(bare))).toEqual({
+      kind: "supersede-new", oldPath: P("001"), newPath: P("007"),
+    });
+  });
+  it("returns null for an identical no-op PR and for restore when main is current", () => {
+    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(old))).toBeNull();
+  });
+});
+
 describe("revalidateLifecycle reasons", () => {
   const main = (...d: ParsedDoc[]) => d;
   const base = fr("001", "title: A");
@@ -265,10 +284,31 @@ describe("pendingLifecycle", () => {
     const open = [
       { changeRequest: crOf(["docs/development/TASK-001-x.md"], [], ["pm:direct"]), docs: [task("status: deprecated")] },
     ];
-    expect(pendingLifecycle("docs/development/TASK-001-x.md", task(""), open)).toEqual({
+    expect(pendingLifecycle("docs/development/TASK-001-x.md", mainOf(task("")), open)).toEqual({
       changeRequestId: "9", url: "https://x/pr/9", verb: "폐기", direct: true,
     });
-    expect(pendingLifecycle("docs/development/TASK-002-x.md", task(""), open)).toBeNull();
-    expect(pendingLifecycle("docs/development/TASK-001-x.md", undefined, open)).toBeNull();
+    expect(pendingLifecycle("docs/development/TASK-002-x.md", mainOf(task("")), open)).toBeNull();
+    expect(pendingLifecycle("docs/development/TASK-001-x.md", mainOf(), open)).toBeNull();
+  });
+});
+
+describe("revalidateLifecycle with pending PRs", () => {
+  const a = fr("001", "title: A");
+  const sup = (to: string) => ({ kind: "supersede", oldPath: P("001"), targetPath: P(to) }) as const;
+  const pendingOf = (...docs: ParsedDoc[]) => pendingLifecycleOf([{ docs }]);
+
+  it("rejects a target another PR retires or supersedes", () => {
+    const main = [a, fr("002"), fr("003")];
+    expect(revalidateLifecycle(sup("002"), main, undefined, pendingOf(retired("002", "003")))).toBe("대체 문서가 폐기됐습니다");
+    expect(revalidateLifecycle(sup("002"), main, undefined, pendingOf(fr("002", "status: deprecated")))).toBe("대체 문서가 폐기됐습니다");
+  });
+
+  it("rejects a cycle through pending supersedes", () => {
+    expect(revalidateLifecycle(sup("002"), [a, fr("002")], undefined, pendingOf(retired("002", "001")))).toBe("대체 순환이 생깁니다");
+  });
+
+  it("rejects supersede-new whose new doc is missing from head", () => {
+    const change = { kind: "supersede-new", oldPath: P("001"), newPath: P("007") } as const;
+    expect(revalidateLifecycle(change, [a])).toBe("대체 문서가 없습니다");
   });
 });
