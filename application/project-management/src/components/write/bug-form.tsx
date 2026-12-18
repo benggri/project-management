@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { Button, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { BugFormData } from "@/lib/write/bugs";
 import type { WriteResult } from "@/lib/write/result";
 
@@ -14,7 +15,6 @@ const LAYER_OPTIONS = [
   { value: "db", label: "DB" },
   { value: "infra", label: "Infra" },
 ];
-const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm disabled:opacity-50";
 
 export function BugForm({
   owner,
@@ -50,7 +50,7 @@ export function BugForm({
         <label htmlFor="bug-story" className="text-sm font-medium">
           Story
         </label>
-        <select id="bug-story" name="story" required className={selectClass} value={story} onChange={(e) => setStory(e.target.value)}>
+        <select id="bug-story" name="story" required className={nativeSelectClass} value={story} onChange={(e) => setStory(e.target.value)}>
           <option value="">Story 선택</option>
           {data.stories.map((s) => (
             <option key={s.path} value={s.path}>
@@ -67,7 +67,7 @@ export function BugForm({
           <select
             id="bug-layer"
             name="layer"
-            className={selectClass}
+            className={nativeSelectClass}
             value={layer}
             onChange={(e) => {
               setLayer(e.target.value);
@@ -86,7 +86,7 @@ export function BugForm({
           <label htmlFor="bug-assignee" className="text-sm font-medium">
             담당자
           </label>
-          <select id="bug-assignee" name="assignee" className={selectClass} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+          <select id="bug-assignee" name="assignee" className={nativeSelectClass} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">담당자 없음</option>
             {candidates.map((c) => (
               <option key={c} value={c}>

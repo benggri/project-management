@@ -1,6 +1,7 @@
 "use client";
 
 import { LAYER_OPTIONS } from "@/components/board/layer-options";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { BoardType } from "@/lib/pm/transitions";
 
 export interface BoardFilterValues {
@@ -10,7 +11,6 @@ export interface BoardFilterValues {
   assignee: string;
 }
 
-const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm disabled:opacity-50";
 const TYPE_OPTIONS: { value: BoardType; label: string }[] = [
   { value: "task", label: "Task" },
   { value: "bug", label: "Bug" },
@@ -33,7 +33,7 @@ export function BoardFilters({
     <div className="flex flex-wrap items-end gap-3">
       <label className={field}>
         유형
-        <select className={selectClass} value={values.type} onChange={(e) => onChange("type", e.target.value)}>
+        <select className={nativeSelectClass} value={values.type} onChange={(e) => onChange("type", e.target.value)}>
           {TYPE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -43,7 +43,7 @@ export function BoardFilters({
       </label>
       <label className={field}>
         Story
-        <select className={selectClass} value={values.story} onChange={(e) => onChange("story", e.target.value)}>
+        <select className={nativeSelectClass} value={values.story} onChange={(e) => onChange("story", e.target.value)}>
           <option value="">전체</option>
           {stories.map((s) => (
             <option key={s.path} value={s.path}>
@@ -55,7 +55,7 @@ export function BoardFilters({
       <label className={field}>
         레이어
         <select
-          className={selectClass}
+          className={nativeSelectClass}
           value={values.layer}
           disabled={values.type === "ops-task"}
           onChange={(e) => onChange("layer", e.target.value)}
@@ -70,7 +70,7 @@ export function BoardFilters({
       </label>
       <label className={field}>
         담당자
-        <select className={selectClass} value={values.assignee} onChange={(e) => onChange("assignee", e.target.value)}>
+        <select className={nativeSelectClass} value={values.assignee} onChange={(e) => onChange("assignee", e.target.value)}>
           <option value="all">전체</option>
           <option value="me">나</option>
           <option value="none">담당자 없음</option>

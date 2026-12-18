@@ -5,6 +5,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { Button, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
 import { MAX_BREAKDOWN_ITEMS, MAX_TITLE } from "@/lib/pm/breakdown";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { BreakdownData } from "@/lib/write/breakdown";
 import type { WriteResult } from "@/lib/write/result";
 
@@ -18,7 +19,6 @@ const LAYER_OPTIONS = [
   { value: "db", label: "DB" },
   { value: "infra", label: "Infra" },
 ];
-const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm disabled:opacity-50";
 
 function candidatesFor(data: BreakdownData, type: Row["type"], layer: string): string[] {
   return type === "ops-task" ? data.candidates.ops : (data.candidates.task[layer] ?? data.candidates.task[""] ?? []);
@@ -100,7 +100,7 @@ export function BreakdownForm({
         ))}
         <select
           aria-label="요구사항 추가"
-          className={selectClass}
+          className={nativeSelectClass}
           value=""
           disabled={pending || addable.length === 0}
           onChange={(e) => e.target.value && setRequirements((cur) => [...cur, e.target.value])}
@@ -134,7 +134,7 @@ export function BreakdownForm({
         <select
           aria-label="Epic 선택"
           name="epicPath"
-          className={selectClass}
+          className={nativeSelectClass}
           disabled={!!existingStory || epicMode !== "existing"}
           value={existingStory ? (lockedEpic?.path ?? "") : epicPath}
           onChange={(e) => setEpicPath(e.target.value)}
@@ -188,7 +188,7 @@ export function BreakdownForm({
         <select
           aria-label="Story 선택"
           name="storyPath"
-          className={selectClass}
+          className={nativeSelectClass}
           disabled={storyMode !== "existing"}
           value={storyPath}
           onChange={(e) => setStoryPath(e.target.value)}
@@ -231,7 +231,7 @@ export function BreakdownForm({
               <select
                 aria-label={`작업 ${n} 유형`}
                 name="itemType"
-                className={selectClass}
+                className={nativeSelectClass}
                 disabled={pending}
                 value={row.type}
                 onChange={(e) => update(row.key, { type: e.target.value === "ops-task" ? "ops-task" : "task" })}
@@ -252,7 +252,7 @@ export function BreakdownForm({
                 <select
                   aria-label={`작업 ${n} 레이어`}
                   name="itemLayer"
-                  className={selectClass}
+                  className={nativeSelectClass}
                   disabled={pending}
                   value={row.layer}
                   onChange={(e) => update(row.key, { layer: e.target.value })}
@@ -275,7 +275,7 @@ export function BreakdownForm({
               <select
                 aria-label={`작업 ${n} 담당자`}
                 name="itemAssignee"
-                className={selectClass}
+                className={nativeSelectClass}
                 disabled={pending}
                 value={row.assignee}
                 onChange={(e) => update(row.key, { assignee: e.target.value })}

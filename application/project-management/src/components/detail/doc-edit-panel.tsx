@@ -8,12 +8,12 @@ import { ReleaseStatus } from "@/components/detail/release-status";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { WriteResultView } from "@/components/write/write-result";
 import { LAYERS } from "@/lib/pm/members-write";
+import { nativeSelectClass } from "@/components/shared/field-styles";
 import type { DocEditData } from "@/lib/write/doc-edit";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
 
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 
-const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm disabled:opacity-50";
 const optionLabel = (value: string) => statusLabel(value)?.label ?? value;
 
 function Hidden({ owner, repo, path }: { owner: string; repo: string; path: string }) {
@@ -55,7 +55,7 @@ function StatusForm({
         <select
           id="edit-status"
           name="to"
-          className={selectClass}
+          className={nativeSelectClass}
           value={to}
           disabled={locked || pending}
           onChange={(e) => setTo(e.target.value)}
@@ -133,7 +133,7 @@ function AssignmentForm({
             <select
               id="edit-layer"
               name="toLayer"
-              className={selectClass}
+              className={nativeSelectClass}
               value={layer}
               disabled={disabled || pending}
               onChange={(e) => {
@@ -157,7 +157,7 @@ function AssignmentForm({
         <select
           id="edit-assignee"
           name="toAssignee"
-          className={selectClass}
+          className={nativeSelectClass}
           value={assignee}
           disabled={disabled || pending}
           onChange={(e) => setAssignee(e.target.value)}
