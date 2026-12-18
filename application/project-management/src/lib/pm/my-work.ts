@@ -23,7 +23,9 @@ export interface MyWorkList {
   title: "내 할당" | "테스트 대기" | "승인 대기" | "내 REQ 진행";
   items: MyWorkItem[];
   more: number;
-  moreHref: "board-me" | "board-testing" | "reviews" | "trace";
+  // "expand"는 링크 대신 같은 목록에서 `rest`를 펼친다(한 보드 화면에 Task·BUG·TEST가 함께 없다).
+  moreHref: "board-me" | "expand" | "reviews" | "trace";
+  rest: MyWorkItem[];
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -44,7 +46,8 @@ function cap(
   moreHref: MyWorkList["moreHref"],
   all: MyWorkItem[],
 ): MyWorkList[] {
-  return [{ role, title, items: all.slice(0, MY_WORK_LIMIT), more: Math.max(0, all.length - MY_WORK_LIMIT), moreHref }];
+  const rest = all.slice(MY_WORK_LIMIT);
+  return [{ role, title, items: all.slice(0, MY_WORK_LIMIT), more: rest.length, moreHref, rest: moreHref === "expand" ? rest : [] }];
 }
 
 function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string {
@@ -103,7 +106,7 @@ export function buildMyWork(input: {
         (d) => ((d.type === "task" || d.type === "bug") && d.status === "testing") || (d.type === "test" && d.status === "ready"),
       )
       .sort(byId);
-    lists.push(...cap("qa", "테스트 대기", "board-testing", waiting.map((d) => itemOf(d))));
+    lists.push(...cap("qa", "테스트 대기", "expand", waiting.map((d) => itemOf(d))));
   }
   if (roles.includes("owner")) {
     const ordered = [...reviews].sort((a, b) => a.createdAt.localeCompare(b.createdAt));

@@ -2,10 +2,9 @@ import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { withNumberingRetry } from "./direct";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { FAILED_MESSAGE, PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
-
-const MAX_ATTEMPTS = 3;
 
 export async function createRequest(
   vcs: VcsClient,
@@ -35,7 +34,7 @@ export async function createRequest(
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
     if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
     const used = [...state.allDocPaths];
-    for (let attempt = 1; ; attempt++) {
+    await withNumberingRetry(async () => {
       created.length = 0;
       id = nextDocId("REQ", used);
       path = newDocPath("REQ", id, title);
@@ -56,16 +55,14 @@ export async function createRequest(
         await vcs.createBranch(ref, branch, head);
         created.push(branchLink(ref, branch));
         await vcs.commitFiles(ref, branch, { message: `docs: ${id} 요청 등록`, files: [{ path, content, baseBlobSha: null }] });
-        break;
       } catch (e) {
         if (created.length > 0) {
           await discardBranch(vcs, ref, branch, repo.defaultBranch);
           created.length = 0;
         }
-        if (!(e instanceof VcsConflictError) || attempt >= MAX_ATTEMPTS) throw e;
-        used.push(path);
+        throw e;
       }
-    }
+    }, { isConflict: (e) => e instanceof VcsConflictError, onRetry: () => used.push(path) });
   } catch (e) {
     return toWriteError(e, created);
   }

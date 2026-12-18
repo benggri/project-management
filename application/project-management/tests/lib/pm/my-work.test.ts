@@ -60,7 +60,7 @@ describe("buildMyWork", () => {
 
   it("qa list includes ready tests", () => {
     const [list] = run("frank", ["qa"]);
-    expect(list.moreHref).toBe("board-testing");
+    expect(list.moreHref).toBe("expand");
     expect(list.items.map((i) => i.id)).toEqual(["TASK-003", "TEST-001"]);
   });
 

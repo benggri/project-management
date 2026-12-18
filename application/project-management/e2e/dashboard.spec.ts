@@ -329,19 +329,26 @@ test("22 열 손잡이를 키보드로 옮기면 순서가 유지되고 초기�
     "이동 가능한 열",
   );
   const approveHandle = trace.getByRole("button", { name: "열 이동: 승인" });
+  // dnd-kit은 키 리스너를 집은 직후 비동기로 붙이고 이동 위치도 비동기로 잰다. 집은 열이 자기 위치 위로 측정됐다는 안내를 기다려 키 입력이 앞서지 않게 한다.
+  const live = page.getByRole("status").filter({ hasText: "열" });
   await approveHandle.focus();
   await page.keyboard.press("Space");
   await expect(approveHandle).toHaveAttribute("aria-pressed", "true");
+  await expect(live).toContainText("승인 열이 승인 열 위치로 이동했습니다");
   await page.keyboard.press("ArrowLeft");
+  await expect(live).toContainText("승인 열이 유형 열 위치로 이동했습니다");
   await page.keyboard.press("Escape");
+  await expect(live).toContainText("승인 열 이동을 취소했습니다");
   await expect(approveHandle).not.toHaveAttribute("aria-pressed", "true");
   expect(await order()).toEqual(before);
   await expect(reset).toBeDisabled();
   await approveHandle.focus();
   await page.keyboard.press("Space");
-  await expect(approveHandle).toHaveAttribute("aria-pressed", "true");
+  await expect(live).toContainText("승인 열이 승인 열 위치로 이동했습니다");
   await page.keyboard.press("ArrowLeft");
+  await expect(live).toContainText("승인 열이 유형 열 위치로 이동했습니다");
   await page.keyboard.press("Space");
+  await expect(live).toContainText("승인 열을 유형 열 위치에 놓았습니다");
   await expect(reset).toBeEnabled();
   const moved = await order();
   expect(moved.findIndex((t) => t === "승인")).toBeLessThan(moved.findIndex((t) => t === "유형"));

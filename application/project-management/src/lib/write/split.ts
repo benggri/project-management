@@ -2,6 +2,7 @@ import { can } from "@/lib/pm/permissions";
 import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { withNumberingRetry } from "./direct";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
@@ -12,7 +13,6 @@ export interface SplitItem {
 }
 
 export const MAX_SPLIT_ITEMS = 20;
-const MAX_ATTEMPTS = 3;
 const TYPE_OF = { FR: "functional-requirement", NFR: "non-functional-requirement" } as const;
 
 export interface SplitOutcome {
@@ -63,7 +63,7 @@ export async function splitRequirement(
     try {
       let path = "";
       let branch = "";
-      for (let attempt = 1; ; attempt++) {
+      await withNumberingRetry(async () => {
         created.length = 0;
         id = nextDocId(item.kind, used);
         path = newDocPath(item.kind, id, item.title);
@@ -85,16 +85,14 @@ export async function splitRequirement(
           await vcs.createBranch(ref, branch, head);
           created.push(branchLink(ref, branch));
           await vcs.commitFiles(ref, branch, { message: `docs: ${id} 분리 등록`, files: [{ path, content, baseBlobSha: null }] });
-          break;
         } catch (e) {
           if (created.length > 0) {
             await discardBranch(vcs, ref, branch, repo.defaultBranch);
             created.length = 0;
           }
-          if (!(e instanceof VcsConflictError) || attempt >= MAX_ATTEMPTS) throw e;
-          used.push(path);
+          throw e;
         }
-      }
+      }, { isConflict: (e) => e instanceof VcsConflictError, onRetry: () => used.push(path) });
       used.push(path);
       try {
         const pr = await vcs.createChangeRequest(ref, {

@@ -1,13 +1,15 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import { docHrefIn } from "@/lib/pm/detail";
 import type { MyWorkItem, MyWorkList } from "@/lib/pm/my-work";
 
-const moreLink = (href: MyWorkList["moreHref"], repoPath: string) =>
+const moreLink = (href: Exclude<MyWorkList["moreHref"], "expand">, repoPath: string) =>
   ({
     "board-me": `/repos/${repoPath}/board?assignee=me`,
-    "board-testing": `/repos/${repoPath}/board?assignee=all`,
     reviews: `/repos/${repoPath}/reviews`,
     trace: "#trace",
   })[href];
@@ -33,6 +35,36 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
   );
 }
 
+function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const items = expanded ? [...list.items, ...list.rest] : list.items;
+  return (
+    <section aria-label={list.title} className="flex flex-col gap-2 rounded-lg border p-4">
+      <h3 className="font-medium">{list.title}</h3>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {items.map((item) => (
+            <Item key={`${item.href}:${item.reviewId ?? item.path}`} item={item} repoPath={repoPath} />
+          ))}
+        </ul>
+      )}
+      {list.more > 0 && list.moreHref === "expand" ? (
+        expanded ? null : (
+          <button type="button" className="self-start text-sm underline" onClick={() => setExpanded(true)}>
+            {list.more}건 더 보기
+          </button>
+        )
+      ) : list.more > 0 && list.moreHref !== "expand" ? (
+        <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
+          {list.more}건 더 보기
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
 export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
   return (
     <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-14 flex-col gap-3">
@@ -41,23 +73,7 @@ export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: str
       </h2>
       <div className="grid gap-4 md:grid-cols-2">
         {lists.map((list) => (
-          <section key={list.role} aria-label={list.title} className="flex flex-col gap-2 rounded-lg border p-4">
-            <h3 className="font-medium">{list.title}</h3>
-            {list.items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {list.items.map((item) => (
-                  <Item key={`${item.href}:${item.reviewId ?? item.path}`} item={item} repoPath={repoPath} />
-                ))}
-              </ul>
-            )}
-            {list.more > 0 ? (
-              <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
-                {list.more}건 더 보기
-              </Link>
-            ) : null}
-          </section>
+          <WorkList key={list.role} list={list} repoPath={repoPath} />
         ))}
       </div>
     </section>

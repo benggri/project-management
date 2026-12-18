@@ -14,7 +14,23 @@ export const DIRECT_MESSAGE = "저장소에 반영했습니다";
 export const viaSuffix = (result: { message: string }): string =>
   result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`;
 
-const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 3;
+
+// 번호를 새로 뽑아 시도하는 한 단계(step)를 최대 3회 되풀이한다. 충돌(isConflict)일 때만 다시 시도하며,
+// 다시 시도하기 직전에 onRetry로 쓴 경로를 제외 목록에 넣을 기회를 준다. 마지막 시도의 오류는 그대로 던진다.
+export async function withNumberingRetry<T>(
+  step: (attempt: number) => Promise<T>,
+  opts: { isConflict: (e: unknown) => boolean; onRetry?: () => void },
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step(attempt);
+    } catch (e) {
+      if (attempt >= MAX_ATTEMPTS || !opts.isConflict(e)) throw e;
+      opts.onRetry?.();
+    }
+  }
+}
 
 // 번호 경로가 충돌하면 앞 시도의 경로를 제외하고 다시 시도한다(최대 3회).
 export async function withNumberRetry(
