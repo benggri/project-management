@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
-import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, createServiceVcsClient, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, VcsServiceUnavailableError, createServiceVcsClient, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
 import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import {
@@ -45,7 +45,7 @@ export async function createRequest(
     try {
       vcs = await (deps.serviceClient ?? createServiceVcsClient)(ref);
     } catch (e) {
-      console.error("service client unavailable", e instanceof Error ? e.name : "error");
+      console.error("service client unavailable", e instanceof VcsServiceUnavailableError ? e.message : e instanceof Error ? e.name : "error");
       return forbidden(SERVICE_TOKEN_MESSAGE);
     }
   }
@@ -100,7 +100,7 @@ export async function createRequest(
   try {
     const summary = input.body.slice(0, 200);
     const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
-    const withAuthor = (text: string) => (authorLine ? `${text}\n${authorLine}` : text);
+    const withAuthor = (text: string) => (authorLine ? `${text}\n\n${authorLine}` : text);
     const issue = await vcs.createConversation(ref, { title: `[${id}] ${title}`, body: withAuthor(issueBody), labels: ["pm:request"] });
     issueCreated = true;
     created.push({ label: "Issue", url: issue.url });

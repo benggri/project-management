@@ -5,18 +5,8 @@ import { editDocument } from "@/lib/write/edit";
 import { APP_PERMISSION_MESSAGE, SERVICE_TOKEN_MESSAGE, toWriteError } from "@/lib/write/result";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
-const WRITES = [
-  "ensureLabels",
-  "createBranch",
-  "deleteBranch",
-  "commitFiles",
-  "createChangeRequest",
-  "updateChangeRequest",
-  "createConversation",
-  "updateConversation",
-] as const;
 const REQ = (author: string) =>
-  `---\ntype: requirement\ntitle: 기존\nx-pm-status: accepted\nx-pm-author: ${author}\n---\n\n본문\n`;
+  `---\ntype: requirement\ntitle: 기존\nx-pm-status: accepted\nx-pm-author: ${author}\nx-pm-issue: https://github.com/o/r/issues/7\n---\n\n본문\n`;
 const FR = "docs/requirements/functional/FR-001.md";
 const FR_DOC = "---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: approved\n---\n\n본문\n";
 
@@ -28,17 +18,19 @@ function setup(extra: Record<string, string> = {}, roles = ["client"]) {
     permission: "read",
     files: { "docs/members.md": membersFile({ kim: roles }), ...extra },
   });
-  // 사용자 토큰: 읽기는 되지만 쓰기 호출은 기록만 하고 실패한다
-  const userWrites: string[] = [];
+  // 사용자 토큰: 모든 호스팅 호출을 기록하고 쓰기는 실패시킨다
+  const userCalls: string[] = [];
   const user = { ...f.client } as VcsClient;
-  for (const m of WRITES) {
-    (user as unknown as Record<string, unknown>)[m] = async () => {
-      userWrites.push(m);
-      throw new VcsForbiddenError("read only");
+  for (const m of Object.keys(user) as (keyof VcsClient)[]) {
+    const read = f.client[m] as (...a: unknown[]) => Promise<unknown>;
+    (user as unknown as Record<string, unknown>)[m] = async (...a: unknown[]) => {
+      userCalls.push(m);
+      if (/^(ensure|create|delete|commit|update|merge|review|comment)/.test(m)) throw new VcsForbiddenError("read only");
+      return read(...a);
     };
   }
   const serviceClient = vi.fn(async () => f.client);
-  return { f, user, userWrites, serviceClient };
+  return { f, user, userWrites: userCalls, serviceClient };
 }
 
 describe("delegated createRequest", () => {
@@ -47,6 +39,7 @@ describe("delegated createRequest", () => {
     const r = await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
     expect(r.ok).toBe(true);
     expect(userWrites).toEqual([]);
+    expect(f.callsOf("readFile").length).toBeGreaterThan(0);
     expect(serviceClient).toHaveBeenCalledTimes(1);
     expect(f.callsOf("createBranch")).toHaveLength(1);
     expect(f.callsOf("commitFiles")).toHaveLength(2);
@@ -56,8 +49,8 @@ describe("delegated createRequest", () => {
       expect((c.args[2] as { message: string }).message).toMatch(/\n\nCo-authored-by: kim <kim@example\.test>$/);
     }
     const line = "작성자: @kim (GitHub App 대리 작성)";
-    expect([...f.issues.values()][0].body).toContain(line);
-    expect([...f.prs.values()][0].body).toContain(line);
+    expect([...f.issues.values()][0].body.endsWith(`\n\n${line}`)).toBe(true);
+    expect([...f.prs.values()][0].body.endsWith(`\n\n${line}`)).toBe(true);
     const doc = f.file([...f.prs.values()][0].headBranch, "docs/requirements/REQ-001-t.md")!;
     expect(doc).toContain("x-pm-author: kim");
     expect(doc).not.toContain("x-pm-requested-by");
@@ -112,6 +105,7 @@ describe("delegated editDocument", () => {
     const path = "docs/requirements/REQ-001-t.md";
     const blobSha = (await f.client.readFile(f.ref, pr.headBranch, path))!.blobSha;
     f.calls.length = 0;
+    userWrites.length = 0;
     const r = await editDocument(
       user,
       (await f.state())!,
@@ -119,7 +113,7 @@ describe("delegated editDocument", () => {
       { serviceClient },
     );
     expect(r.ok).toBe(true);
-    expect(userWrites).toEqual([]);
+    expect(userWrites).toEqual(["getChangeRequest"]);
     const commit = f.callsOf("commitFiles").at(-1)!;
     expect((commit.args[2] as { message: string }).message).toMatch(/Co-authored-by: kim <kim@example\.test>$/);
     expect(f.callsOf("createChangeRequest")).toHaveLength(0);
@@ -132,7 +126,7 @@ describe("delegated editDocument", () => {
     const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "new", title: "t" }, { serviceClient });
     expect(r.ok).toBe(true);
     expect(userWrites).toEqual([]);
-    expect([...f.prs.values()][0].body).toContain("작성자: @kim (GitHub App 대리 작성)");
+    expect([...f.prs.values()][0].body).toBe("Refs https://github.com/o/r/issues/7\n\n작성자: @kim (GitHub App 대리 작성)");
     expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toContain("Co-authored-by: kim");
   });
 
@@ -142,6 +136,34 @@ describe("delegated editDocument", () => {
     const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
     const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "x", title: "t" }, { serviceClient });
     expect(r).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("refuses a real PR id paired with another user's REQ path, and a path not in the PR", async () => {
+    const { f, user, serviceClient } = setup({ "docs/requirements/REQ-001.md": REQ("alice") });
+    const head = (await f.client.getBranchHead(f.ref, "main"))!;
+    await f.client.createBranch(f.ref, "pm/req-002-abcd", head);
+    const other = "docs/requirements/REQ-002-x.md";
+    await f.client.commitFiles(f.ref, "pm/req-002-abcd", { message: "m", files: [{ path: other, content: REQ("kim"), baseBlobSha: null }] });
+    const pr = await f.client.createChangeRequest(f.ref, { head: "pm/req-002-abcd", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const alice = "docs/requirements/REQ-001.md";
+    const blobSha = (await f.client.readFile(f.ref, "main", alice))!.blobSha;
+    const state = (await f.state())!;
+    const input = { baseBlobSha: blobSha, body: "x", title: "t", changeRequestId: pr.id };
+    // 남의 REQ 경로 + 내 PR id
+    expect(await editDocument(user, state, { ...input, path: alice }, { serviceClient })).toMatchObject({ ok: false });
+    // 내가 쓴 REQ지만 PR에 없는 경로: 열린 PR이 없는 main 문서로 위장
+    const mine = { ...state, docs: state.docs.map((d) => (d.path === alice ? { ...d, fields: { ...d.fields, "x-pm-author": "kim" } } : d)) };
+    expect(await editDocument(user, mine, { ...input, path: alice }, { serviceClient })).toMatchObject({ ok: false });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("issues no token for an invalid or non-open change request id", async () => {
+    const { f, user, serviceClient } = setup({ "docs/requirements/REQ-001.md": REQ("kim") });
+    const path = "docs/requirements/REQ-001.md";
+    const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
+    const input = { path, baseBlobSha: blobSha, body: "x", title: "t" };
+    expect(await editDocument(user, (await f.state())!, { ...input, changeRequestId: "999" }, { serviceClient })).toMatchObject({ ok: false });
     expect(serviceClient).not.toHaveBeenCalled();
   });
 

@@ -101,7 +101,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
           </span>
         </div>
         {serviceAuthor ? (
-          <p className="text-sm text-muted-foreground">{serviceAuthor}이(가) GitHub App으로 대신 만든 변경 요청입니다</p>
+          <p className="text-sm text-muted-foreground">{`${serviceAuthor}이(가) GitHub App으로 대신 만든 변경 요청입니다`}</p>
         ) : null}
         {cr.state === "merged" ? (
           <p className="text-sm">

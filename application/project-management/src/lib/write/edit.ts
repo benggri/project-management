@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { parseDocument } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { VcsChangeRequestPartialError, VcsConflictError, createServiceVcsClient, type VcsClient } from "@/lib/vcs";
+import { VcsChangeRequestPartialError, VcsConflictError, VcsServiceUnavailableError, createServiceVcsClient, type ChangeRequest, type VcsClient } from "@/lib/vcs";
 import {
   discardBranch,
   branchLink,
@@ -55,14 +55,27 @@ export async function editDocument(
   const problem = validateTitleBody(title, input.body);
   if (problem) return invalid(problem);
 
-  // 서비스 토큰은 판단과 검증을 통과한 뒤에만 받고, 이후 모든 호스팅 호출은 이 클라이언트로 한다.
+  // 변경 요청 검증은 사용자 토큰으로 읽는다. 서비스 토큰은 모든 검증을 통과한 뒤에만 받고, 이후 모든 호스팅 호출은 이 클라이언트로 한다.
+  let cr: ChangeRequest | null = null;
+  if (input.changeRequestId) {
+    try {
+      cr = await user.getChangeRequest(ref, input.changeRequestId);
+    } catch (e) {
+      return toWriteError(e);
+    }
+    if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
+    const crProblem = targetProblem(cr, repo.defaultBranch);
+    if (crProblem) return invalid(crProblem);
+    if (!cr.changedPaths.includes(input.path)) return invalid("이 변경 요청에 포함된 문서가 아닙니다");
+  }
+
   const delegated = d.via === "service";
   let vcs = user;
   if (delegated) {
     try {
       vcs = await (deps.serviceClient ?? createServiceVcsClient)(ref);
     } catch (e) {
-      console.error("service client unavailable", e instanceof Error ? e.name : "error");
+      console.error("service client unavailable", e instanceof VcsServiceUnavailableError ? e.message : e instanceof Error ? e.name : "error");
       return forbidden(SERVICE_TOKEN_MESSAGE);
     }
   }
@@ -73,12 +86,7 @@ export async function editDocument(
   try {
     let branch: string;
     let existingId: string | undefined;
-    if (input.changeRequestId) {
-      const cr = await vcs.getChangeRequest(ref, input.changeRequestId);
-      if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
-      const problem = targetProblem(cr, repo.defaultBranch);
-      if (problem) return invalid(problem);
-      if (!cr.changedPaths.includes(input.path)) return invalid("이 변경 요청에 포함된 문서가 아닙니다");
+    if (cr) {
       branch = cr.headBranch;
       existingId = cr.id;
       links = [{ label: "PR", url: cr.url }];
