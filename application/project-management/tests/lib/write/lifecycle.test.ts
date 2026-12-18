@@ -1,0 +1,193 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { CHANGED_FIRST_MESSAGE } from "@/lib/write/doc-edit";
+import { changeLifecycle, loadLifecycleForm } from "@/lib/write/lifecycle";
+import { LIFECYCLE_MESSAGES } from "@/lib/pm/lifecycle";
+import { LOCKED_MESSAGE } from "@/lib/write/result";
+import { createFakeVcs, membersFile } from "./fake-vcs";
+
+const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
+const T1 = `${STORY}/task/TASK-001-old.md`;
+const T2 = `${STORY}/task/TASK-002-other.md`;
+const T3 = `${STORY}/task/TASK-003-gone.md`;
+const BUG = `${STORY}/bug/BUG-001-x.md`;
+const EPIC = "docs/development/epic/EPIC-001-auth/epic.md";
+const FR = "docs/requirements/functional/FR-001-login.md";
+const REF_TASK = `${STORY}/task/TASK-004-ref.md`;
+const sha = (s: string) => createHash("sha1").update(s).digest("hex");
+const task = (extra = "") =>
+  `---\ntype: task\ntitle: Old\nx-pm-status: review\nx-pm-assignee: dave\nx-custom: keep\n${extra}---\n\n# Old\n\n본문\n`;
+const T1_BODY = task();
+const bug = `---\ntype: bug\ntitle: B\nx-pm-status: open\n---\n\n# B\n`;
+const T3_BODY = task("status: deprecated\n").replace("title: Old", "title: Gone");
+
+const setup = (opts: { viewer?: string; protect?: boolean } = {}) =>
+  createFakeVcs({
+    viewer: opts.viewer ?? "kim",
+    protectCommits: opts.protect,
+    files: {
+      "docs/members.md": membersFile({ kim: ["manager", "owner"], bob: ["developer"] }),
+      [`${STORY}/story.md`]: "---\ntype: story\ntitle: S\n---\n\n# S\n",
+      [EPIC]: "---\ntype: epic\ntitle: E\n---\n\n# E\n",
+      [T1]: T1_BODY,
+      [T2]: task().replace("title: Old", "title: Other"),
+      [T3]: T3_BODY,
+      [BUG]: bug,
+      [FR]: "---\ntype: functional-requirement\ntitle: L\n---\n\n# L\n",
+      [REF_TASK]: task("x-pm-tests: []\n").replace("x-custom: keep", `x-pm-requirements: ["/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-001-old.md"]`),
+    },
+  });
+const input = (path: string, extra: Record<string, unknown> = {}) =>
+  ({ path, baseBlobSha: sha(T1_BODY), method: "new", title: "New", body: "새 본문", ...extra }) as Parameters<
+    typeof changeLifecycle
+  >[2];
+const commits = (f: ReturnType<typeof setup>) => f.callsOf("commitFiles");
+const commitOf = (f: ReturnType<typeof setup>, i = 0) =>
+  commits(f)[i].args[2] as { message: string; files: { path: string; content: string; baseBlobSha: string | null }[] };
+
+describe("changeLifecycle", () => {
+  it("new replacement commits both files in one commit", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-005(으)로 대체했습니다" });
+    if (r.ok) expect(r.links.map((l) => l.label)).toEqual(["TASK-005", "TASK-001"]);
+    expect(commits(f)).toHaveLength(1);
+    const c = commitOf(f);
+    expect(c.files).toHaveLength(2);
+    expect(c.message.split("\n")[0]).toBe("pm: TASK-001 → TASK-005 대체");
+    const created = f.file("main", `${STORY}/task/TASK-005-new.md`)!;
+    expect(created).toContain("x-pm-status: todo");
+    expect(created).toContain("x-custom: keep");
+    const old = f.file("main", T1)!;
+    expect(old).toContain("status: deprecated");
+    expect(old).toContain("superseded_by: /development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-005-new.md");
+  });
+
+  it("new replacement retries numbering when path exists", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    // 스냅샷에는 없지만 실제로는 이미 있는 TASK-005 경로
+    await f.client.commitFiles(state.ref, "main", {
+      message: "x",
+      files: [{ path: `${STORY}/task/TASK-005-new.md`, content: "x", baseBlobSha: null }],
+    });
+    const r = await changeLifecycle(f.client, state, input(T1));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-006(으)로 대체했습니다" });
+  });
+
+  it("existing target writes only old doc", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "existing", target: T2 }));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-002(으)로 대체했습니다" });
+    expect(commitOf(f).files.map((x) => x.path)).toEqual([T1]);
+    expect(f.file("main", T1)).toContain("superseded_by: /development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-002-other.md");
+  });
+
+  it("retire writes reason in commit body", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire", reason: "불필요" }));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다" });
+    expect(commitOf(f).message).toBe("pm: TASK-001 폐기\n\n불필요");
+    expect(f.file("main", T1)).toContain("status: deprecated");
+    expect(f.file("main", T1)).not.toContain("superseded_by");
+  });
+
+  it("restore removes keys", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, {
+      path: T3,
+      baseBlobSha: sha(T3_BODY),
+      method: "restore",
+    });
+    expect(r).toMatchObject({ ok: true, message: "TASK-003을(를) 되살렸습니다" });
+    expect(commitOf(f).message).toBe("pm: TASK-003 되살리기");
+    expect(f.file("main", T3)).toBe(T3_BODY.replace("status: deprecated\n", ""));
+  });
+
+  it("protected branch goes through pm:direct PR", async () => {
+    const f = setup({ protect: true });
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire" }));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다 · 브랜치 보호로 PR 경유 중" });
+    if (r.ok) expect(r.links.map((l) => l.label)).toEqual(["PR"]);
+  });
+
+  it("stale baseBlobSha → CHANGED_FIRST_MESSAGE and nothing committed", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { baseBlobSha: sha("old") }));
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE });
+    expect(commits(f)).toHaveLength(0);
+  });
+
+  it("locked by other pm: PR → LOCKED_MESSAGE", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, ["pm:request"]);
+    await f.client.createBranch(s0.ref, "pm/other", head);
+    await f.client.commitFiles(s0.ref, "pm/other", {
+      message: "x",
+      files: [{ path: T1, content: task("x-a: 1\n"), baseBlobSha: sha(T1_BODY) }],
+    });
+    const pr = await f.client.createChangeRequest(s0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire" }));
+    expect(r).toMatchObject({ ok: false, message: LOCKED_MESSAGE(pr.id) });
+    expect(commits(f)).toHaveLength(1);
+  });
+
+  it("server refuses epic, read permission, bad target without committing", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    const epic = await changeLifecycle(f.client, state, { ...input(EPIC), method: "retire" });
+    expect(epic).toMatchObject({ ok: false, code: "invalid" });
+    for (const target of [BUG, T3, T1, "docs/nope.md", EPIC]) {
+      const r = await changeLifecycle(f.client, state, input(T1, { method: "existing", target }));
+      expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.badTarget });
+    }
+    const dev = setup({ viewer: "bob" });
+    const denied = await changeLifecycle(dev.client, (await dev.state())!, input(T1, { method: "retire" }));
+    expect(denied).toMatchObject({ ok: false, code: "forbidden" });
+    const ro = createFakeVcs({ viewer: "kim", permission: "read", files: { "docs/members.md": membersFile({ kim: ["manager"] }), [T1]: T1_BODY } });
+    const rd = await changeLifecycle(ro.client, (await ro.state())!, input(T1, { method: "retire" }));
+    expect(rd).toMatchObject({ ok: false, code: "forbidden" });
+    for (const x of [f, dev, ro]) expect(commits(x)).toHaveLength(0);
+  });
+
+  it("reviewed types are not allowed yet", async () => {
+    const f = setup();
+    const body = "---\ntype: functional-requirement\ntitle: L\n---\n\n# L\n";
+    const r = await changeLifecycle(f.client, (await f.state())!, { path: FR, baseBlobSha: sha(body), method: "retire" });
+    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.notAllowed });
+    expect(commits(f)).toHaveLength(0);
+  });
+
+  it("already retired version on pm:direct branch refuses second retire", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, ["pm:direct"]);
+    await f.client.createBranch(s0.ref, "pm/direct-x", head);
+    const retired = task("status: deprecated\n");
+    await f.client.commitFiles(s0.ref, "pm/direct-x", {
+      message: "x",
+      files: [{ path: T1, content: retired, baseBlobSha: sha(T1_BODY) }],
+    });
+    await f.client.createChangeRequest(s0.ref, { head: "pm/direct-x", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire", baseBlobSha: sha(retired) }));
+    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.alreadyRetired });
+    expect(commits(f)).toHaveLength(1);
+  });
+});
+
+describe("loadLifecycleForm", () => {
+  it("lists referencing current docs and candidates", async () => {
+    const f = setup();
+    const data = await loadLifecycleForm(f.client, (await f.state())!, T1);
+    expect(data).toMatchObject({ id: "TASK-001", reviewed: false, retired: false, baseBlobSha: sha(T1_BODY) });
+    expect(data?.decision.allowed).toBe(true);
+    expect(data?.referencing.map((r) => r.id)).toEqual(["TASK-004"]);
+    expect(data?.candidates.map((c) => c.id)).toEqual(["TASK-002", "TASK-004"]);
+    const fr = await loadLifecycleForm(f.client, (await f.state())!, FR);
+    expect(fr).toMatchObject({ reviewed: true });
+    expect(await loadLifecycleForm(f.client, (await f.state())!, EPIC)).toBeNull();
+  });
+});
