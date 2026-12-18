@@ -39,7 +39,8 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
     const cr = await vcs.getChangeRequest(state.ref, id);
     if (!cr) return null;
     const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
-    const headDocs = cr.state === "open" ? (openChangeRequestDocs(state).find((o) => o.changeRequest.id === id)?.docs ?? []) : [];
+    const open = cr.state === "open" ? openChangeRequestDocs(state).find((o) => o.changeRequest.id === id) : undefined;
+    const headDocs = open?.docs ?? [];
     const mainByPath = new Map(state.docs.filter((d) => !d.review?.isNew).map((d) => [d.path, d]));
     const change = cr.state === "open" ? lifecycleChangeOf(cr, headDocs, mainByPath) : null;
     const path = change
@@ -76,7 +77,8 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   const singleDoc = docPaths.length === 1 || change !== null;
   const repoPath = `${owner}/${repo}`;
   const oldDoc = change ? mainByPath.get(change.oldPath) : undefined;
-  const newPath = change ? (change.kind === "supersede-new" ? change.newPath : change.kind === "supersede" ? change.targetPath : null) : null;
+  const newPath =
+    change?.kind === "supersede-new" ? change.newPath : change?.kind === "supersede" ? change.targetPath : null;
   const newDoc = newPath ? (headDocs.find((d) => d.path === newPath) ?? mainByPath.get(newPath)) : undefined;
   const docLabel = (d: typeof oldDoc, p: string) => d?.id ?? p;
 
