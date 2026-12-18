@@ -24,7 +24,7 @@ export interface BreakdownData {
 
 const brief = (d: ParsedDoc) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path });
 
-async function loadCandidatePool(
+export async function loadCandidatePool(
   vcs: VcsClient,
   state: RepoState,
 ): Promise<{ entries: MemberEntry[]; collaborators: Member[] | null }> {
