@@ -8,6 +8,7 @@ import { MembersPanel } from "@/components/dashboard/members-panel";
 import { PipelineCards } from "@/components/dashboard/pipeline-cards";
 import { RepoMeta } from "@/components/dashboard/repo-meta";
 import { DashboardSections } from "@/components/dashboard/dashboard-sections";
+import { MyWork } from "@/components/dashboard/my-work";
 import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
 import { StateMessage } from "@/components/shared/state-message";
@@ -114,6 +115,11 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         attention={attention(result.summary, views, result.warnings.length, result.truncated)}
         workCount={result.work.length}
         memberCount={result.members ? result.members.length : null}
+        myWork={
+          result.myWork.length > 0 ? (
+            <MyWork lists={result.myWork} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} />
+          ) : undefined
+        }
         charts={
           <ChartsSection
             charts={result.charts}

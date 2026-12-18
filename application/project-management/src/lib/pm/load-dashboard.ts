@@ -3,7 +3,8 @@ import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, rolesOf, type ReconciledMember } from "@/lib/pm/members";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
-import { mergeOpenChangeRequests } from "@/lib/pm/review";
+import { buildMyWork, type MyWorkList } from "@/lib/pm/my-work";
+import { mergeOpenChangeRequests, reviewRowsOf } from "@/lib/pm/review";
 import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import {
@@ -28,6 +29,8 @@ export type DashboardResult =
       unsplit: { id: string; title: string; path: string }[];
       charts: ChartData;
       work: WorkItemView[];
+      viewer: string | null;
+      myWork: MyWorkList[];
       warnings: { path: string; message: string }[];
       docPaths: string[];
       members: ReconciledMember[] | null;
@@ -83,7 +86,8 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   let members: ReconciledMember[] | null = null;
   // 쓰기 권한 미만이면 역할과 무관하게 거부되므로 뷰어 조회를 생략한다.
   const writable = atLeast(repo.permission, "write");
-  const roles = writable ? rolesOf((await vcs.getViewer()).login, entries) : [];
+  const viewer = writable ? (await vcs.getViewer()).login : null;
+  const roles = viewer !== null ? rolesOf(viewer, entries) : [];
   const permissions: PermissionContext = { roles, permission: repo.permission, membersKnown: membersDoc !== undefined };
   const membersEdit = can("members.edit", permissions);
   if (writable) {
@@ -135,15 +139,32 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     }),
   );
 
+  const rows = buildTraceRows(graph, tagExists, defaultRepo);
+  const myWork =
+    viewer !== null
+      ? buildMyWork({
+          viewer,
+          roles,
+          graph,
+          rows,
+          reviews: reviewRowsOf(
+            parsed,
+            snapshot.changeRequests.map((c) => c.changeRequest),
+          ),
+        })
+      : [];
+
   return {
     kind: "ok",
     repo,
     summary: summarize(graph),
-    rows: buildTraceRows(graph, tagExists, defaultRepo),
+    rows,
     unsplit: unsplitReqs(graph),
     docPaths: parsed.map((d) => d.path),
     charts: buildChartData(parsed),
     work: buildWorkItems(graph),
+    viewer,
+    myWork,
     warnings,
     members,
     membersEdit,

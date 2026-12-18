@@ -1,5 +1,6 @@
-export function SectionNav({ work, warnings, members }: { work: number; warnings: number; members: number | null }) {
+export function SectionNav({ myWork, work, warnings, members }: { myWork?: boolean; work: number; warnings: number; members: number | null }) {
   const links = [
+    ...(myWork ? [{ href: "#my-work", label: "내 할 일" }] : []),
     { href: "#charts", label: "차트" },
     { href: "#trace", label: "추적표" },
     { href: "#work", label: `작업 ${work}` },

@@ -235,3 +235,40 @@ test("developer sees disabled new release", async ({ page }) => {
   await expect(nav.getByText("새 RELEASE")).toHaveAttribute("aria-disabled", "true");
   await expect(nav.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
 });
+
+test("my work per role", async ({ page }) => {
+  const section = () => page.locator("#my-work");
+
+  await loginAs(page, "dave");
+  await page.goto("/repos/acme/work");
+  const assigned = section().getByRole("region", { name: "내 할당" });
+  await expect(assigned.getByRole("link", { name: /TASK-001/ })).toBeVisible();
+  await expect(assigned.getByRole("link", { name: /BUG-001/ })).toBeVisible();
+  await expect(assigned.getByRole("link", { name: /OPS-001/ })).toHaveCount(0);
+  await shot(page, "68-my-work-dave");
+
+  await loginAs(page, "frank");
+  await page.goto("/repos/acme/work");
+  const waiting = section().getByRole("region", { name: "테스트 대기" });
+  await expect(waiting.getByRole("link", { name: /TASK-003/ })).toBeVisible();
+  await expect(waiting.getByRole("link", { name: /TEST-001/ })).toBeVisible();
+  await shot(page, "69-my-work-frank");
+
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/work");
+  await expect(section().getByRole("region", { name: "승인 대기" }).getByText("할 일이 없습니다")).toBeVisible();
+  await shot(page, "70-my-work-alice");
+
+  await loginAs(page, "carol");
+  await page.goto("/repos/acme/work");
+  const progress = section().getByRole("region", { name: "내 REQ 진행" });
+  await expect(progress.getByRole("link", { name: /REQ-001/ })).toBeVisible();
+  await expect(progress.getByText("accepted · 요구사항 3 · 작업 0/5 · 테스트 0/1 · 배포 있음")).toBeVisible();
+  await shot(page, "71-my-work-carol");
+
+  await loginAs(page, "bob");
+  await page.goto("/repos/acme/work");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.locator("#my-work")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "섹션" }).getByRole("link", { name: "내 할 일" })).toHaveCount(0);
+});

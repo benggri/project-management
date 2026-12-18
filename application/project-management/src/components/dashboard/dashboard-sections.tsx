@@ -13,6 +13,7 @@ export function DashboardSections({
   attention,
   workCount,
   memberCount,
+  myWork,
   charts,
   work,
   split,
@@ -22,6 +23,7 @@ export function DashboardSections({
   attention: Attention;
   workCount: number;
   memberCount: number | null;
+  myWork?: ReactNode;
   charts: ReactNode;
   work: ReactNode;
   split?: Decision | null;
@@ -35,7 +37,8 @@ export function DashboardSections({
   return (
     <>
       <AttentionCards attention={attention} onApply={apply} />
-      <SectionNav work={workCount} warnings={attention.warnings} members={memberCount} />
+      <SectionNav myWork={Boolean(myWork)} work={workCount} warnings={attention.warnings} members={memberCount} />
+      {myWork}
       <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-14 flex-col gap-3">
         {charts}
       </section>
