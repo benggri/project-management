@@ -48,7 +48,7 @@ export function WarningsPanel({
                 <li key={i} className="flex flex-col gap-0.5 rounded-md border p-2">
                   {knownPaths.has(w.path) ? (
                     <Link href={docHrefIn(repoPath, w.path)} className="break-all text-xs underline">
-                      <code>{w.path}</code>
+                      <code className="break-all">{w.path}</code>
                     </Link>
                   ) : (
                     <code className="break-all text-xs">{w.path}</code>

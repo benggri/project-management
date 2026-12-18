@@ -12,7 +12,7 @@ export function SectionNav({ myWork, work, warnings, members }: { myWork?: boole
       <ul className="flex gap-4 overflow-x-auto text-sm whitespace-nowrap">
         {links.map((l) => (
           <li key={l.href}>
-            <a href={l.href} className="rounded-sm px-1 py-0.5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring underline-offset-4 hover:text-foreground hover:underline">
+            <a href={l.href} className="rounded-sm px-1 py-0.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {l.label}
             </a>
           </li>

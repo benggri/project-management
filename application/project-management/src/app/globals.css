@@ -165,6 +165,7 @@
   pre,
   .font-mono {
     word-break: normal;
+    overflow-wrap: anywhere;
   }
   html {
     @apply font-sans;

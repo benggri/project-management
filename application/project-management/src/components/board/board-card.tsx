@@ -153,7 +153,7 @@ export function BoardCardView({
             변경 검토 중 #{card.review.id} ↗
           </a>
         ) : null}
-        <Link href={href} prefetch={false} aria-label={`${card.id} 상세`} className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Link href={href} prefetch={false} aria-label={`${card.id} 상세`} className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           상세
         </Link>
       </div>
