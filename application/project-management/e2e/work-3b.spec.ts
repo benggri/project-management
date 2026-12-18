@@ -161,3 +161,23 @@ test("broken run history is refused", async ({ page }) => {
   await page.reload();
   await expect(frontMatter(page, "x-pm-status")).toContainText("ready");
 });
+
+test("qa files bug from failed test", async ({ page }) => {
+  await loginAs(page, "frank");
+  await page.goto(TEST_001);
+  await page.getByRole("link", { name: "BUG 만들기" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "새 BUG" })).toBeVisible();
+  await expect(page.getByLabel("Story")).toHaveValue(/STORY-001-kakao\/story\.md$/);
+  await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 TEST: TEST-001/);
+  await shot(page, "63-bug-new");
+  await page.getByLabel("제목").fill("토큰 갱신 실패");
+  await page.getByLabel("레이어").selectOption({ label: "BE" });
+  await page.getByLabel("담당자").selectOption("dave");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("BUG-002을(를) 만들었습니다")).toBeVisible();
+  await shot(page, "64-bug-created");
+  await page.getByRole("link", { name: "BUG-002", exact: true }).click();
+  await expect(page).toHaveURL(/\/story\/STORY-001-kakao\/bug\/BUG-002(-|\.md)/);
+  await expect(frontMatter(page, "x-pm-tests")).toContainText("TEST-001");
+  await expect(frontMatter(page, "x-pm-status")).toContainText("open");
+});

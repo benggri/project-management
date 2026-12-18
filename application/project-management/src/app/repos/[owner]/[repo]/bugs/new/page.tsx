@@ -1,0 +1,43 @@
+import { Suspense } from "react";
+import { Button, Skeleton } from "@/components/shared/ui";
+import { BugForm } from "@/components/write/bug-form";
+import { DisabledReason } from "@/components/write/disabled-reason";
+import { loadBugForm } from "@/lib/write/bugs";
+import { loadRepoState } from "@/lib/write/context";
+import { withVcs } from "@/lib/with-vcs";
+import { createBugAction } from "./actions";
+
+async function NewBugContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ owner: string; repo: string }>;
+  searchParams: Promise<{ test?: string | string[] }>;
+}) {
+  const [{ owner, repo }, { test }] = await Promise.all([params, searchParams]);
+  const testPath = typeof test === "string" ? test : null;
+  const data = await withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, owner, repo);
+    return state ? loadBugForm(vcs, state, testPath) : null;
+  });
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-semibold">새 BUG</h1>
+      {data?.decision.allowed ? (
+        <BugForm owner={owner} repo={repo} data={data} action={createBugAction} />
+      ) : (
+        <DisabledReason decision={data?.decision ?? { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}>
+          <Button type="button">만들기</Button>
+        </DisabledReason>
+      )}
+    </>
+  );
+}
+
+export default function NewBugPage({ params, searchParams }: PageProps<"/repos/[owner]/[repo]/bugs/new">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
+      <NewBugContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}

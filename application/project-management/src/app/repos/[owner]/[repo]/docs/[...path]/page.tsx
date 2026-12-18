@@ -93,7 +93,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         : ({ allowed: false, reason: "준비(ready) 상태로 바꾼 뒤 기록하세요" } as const);
     const bug = can("bug.create", ctx);
     const bugLink = (
-      <Link href={bugFromTestHref(owner, repo, doc.path)} prefetch={false} className={buttonVariants({ variant: "outline" })}>
+      <Link href={bugFromTestHref(owner, repo, doc.path)} className={buttonVariants({ variant: "outline" })}>
         BUG 만들기
       </Link>
     );
