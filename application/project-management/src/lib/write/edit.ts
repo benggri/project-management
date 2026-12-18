@@ -44,6 +44,8 @@ export async function editDocument(
   const doc = state.docs.find((d) => d.path === input.path);
   if (!kind || !doc) return invalid("문서를 찾을 수 없습니다");
   // 작성자 예외는 "검토 중인 자기 REQ"에만: 열린 변경 요청이 새로 추가한 문서일 때.
+  // 변경 요청 없이 수정하면 기본 브랜치의 문서를 고친다. PR에만 있는 문서는 토큰을 받기 전에 거절한다.
+  if (!input.changeRequestId && doc.review?.isNew) return invalid("문서를 찾을 수 없습니다");
   const authorField = doc.fields["x-pm-author"];
   const underReview = doc.review?.isNew === true && doc.review.changeRequestId === input.changeRequestId;
   const author = underReview && typeof authorField === "string" ? authorField : undefined;
@@ -123,7 +125,7 @@ export async function editDocument(
       head: branch,
       base: repo.defaultBranch,
       title: `[${id}] ${title} 수정`,
-      body: [typeof issue === "string" ? `Refs ${issue}` : "", delegated ? serviceAuthorLine(viewer.login) : ""]
+      body: [typeof issue === "string" ? `Refs ${issue.replace(/\s+/g, " ").trim()}` : "", delegated ? serviceAuthorLine(viewer.login) : ""]
         .filter(Boolean)
         .join("\n\n"),
       labels: [label],
@@ -143,6 +145,6 @@ export async function editDocument(
       await discardBranch(vcs, ref, newBranch, repo.defaultBranch);
       links = [];
     }
-    return toWriteError(e, links);
+    return toWriteError(e, links, delegated);
   }
 }

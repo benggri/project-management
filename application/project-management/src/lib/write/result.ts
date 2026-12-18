@@ -91,8 +91,12 @@ export const forbidden = (message: string, links: ResultLink[] = []): WriteResul
 });
 
 // VcsAuthError와 알 수 없는 오류는 다시 던진다(세션 만료 처리·500).
-export function toWriteError(e: unknown, links: ResultLink[] = []): WriteResult {
-  if (e instanceof VcsAuthError) throw e;
+// 대리 경로의 VcsAuthError는 사용자 세션 만료가 아니라 서비스 토큰 문제다.
+export function toWriteError(e: unknown, links: ResultLink[] = [], delegated = false): WriteResult {
+  if (e instanceof VcsAuthError) {
+    if (delegated) return forbidden(SERVICE_TOKEN_MESSAGE, links);
+    throw e;
+  }
   if (e instanceof VcsConflictError) return { ok: false, code: "conflict", message: CONFLICT_MESSAGE, links };
   if (e instanceof VcsProtectedError) return { ok: false, code: "protected", message: PROTECTED_MESSAGE, links };
   if (e instanceof VcsMergeConflictError) {

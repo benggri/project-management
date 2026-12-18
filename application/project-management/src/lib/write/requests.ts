@@ -92,7 +92,7 @@ export async function createRequest(
       }
     }, { isConflict: (e) => e instanceof VcsConflictError, onRetry: () => used.push(path) });
   } catch (e) {
-    return toWriteError(e, created);
+    return toWriteError(e, created, delegated);
   }
 
   let prCreated = false;
@@ -122,7 +122,7 @@ export async function createRequest(
     await vcs.updateConversation(ref, issue.id, { body: withAuthor(`${issueBody}\nPR: ${pr.url}`) });
     return { ok: true, message: `${id} 요청을 등록했습니다`, links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
-    if (e instanceof VcsAuthError) throw e;
+    if (e instanceof VcsAuthError && !delegated) throw e;
     console.error(`createRequest partial failure for ${id}`, e);
     if (e instanceof VcsChangeRequestPartialError) {
       prCreated = true;
@@ -133,7 +133,8 @@ export async function createRequest(
       await discardBranch(vcs, ref, branch, repo.defaultBranch);
       created.shift();
     }
-    if (created.length === 0) return invalid(FAILED_MESSAGE(id));
+    if (created.length === 0) return e instanceof VcsAuthError ? forbidden(SERVICE_TOKEN_MESSAGE) : invalid(FAILED_MESSAGE(id));
+    if (e instanceof VcsAuthError) return forbidden(SERVICE_TOKEN_MESSAGE, created);
     return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
   }
 }

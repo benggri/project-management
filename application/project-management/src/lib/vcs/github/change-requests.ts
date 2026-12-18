@@ -60,7 +60,7 @@ async function toChangeRequest(token: string, repo: RepoRef, p: GhPull, appSlug?
     changedPaths: (files.data ?? []).map((f) => f.filename),
     addedPaths: (files.data ?? []).filter((f) => f.status === "added").map((f) => f.filename),
     fromFork: (p.head.repo?.full_name ?? null) !== (p.base.repo?.full_name ?? null),
-    byService: isServiceAuthor(p.user?.login ?? "", appSlug),
+    byService: isServiceAuthor(p.user?.login ?? "", appSlug, "rest"),
     mergeable: p.mergeable ?? null,
     createdAt: p.created_at,
     updatedAt: p.updated_at,

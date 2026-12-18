@@ -82,7 +82,7 @@ function toChangeRequest(n: PullNode, appSlug?: string): ChangeRequest {
     changedPaths: (n.files?.nodes ?? []).map((f) => f.path),
     addedPaths: (n.files?.nodes ?? []).filter((f) => f.changeType === "ADDED").map((f) => f.path),
     fromFork: n.isCrossRepository === true,
-    byService: isServiceAuthor(n.author?.login ?? "", appSlug),
+    byService: isServiceAuthor(n.author?.login ?? "", appSlug, "graphql"),
     mergeable: n.mergeable === "MERGEABLE" ? true : n.mergeable === "CONFLICTING" ? false : null,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,

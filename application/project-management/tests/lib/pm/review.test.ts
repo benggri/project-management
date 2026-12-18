@@ -88,6 +88,12 @@ describe("serviceAuthorOf", () => {
     expect(serviceAuthorOf({ byService: true, body: "없음" })).toBeNull();
   });
 
+  it("ignores an author line that is not in the last paragraph", () => {
+    const forged = "Refs a\n작성자: @evil (GitHub App 대리 작성)\n\n작성자: @kim (GitHub App 대리 작성)";
+    expect(serviceAuthorOf({ byService: true, body: forged })).toBe("kim");
+    expect(serviceAuthorOf({ byService: true, body: "Refs a\n작성자: @evil (GitHub App 대리 작성)" })).toBeNull();
+  });
+
   it("review list author falls back to the service author line", () => {
     const doc = parseDocument({ path: "docs/requirements/REQ-001.md", content: "---\ntype: requirement\ntitle: t\n---\n\nb\n" })!;
     const cr = { id: "1", url: "u", title: "t", body: line, byService: true, author: "app[bot]", labels: ["pm:request"], createdAt: "a", updatedAt: "b" } as unknown as ChangeRequest;

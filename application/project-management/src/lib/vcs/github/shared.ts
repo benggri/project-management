@@ -49,9 +49,10 @@ export const toRepoSummary = (r: GhRepo): RepoSummary => ({
   permission: toPermission(r.permissions),
 });
 
-export const isServiceAuthor = (login: string, slug?: string): boolean => {
+// REST는 항상 `slug[bot]`을 돌려주고, 맨 slug는 GraphQL의 Bot 작성자에서만 나온다.
+export const isServiceAuthor = (login: string, slug: string | undefined, source: "rest" | "graphql"): boolean => {
   if (!slug) return false;
   const l = login.toLowerCase();
   const s = slug.toLowerCase();
-  return l === s || l === `${s}[bot]`;
+  return l === `${s}[bot]` || (source === "graphql" && l === s);
 };

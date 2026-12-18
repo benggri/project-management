@@ -194,9 +194,9 @@ describe("author identity", () => {
     return (await createGithubClient(`t-bs-${login}-${opts?.mode}`, opts).getChangeRequest(repo, "5"))!.byService;
   };
 
-  it("byService true for slug and slug[bot], false otherwise and in oauth mode", async () => {
+  it("REST byService true only for slug[bot], false otherwise and in oauth mode", async () => {
     const app = { mode: "app", appSlug: "pm-app" } as const;
-    expect(await byService("pm-app", app)).toBe(true);
+    expect(await byService("pm-app", app)).toBe(false);
     expect(await byService("PM-App[bot]", app)).toBe(true);
     expect(await byService("kim", app)).toBe(false);
     expect(await byService("pm-app-evil", app)).toBe(false);

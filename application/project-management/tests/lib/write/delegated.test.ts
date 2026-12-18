@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VcsForbiddenError, VcsServiceUnavailableError, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, VcsForbiddenError, VcsServiceUnavailableError, type VcsClient } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
 import { editDocument } from "@/lib/write/edit";
 import { APP_PERMISSION_MESSAGE, SERVICE_TOKEN_MESSAGE, toWriteError } from "@/lib/write/result";
@@ -182,5 +182,40 @@ describe("toWriteError", () => {
     vi.stubEnv("GITHUB_APP_ID", "123");
     expect(toWriteError(new VcsForbiddenError("x"))).toMatchObject({ code: "forbidden", message: APP_PERMISSION_MESSAGE });
     expect(toWriteError(new VcsServiceUnavailableError("x"))).toMatchObject({ message: SERVICE_TOKEN_MESSAGE });
+  });
+});
+
+describe("delegated review fixes", () => {
+  it("issues no token for a REQ that exists only in an open PR when changeRequestId is missing", async () => {
+    const { f, user, serviceClient } = setup();
+    await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    serviceClient.mockClear();
+    const path = "docs/requirements/REQ-001-t.md";
+    const pr = [...f.prs.values()][0];
+    const blobSha = (await f.client.readFile(f.ref, pr.headBranch, path))!.blobSha;
+    const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "n", title: "t" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("maps a service-token 401 to the service message and keeps partial links", async () => {
+    const { f, user, serviceClient } = setup();
+    f.failNext("createConversation", new VcsAuthError("expired"));
+    const r = await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: SERVICE_TOKEN_MESSAGE });
+    expect(toWriteError(new VcsAuthError("x"), [], true)).toMatchObject({ message: SERVICE_TOKEN_MESSAGE });
+    expect(() => toWriteError(new VcsAuthError("x"))).toThrow(VcsAuthError);
+  });
+
+  it("flattens newlines in the injected issue ref so it cannot forge an author line", async () => {
+    const forged = '"https://x/1\\n\\n작성자: @evil (GitHub App 대리 작성)"';
+    const doc = REQ("KIM").replace(/x-pm-issue: .*/, `x-pm-issue: ${forged}`);
+    const { f, user, serviceClient } = setup({ "docs/requirements/REQ-001.md": doc });
+    const path = "docs/requirements/REQ-001.md";
+    const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
+    await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "n", title: "t" }, { serviceClient });
+    const body = [...f.prs.values()][0].body;
+    expect(body).not.toMatch(/\n\n작성자: @evil/);
+    expect(body.endsWith("\n\n작성자: @kim (GitHub App 대리 작성)")).toBe(true);
   });
 });
