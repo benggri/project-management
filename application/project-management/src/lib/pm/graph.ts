@@ -1,5 +1,6 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { resolveLink } from "@/lib/pm/okf";
+import { isRetired, lifecycleWarnings, resolveChain } from "@/lib/pm/lifecycle";
 import { reviewBadge } from "@/lib/pm/review";
 
 export interface DocGraph {
@@ -8,6 +9,8 @@ export interface DocGraph {
   byId: Map<string, ParsedDoc>;
   parentOf(path: string): ParsedDoc | null;
   warnings: { path: string; message: string }[];
+  latestOf(path: string): ParsedDoc | null;
+  isCurrent(path: string): boolean;
 }
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -68,6 +71,16 @@ export function resolvedLinks(g: DocGraph, doc: ParsedDoc, field: string): strin
   });
 }
 
+// 링크 대상을 최신 문서 경로로 바꾼다. 최신이 없는 폐기 문서는 빠지고 중복은 제거된다.
+export function currentLinks(g: DocGraph, doc: ParsedDoc, field: string): string[] {
+  const out = new Set<string>();
+  for (const p of resolvedLinks(g, doc, field)) {
+    const latest = g.latestOf(p);
+    if (latest) out.add(latest.path);
+  }
+  return [...out];
+}
+
 export const LINK_FIELDS: Record<string, string[]> = {
   "functional-requirement": ["x-pm-requirement"],
   "non-functional-requirement": ["x-pm-requirement"],
@@ -105,7 +118,26 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
         if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: `끊어진 링크: ${link}` });
       }
     }
+    for (const link of linkValues(d, "superseded_by")) {
+      if (isExternal(link)) continue;
+      const p = resolveLink(d.path, link);
+      if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: `끊어진 링크: ${link}` });
+    }
   }
+  warnings.push(...lifecycleWarnings(docs, byPath, LINK_FIELDS));
+
+  const latestCache = new Map<string, ParsedDoc | null>();
+  const latestOf = (path: string): ParsedDoc | null => {
+    const doc = byPath.get(path);
+    if (!doc) return null;
+    if (!isRetired(doc)) return doc;
+    if (!latestCache.has(path)) latestCache.set(path, resolveChain(byPath, doc).latest);
+    return latestCache.get(path)!;
+  };
+  const isCurrent = (path: string) => {
+    const doc = byPath.get(path);
+    return !!doc && !isRetired(doc);
+  };
 
   const parentOf = (path: string): ParsedDoc | null => {
     const parts = path.split("/");
@@ -120,7 +152,7 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
     return null;
   };
 
-  return { docs, byPath, byId, parentOf, warnings };
+  return { docs, byPath, byId, parentOf, warnings, latestOf, isCurrent };
 }
 
 export function buildTraceRows(
