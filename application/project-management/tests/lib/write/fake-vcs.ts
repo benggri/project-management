@@ -8,6 +8,7 @@ import {
   type CreatableOwner,
   type Permission,
   type RepoSummary,
+  type ServiceInstallation,
   type ReviewEntry,
   type VcsClient,
 } from "@/lib/vcs";
@@ -51,6 +52,10 @@ export interface FakeOptions {
   // 병합에 작성자가 아닌 사람의 승인 리뷰가 필요
   requireApproval?: boolean;
   owners?: CreatableOwner[];
+  // null이면 OAuth 모드(설치 개념 없음)
+  installations?: ServiceInstallation[] | null;
+  // 새 저장소가 App에 보이지 않는다(getRepository → null)
+  hideCreatedRepos?: boolean;
   // 새로 만든 저장소의 getBranchHead가 null을 이 횟수만큼 준 뒤 sha를 준다
   headAppearsAfter?: number;
 }
@@ -156,9 +161,10 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       return summary;
     },
     listRepositories: async () => [],
+    listInstallations: async () => opts.installations ?? null,
     getRepository: async (r) => {
       const created = createdOf(r);
-      if (created) return created.summary;
+      if (created) return opts.hideCreatedRepos ? null : created.summary;
       return {
         ...ref,
         fullName: "o/r",

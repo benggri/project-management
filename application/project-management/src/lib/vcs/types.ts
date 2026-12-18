@@ -119,6 +119,14 @@ export interface CreateRepositoryInput {
   private: boolean;
 }
 
+export interface ServiceInstallation {
+  id: string;
+  account: string;
+  accountKind: "user" | "org";
+  allRepositories: boolean;
+  settingsUrl: string;
+}
+
 export interface VcsClient {
   getViewer(): Promise<VcsUser>;
   // [본인, ...조직(login 오름차순)]
@@ -126,6 +134,8 @@ export interface VcsClient {
   // 기본 브랜치가 생기도록 초기 커밋 포함
   createRepository(input: CreateRepositoryInput): Promise<RepoSummary>;
   listRepositories(): Promise<RepoSummary[]>;
+  // 설치 개념이 없는 모드(OAuth)는 null
+  listInstallations(): Promise<ServiceInstallation[] | null>;
   // 404 → null
   getRepository(repo: RepoRef): Promise<RepoSummary | null>;
   // 403 → VcsForbiddenError

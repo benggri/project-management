@@ -50,6 +50,8 @@ export const REPO_PARTIAL_MESSAGE =
   "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요";
 export const SKELETON_CREATED_MESSAGE = "골격 초기화 PR을 만들었습니다";
 export const REPO_OWNER_NOT_FOUND_MESSAGE = "소유자를 찾을 수 없습니다";
+export const REPO_NO_APP_ACCESS_MESSAGE =
+  "저장소를 만들었지만 GitHub App이 이 저장소에 접근할 수 없습니다. App 설치 설정에서 이 저장소를 추가하세요.";
 export const REPO_CREATED_MESSAGE = "저장소를 만들었습니다";
 export const INVALID_REQUEST_MESSAGE = "잘못된 요청입니다";
 export const MEMBERS_EDIT_REFUSED = (reason: string) => `역할 파일을 앱에서 수정할 수 없습니다: ${reason}`;

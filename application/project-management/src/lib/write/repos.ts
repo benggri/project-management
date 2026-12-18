@@ -3,14 +3,18 @@ import {
   VcsAuthError,
   VcsConflictError,
   VcsForbiddenError,
+  installUrl,
+  type CreatableOwner,
   type CreateRepositoryInput,
   type RepoSummary,
+  type ServiceInstallation,
   type VcsClient,
 } from "@/lib/vcs";
 import { repoUrl } from "./context";
 import {
   REPO_CREATED_MESSAGE,
   REPO_NAME_MESSAGE,
+  REPO_NO_APP_ACCESS_MESSAGE,
   REPO_PARTIAL_MESSAGE,
   forbidden,
   invalid,
@@ -26,6 +30,17 @@ export function validateRepoName(name: string): string | null {
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// installations가 null이면 OAuth 모드(설치 개념 없음)라 그대로 둔다.
+export function creatableOwnersForMode(
+  owners: CreatableOwner[],
+  installations: ServiceInstallation[] | null,
+): { owners: CreatableOwner[]; hidden: number } {
+  if (!installations) return { owners, hidden: 0 };
+  const installed = new Set(installations.map((i) => i.account.toLowerCase()));
+  const kept = owners.filter((o) => installed.has(o.login.toLowerCase()));
+  return { owners: kept, hidden: owners.length - kept.length };
+}
 
 export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
@@ -49,6 +64,17 @@ export async function createRepositoryWithSkeleton(
     label: "저장소",
     url: repoUrl(ref),
   };
+
+  const installations = await vcs.listInstallations();
+  if (installations && !(await vcs.getRepository(ref))) {
+    const settingsUrl =
+      installations.find((i) => i.account.toLowerCase() === repo.owner.toLowerCase())?.settingsUrl ?? installUrl();
+    return {
+      ok: true,
+      message: REPO_NO_APP_ACCESS_MESSAGE,
+      links: [...(settingsUrl ? [{ label: "설치 설정 열기", url: settingsUrl }] : []), link],
+    };
+  }
 
   try {
     let head: string | null = null;

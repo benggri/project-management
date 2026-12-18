@@ -1,5 +1,7 @@
+import type { AuthMode } from "@/lib/env";
 import * as cr from "@/lib/vcs/github/change-requests";
 import { readDocs } from "@/lib/vcs/github/docs";
+import { listAppRepositories, listInstallations } from "@/lib/vcs/github/installations";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
 import { createRepository, listCreatableOwners } from "@/lib/vcs/github/repos";
@@ -24,7 +26,8 @@ interface GhCommit {
 const seg = encodeURIComponent;
 const repoPath = (r: RepoRef) => `/repos/${seg(r.owner)}/${seg(r.name)}`;
 
-export function createGithubClient(token: string): VcsClient {
+export function createGithubClient(token: string, opts: { mode?: AuthMode } = {}): VcsClient {
+  const app = opts.mode === "app";
   return {
     async getViewer(): Promise<VcsUser> {
       const { data } = await githubFetch<{ login: string; name: string | null; avatar_url: string }>(
@@ -36,6 +39,7 @@ export function createGithubClient(token: string): VcsClient {
     },
 
     async listRepositories() {
+      if (app) return listAppRepositories(token);
       const repos = await paginate<GhRepo>(
         token,
         "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member",
@@ -43,6 +47,8 @@ export function createGithubClient(token: string): VcsClient {
       );
       return repos.map(toRepoSummary);
     },
+
+    listInstallations: async () => (app ? listInstallations(token) : null),
 
     listCreatableOwners: () => listCreatableOwners(token),
     createRepository: (input) => createRepository(token, input),

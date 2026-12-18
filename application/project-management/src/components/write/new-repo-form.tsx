@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/ui";
+import { InstallLink } from "@/components/shared/install-link";
 import { WriteResultView } from "@/components/write/write-result";
 import type { CreatableOwner } from "@/lib/vcs";
 import type { WriteResult } from "@/lib/write/result";
@@ -14,9 +15,12 @@ function ownerLabel(o: CreatableOwner) {
 export function NewRepoForm({
   owners,
   action,
+  installUrl = null,
 }: {
   owners: CreatableOwner[];
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
+  // App 모드에서 설치 없는 계정을 후보에서 뺐을 때만 값이 있다.
+  installUrl?: string | null;
 }) {
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
@@ -88,6 +92,11 @@ export function NewRepoForm({
           공개
         </label>
       </fieldset>
+      {installUrl ? (
+        <p className="text-sm text-muted-foreground">
+          다른 계정·조직에 만들려면 먼저 그곳에 App을 설치하세요. <InstallLink href={installUrl} />
+        </p>
+      ) : null}
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>

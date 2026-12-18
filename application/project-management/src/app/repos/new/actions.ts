@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createRepositoryWithSkeleton } from "@/lib/write/repos";
+import { creatableOwnersForMode, createRepositoryWithSkeleton } from "@/lib/write/repos";
 import { invalid, REPO_OWNER_NOT_FOUND_MESSAGE, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
@@ -12,7 +12,8 @@ export async function createRepositoryAction(_prev: WriteResult | null, form: Fo
     return typeof v === "string" ? v : "";
   };
   const result = await withVcs(async (vcs) => {
-    const owner = (await vcs.listCreatableOwners()).find((o) => o.login === text("owner"));
+    const { owners } = creatableOwnersForMode(await vcs.listCreatableOwners(), await vcs.listInstallations());
+    const owner = owners.find((o) => o.login === text("owner"));
     if (!owner) return invalid(REPO_OWNER_NOT_FOUND_MESSAGE);
     return createRepositoryWithSkeleton(vcs, {
       owner,

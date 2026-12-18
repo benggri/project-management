@@ -25,6 +25,7 @@ function fake(
     listCreatableOwners: vi.fn(),
     createRepository: vi.fn(),
     listRepositories: vi.fn(),
+    listInstallations: vi.fn(),
     getRepository: vi.fn(async () => (permission ? repo(permission) : null)),
     listMembers: vi.fn(async () => [{ login: "kim", avatarUrl: "a", permission: "write" as const }]),
     readDocs: vi.fn(async () => ({ commitSha: "x", docs: snapshotDocs, truncated: false, changeRequests })),

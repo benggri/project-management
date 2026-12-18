@@ -6,7 +6,8 @@ const owners: CreatableOwner[] = [
   { login: "alice", kind: "user", admin: true },
   { login: "acme", kind: "org", admin: true },
 ];
-const vcs = { listCreatableOwners: vi.fn(async () => owners) };
+const installations = vi.fn<() => Promise<unknown[] | null>>(async () => null);
+const vcs = { listCreatableOwners: vi.fn(async () => owners), listInstallations: () => installations() };
 const create = vi.fn<(...a: unknown[]) => Promise<WriteResult>>();
 const redirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
@@ -14,7 +15,10 @@ const redirect = vi.fn((url: string) => {
 
 vi.mock("next/navigation", () => ({ redirect: (u: string) => redirect(u) }));
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn(vcs) }));
-vi.mock("@/lib/write/repos", () => ({ createRepositoryWithSkeleton: (...a: unknown[]) => create(...a) }));
+vi.mock("@/lib/write/repos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/write/repos")>()),
+  createRepositoryWithSkeleton: (...a: unknown[]) => create(...a),
+}));
 vi.mock("@/lib/write/revalidate", () => ({ revalidateRepoLayout: vi.fn(), wroteSomething: () => false }));
 
 import { createRepositoryAction } from "@/app/repos/new/actions";
@@ -27,12 +31,21 @@ function form(values: Record<string, string>) {
 
 beforeEach(() => {
   create.mockReset();
+  installations.mockReset();
+  installations.mockResolvedValue(null);
   redirect.mockClear();
 });
 
 describe("createRepositoryAction", () => {
   it("rejects an unknown owner without creating anything", async () => {
     const r = await createRepositoryAction(null, form({ owner: "mallory", name: "x" }));
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "소유자를 찾을 수 없습니다" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects owner without installation in app mode with REPO_OWNER_NOT_FOUND_MESSAGE", async () => {
+    installations.mockResolvedValue([{ id: "1", account: "ALICE", accountKind: "user", allRepositories: true, settingsUrl: "u" }]);
+    const r = await createRepositoryAction(null, form({ owner: "acme", name: "x" }));
     expect(r).toMatchObject({ ok: false, code: "invalid", message: "소유자를 찾을 수 없습니다" });
     expect(create).not.toHaveBeenCalled();
   });

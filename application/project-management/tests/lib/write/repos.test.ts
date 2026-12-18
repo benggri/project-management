@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { VcsConflictError, VcsForbiddenError, VcsProtectedError, type CreatableOwner } from "@/lib/vcs";
-import { createRepositoryWithSkeleton, validateRepoName } from "@/lib/write/repos";
+import { creatableOwnersForMode, createRepositoryWithSkeleton, validateRepoName } from "@/lib/write/repos";
+import { REPO_NO_APP_ACCESS_MESSAGE } from "@/lib/write/result";
 import { createFakeVcs } from "./fake-vcs";
 
 const owner: CreatableOwner = { login: "kim", kind: "user", admin: true };
@@ -93,5 +94,58 @@ describe("validateRepoName", () => {
     expect(validateRepoName(".")).not.toBeNull();
     expect(validateRepoName("a".repeat(100))).toBeNull();
     expect(validateRepoName("a".repeat(101))).not.toBeNull();
+  });
+});
+
+describe("creatableOwnersForMode", () => {
+  const owners: CreatableOwner[] = [
+    { login: "Kim", kind: "user", admin: true },
+    { login: "acme", kind: "org", admin: true },
+    { login: "zeta", kind: "org", admin: false },
+  ];
+  const install = (account: string) => ({
+    id: "1",
+    account,
+    accountKind: "user" as const,
+    allRepositories: true,
+    settingsUrl: "https://github.com/settings/installations/1",
+  });
+
+  it("keeps installed accounts only (case-insensitive); oauth passes through", () => {
+    expect(creatableOwnersForMode(owners, [install("kim"), install("ACME")])).toEqual({
+      owners: owners.slice(0, 2),
+      hidden: 1,
+    });
+    expect(creatableOwnersForMode(owners, null)).toEqual({ owners, hidden: 0 });
+  });
+});
+
+describe("createRepositoryWithSkeleton in app mode", () => {
+  it("reports no app access without skeleton when repo invisible", async () => {
+    const settingsUrl = "https://github.com/settings/installations/9";
+    const f = createFakeVcs({
+      hideCreatedRepos: true,
+      installations: [{ id: "9", account: "KIM", accountKind: "user", allRepositories: false, settingsUrl }],
+    });
+    const r = await createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} });
+    expect(r).toEqual({
+      ok: true,
+      message: REPO_NO_APP_ACCESS_MESSAGE,
+      links: [
+        { label: "설치 설정 열기", url: settingsUrl },
+        { label: "저장소", url: "https://github.com/kim/my-project" },
+      ],
+    });
+    expect(f.createdRepos[0].files.size).toBe(1);
+  });
+
+  it("still seeds the skeleton when the app can see the repo", async () => {
+    const f = createFakeVcs({
+      installations: [{ id: "9", account: "kim", accountKind: "user", allRepositories: true, settingsUrl: "u" }],
+    });
+    expect(await createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} })).toMatchObject({
+      ok: true,
+      redirectTo: "/repos/kim/my-project",
+    });
   });
 });
