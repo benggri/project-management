@@ -54,7 +54,7 @@ export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: str
             )}
             {list.more > 0 ? (
               <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
-                외 {list.more}건 더 보기
+                {list.more}건 더 보기
               </Link>
             ) : null}
           </section>

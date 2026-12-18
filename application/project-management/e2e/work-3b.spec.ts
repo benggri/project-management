@@ -263,7 +263,7 @@ test("my work per role", async ({ page }) => {
   await page.goto("/repos/acme/work");
   const progress = section().getByRole("region", { name: "내 REQ 진행" });
   await expect(progress.getByRole("link", { name: /REQ-001/ })).toBeVisible();
-  await expect(progress.getByText("accepted · 요구사항 3 · 작업 0/5 · 테스트 0/1 · 배포 있음")).toBeVisible();
+  await expect(progress.getByText("수락 · 요구사항 3 · 작업 0/5 · 테스트 0/1 · 배포 있음")).toBeVisible();
   await shot(page, "71-my-work-carol");
 
   await loginAs(page, "bob");

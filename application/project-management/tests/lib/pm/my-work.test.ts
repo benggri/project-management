@@ -75,7 +75,7 @@ describe("buildMyWork", () => {
     expect(list.title).toBe("내 REQ 진행");
     expect(list.items[0]).toMatchObject({
       id: "REQ-001",
-      meta: "accepted · 요구사항 1 · 작업 0/2 · 테스트 1/2",
+      meta: "수락 · 요구사항 1 · 작업 0/2 · 테스트 1/2",
     });
     expect(list.items).toHaveLength(2);
     expect(list.items[1]).toMatchObject({ href: "review", reviewId: "7" });
@@ -87,5 +87,25 @@ describe("buildMyWork", () => {
     const [list] = run("dave", ["developer"], [], files);
     expect(list.items).toHaveLength(MY_WORK_LIMIT);
     expect(list.more).toBe(8);
+  });
+
+  it("counts a task linked to two FRs of one REQ once", () => {
+    const files = {
+      ...base,
+      "docs/requirements/functional/FR-002-b.md": `---\ntype: functional-requirement\nx-pm-requirement: ${REQ}\n---\n`,
+      "docs/dev/TASK-001-a.md": `---\ntype: task\nx-pm-status: done\nx-pm-assignee: dave\nx-pm-requirements: [${FR}, /requirements/functional/FR-002-b.md]\n---\n`,
+    };
+    const [list] = run("carol", ["client"], [], files);
+    expect(list.items[0].meta).toBe("수락 · 요구사항 2 · 작업 1/2 · 테스트 1/2");
+  });
+
+  it("labels rejected REQ and appends release marker", () => {
+    const files = {
+      ...base,
+      "docs/requirements/REQ-001-a.md": "---\ntype: requirement\nx-pm-status: rejected\nx-pm-author: carol\n---\n",
+      "docs/release/RELEASE-1.md": `---\ntype: release\nx-pm-status: planned\nx-pm-requirements: [${FR}]\n---\n`,
+    };
+    const [list] = run("carol", ["client"], [], files);
+    expect(list.items[0].meta).toMatch(/^반려 · .* · 배포 있음$/);
   });
 });

@@ -1,9 +1,9 @@
-import { REVIEW_BADGE_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { compareIds } from "@/lib/pm/compare";
-import type { DocGraph, TraceRow } from "@/lib/pm/graph";
+import { resolvedLinks, type DocGraph, type TraceRow } from "@/lib/pm/graph";
 import type { Role } from "@/lib/pm/members";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ReviewRow } from "@/lib/pm/review";
+import { REVIEW_BADGE_TEXT, STATUS_TEXT, statusText } from "@/lib/pm/status-text";
 import { compareWorkStatus } from "@/lib/pm/work";
 
 export const MY_WORK_LIMIT = 10;
@@ -47,19 +47,21 @@ function cap(
   return [{ role, title, items: all.slice(0, MY_WORK_LIMIT), more: Math.max(0, all.length - MY_WORK_LIMIT), moreHref }];
 }
 
-function reqProgress(req: ParsedDoc, rows: TraceRow[]): string {
+function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string {
   const mine = rows.filter((r) => r.req?.path === req.path);
-  const sum = (pick: (r: TraceRow) => number) => mine.reduce((n, r) => n + pick(r), 0);
-  const label = statusLabel(req.status)?.label ?? req.status ?? "상태 없음";
-  const released = mine.some((r) => r.releases.length > 0);
+  const reqPaths = new Set(mine.map((r) => r.requirement.path));
+  // 한 문서가 같은 REQ의 FR/NFR 여러 개에 걸려 있어도 한 번만 센다.
+  const linked = (type: string) =>
+    graph.docs.filter((d) => d.type === type && resolvedLinks(graph, d, "x-pm-requirements").some((p) => reqPaths.has(p)));
+  const tasks = linked("task");
+  const tests = linked("test");
   return [
-    label,
-    `요구사항 ${mine.length}`,
-    `작업 ${sum((r) => r.tasks.done)}/${sum((r) => r.tasks.total)}`,
-    `테스트 ${sum((r) => r.tests.passed)}/${sum((r) => r.tests.total)}`,
-  ]
-    .join(" · ")
-    .concat(released ? " · 배포 있음" : "");
+    statusText(req.status) ?? req.status ?? STATUS_TEXT.none,
+    `요구사항 ${reqPaths.size}`,
+    `작업 ${tasks.filter((d) => d.status === "done").length}/${tasks.length}`,
+    `테스트 ${tests.filter((d) => d.status === "passed").length}/${tests.length}`,
+    ...(mine.some((r) => r.releases.length > 0) ? ["배포 있음"] : []),
+  ].join(" · ");
 }
 
 const reviewItem = (r: ReviewRow): MyWorkItem => ({
@@ -69,7 +71,7 @@ const reviewItem = (r: ReviewRow): MyWorkItem => ({
   status: null,
   href: "review",
   reviewId: r.changeRequestId,
-  meta: REVIEW_BADGE_LABEL[r.badge].label,
+  meta: REVIEW_BADGE_TEXT[r.badge],
 });
 
 export function buildMyWork(input: {
@@ -115,7 +117,7 @@ export function buildMyWork(input: {
     const pending = reviews
       .filter((r) => r.kind === "REQ" && r.author.toLowerCase() === me && !shown.has(r.docId))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    lists.push(...cap("client", "내 REQ 진행", "trace", [...reqs.map((d) => itemOf(d, reqProgress(d, rows))), ...pending.map(reviewItem)]));
+    lists.push(...cap("client", "내 REQ 진행", "trace", [...reqs.map((d) => itemOf(d, reqProgress(d, graph, rows))), ...pending.map(reviewItem)]));
   }
   return lists;
 }
