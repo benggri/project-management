@@ -86,12 +86,16 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
     );
   }
   const views = toTraceViews(result.rows);
-  const split = views.some((v) => v.splitReq) || result.unsplit.length > 0
-    ? await withVcs(async (vcs) => {
-        const state = await loadRepoState(vcs, owner, repo);
-        return state ? can("requirement.split", permissionContext(state)) : null;
-      })
-    : null;
+  const { split, breakdown } =
+    views.length > 0 || result.unsplit.length > 0
+      ? await withVcs(async (vcs) => {
+          const state = await loadRepoState(vcs, owner, repo);
+          return {
+            split: state ? can("requirement.split", permissionContext(state)) : null,
+            breakdown: state ? can("work.create", permissionContext(state)) : null,
+          };
+        })
+      : { split: null, breakdown: null };
   return (
     <div className="flex flex-col gap-6">
       <DirectBanner direct={result.ops.direct} />
@@ -112,7 +116,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         variant="alert"
       />
       <PipelineCards summary={result.summary} />
-      {split ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
+      {split && (views.some((v) => v.splitReq) || result.unsplit.length > 0) ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
       <DashboardSections
         views={views}
         repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
@@ -129,6 +133,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         }
         work={<WorkExplorer items={result.work} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} />}
         split={split}
+        breakdown={breakdown}
       />
       <Separator />
       <WarningsPanel

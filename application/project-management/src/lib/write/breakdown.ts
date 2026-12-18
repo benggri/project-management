@@ -1,5 +1,5 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
-import { planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
+import { NOT_APPROVED_MESSAGE, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
 import { parseMembers, type MemberEntry } from "@/lib/pm/members";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -11,7 +11,7 @@ import { commitOrPropose, lockReason } from "./direct";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
 const MAX_ATTEMPTS = 3;
-export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 수 있습니다";
+export { NOT_APPROVED_MESSAGE };
 
 export interface BreakdownData {
   start: { id: string; title: string; path: string };
@@ -46,11 +46,15 @@ async function loadCandidatePool(
   return { entries, collaborators };
 }
 
+export function breakdownDecision(state: RepoState, doc: ParsedDoc): Decision {
+  const decision = can("work.create", permissionContext(state));
+  return decision.allowed && !isApprovedMerged(doc) ? { allowed: false, reason: NOT_APPROVED_MESSAGE } : decision;
+}
+
 export async function loadBreakdown(vcs: VcsClient, state: RepoState, startId: string): Promise<BreakdownData | null> {
   const start = state.docs.find((d) => d.id === startId && isRequirement(d));
   if (!start) return null;
-  let decision = can("work.create", permissionContext(state));
-  if (decision.allowed && !isApprovedMerged(start)) decision = { allowed: false, reason: NOT_APPROVED_MESSAGE };
+  const decision = breakdownDecision(state, start);
   const epicPaths = new Set(state.docs.filter((d) => d.type === "epic").map((d) => d.path));
   const { entries, collaborators } = await loadCandidatePool(vcs, state);
   const task: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, "task", null) };

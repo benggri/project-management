@@ -1,0 +1,41 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { Button, Skeleton } from "@/components/shared/ui";
+import { BreakdownForm } from "@/components/write/breakdown-form";
+import { DisabledReason } from "@/components/write/disabled-reason";
+import { loadBreakdown } from "@/lib/write/breakdown";
+import { loadRepoState } from "@/lib/write/context";
+import { withVcs } from "@/lib/with-vcs";
+import { breakdownAction } from "./actions";
+
+async function BreakdownContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
+  const { owner, repo, id } = await params;
+  const data = await withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, owner, repo);
+    return state ? loadBreakdown(vcs, state, id) : null;
+  });
+  if (!data) notFound();
+
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-semibold">
+        분해: {data.start.id} {data.start.title}
+      </h1>
+      {data.decision.allowed ? (
+        <BreakdownForm owner={owner} repo={repo} data={data} action={breakdownAction} />
+      ) : (
+        <DisabledReason decision={data.decision}>
+          <Button type="button">만들기</Button>
+        </DisabledReason>
+      )}
+    </>
+  );
+}
+
+export default function BreakdownPage({ params }: PageProps<"/repos/[owner]/[repo]/requirements/[id]/breakdown">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-64" />}>
+      <BreakdownContent params={params} />
+    </Suspense>
+  );
+}

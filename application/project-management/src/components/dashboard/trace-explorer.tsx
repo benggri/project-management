@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/shared/ui";
 import { docHrefIn } from "@/lib/pm/detail";
+import { NOT_APPROVED_MESSAGE } from "@/lib/pm/breakdown";
 import type { Decision } from "@/lib/pm/permissions";
 import {
   EMPTY_FILTER,
@@ -47,7 +48,24 @@ const ROW_HEIGHT = 64;
 const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
   (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
-const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDef<TraceView>[] => [
+function BreakdownAction({ repoPath, view, decision }: { repoPath: string; view: TraceView; decision: Decision }) {
+  const reason = decision.allowed ? (view.approved && !view.review ? null : NOT_APPROVED_MESSAGE) : decision.reason;
+  if (!reason) {
+    return (
+      <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(view.id!)}/breakdown`} className="text-sm underline">
+        분해
+      </Link>
+    );
+  }
+  return (
+    <span className="text-sm text-muted-foreground" title={reason}>
+      <span aria-disabled="true">분해</span>
+      <span className="sr-only"> ({reason})</span>
+    </span>
+  );
+}
+
+const makeColumns = (repoPath: string, split: Decision | null, breakdown: Decision | null): DataGridColumnDef<TraceView>[] => [
   {
     id: "requirement",
     size: 280,
@@ -68,6 +86,12 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
         ) : (
           v.path
         )}
+        {v.id && breakdown ? (
+          <>
+            {" "}
+            <BreakdownAction repoPath={repoPath} view={v} decision={breakdown} />
+          </>
+        ) : null}
       </div>
     ),
   },
@@ -207,16 +231,18 @@ export function TraceExplorer({
   filter,
   onFilterChange,
   split = null,
+  breakdown = null,
 }: {
   views: TraceView[];
   repoPath: string;
   filter: TraceFilter;
   onFilterChange: (f: TraceFilter) => void;
   split?: Decision | null;
+  breakdown?: Decision | null;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
 
-  const columns = useMemo(() => makeColumns(repoPath, split), [repoPath, split]);
+  const columns = useMemo(() => makeColumns(repoPath, split, breakdown), [repoPath, split, breakdown]);
   const shown = useMemo(() => filterTraces(views, filter), [views, filter]);
   const active = isFilterActive(filter);
   const reset = () => onFilterChange(EMPTY_FILTER);

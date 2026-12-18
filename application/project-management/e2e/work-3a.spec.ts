@@ -55,3 +55,78 @@ test("dashboard work table links to detail", async ({ page }) => {
   await page.locator("#work").getByRole("link", { name: "TASK-002" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-002");
 });
+
+const BREAKDOWN = "/repos/acme/work/requirements/FR-001/breakdown";
+
+test("bob breaks down FR-001 into new story with task and ops", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto(FR_001);
+  await page.getByRole("link", { name: "분해" }).click();
+  await page.waitForURL("**/requirements/FR-001/breakdown");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("분해: FR-001");
+
+  await page.getByRole("combobox", { name: "Epic 선택" }).selectOption({ label: "EPIC-001 인증" });
+  await page.getByRole("radio", { name: "Story 새로" }).check();
+  await page.getByRole("textbox", { name: "Story 제목" }).fill("네이버 준비");
+
+  await page.getByRole("button", { name: "작업 추가" }).click();
+  await page.getByRole("textbox", { name: "작업 1 제목" }).fill("토큰 갱신");
+  await page.getByRole("combobox", { name: "작업 1 레이어" }).selectOption({ label: "BE" });
+  await page.getByRole("combobox", { name: "작업 1 담당자" }).selectOption({ label: "dave" });
+  await page.getByRole("combobox", { name: "작업 1 레이어" }).selectOption({ label: "FE" });
+  await expect(page.getByRole("combobox", { name: "작업 1 담당자" })).toHaveValue("dave");
+  await page.getByRole("combobox", { name: "작업 1 레이어" }).selectOption({ label: "DB" });
+  await expect(page.getByRole("combobox", { name: "작업 1 담당자" }).locator("option")).toHaveText(["담당자 없음"]);
+  await page.getByRole("combobox", { name: "작업 1 레이어" }).selectOption({ label: "BE" });
+  await page.getByRole("combobox", { name: "작업 1 담당자" }).selectOption({ label: "dave" });
+
+  await page.getByRole("button", { name: "작업 추가" }).click();
+  await page.getByRole("combobox", { name: "작업 2 유형" }).selectOption({ label: "OPS" });
+  await expect(page.getByRole("combobox", { name: "작업 2 레이어" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "작업 2 제목" }).fill("개발자 센터 등록");
+  await page.getByRole("combobox", { name: "작업 2 담당자" }).selectOption({ label: "bob" });
+
+  await page.getByRole("combobox", { name: "요구사항 추가" }).selectOption({ label: "NFR-001 응답 시간" });
+  await expect(page.getByRole("button", { name: "FR-001 제거", exact: true })).toHaveCount(0);
+  await shot(page, "48-breakdown-form");
+
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("문서 3건을 만들었습니다")).toBeVisible();
+  const result = page.getByRole("status");
+  for (const id of ["STORY-002", "TASK-006", "OPS-002"]) await expect(result.getByRole("link", { name: id })).toBeVisible();
+  await shot(page, "49-breakdown-result");
+
+  await result.getByRole("link", { name: "TASK-006" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-006");
+  await expect(page.getByRole("navigation", { name: "계층 경로" })).toHaveText(/EPIC-001 인증\s*▸\s*STORY-002 네이버 준비\s*▸/);
+  await expect(page.getByRole("row", { name: /x-pm-assignee/ })).toContainText("dave");
+  const reqs = page.getByRole("row", { name: /x-pm-requirements/ });
+  await expect(reqs).toContainText("FR-001");
+  await expect(reqs).toContainText("NFR-001");
+});
+
+test("breakdown disabled for in-review FR and non-manager", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto("/repos/acme/work");
+  const row = page.locator("#trace").getByRole("row", { name: /FR-002/ });
+  await expect(row).toContainText("승인된 요구사항에서만 분해할 수 있습니다");
+  await expect(row.getByRole("link", { name: "분해" })).toHaveCount(0);
+  await expect(page.locator("#trace").getByRole("row", { name: /(?<![A-Z])FR-001/ }).getByRole("link", { name: "분해" })).toBeVisible();
+
+  await mockControl("viewer", { login: "dave" });
+  await page.goto("/repos/acme/work");
+  await expect(page.locator("#trace").getByRole("row", { name: /(?<![A-Z])FR-001/ })).toContainText("manager 역할이 필요합니다");
+  await page.goto(FR_001);
+  await expect(page.getByRole("button", { name: "분해" })).toBeDisabled();
+  await expect(page.getByText("manager 역할이 필요합니다")).toBeVisible();
+});
+
+test("breakdown validation keeps input", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto(BREAKDOWN);
+  await page.getByRole("button", { name: "작업 추가" }).click();
+  await page.getByRole("textbox", { name: "작업 1 제목" }).fill("남아야 하는 제목");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "작업은 Story" })).toContainText("작업은 Story가 있어야 합니다");
+  await expect(page.getByRole("textbox", { name: "작업 1 제목" })).toHaveValue("남아야 하는 제목");
+});

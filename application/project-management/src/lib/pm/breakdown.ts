@@ -2,6 +2,7 @@ import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { createDocument } from "@/lib/pm/okf-write";
 
 export const MAX_BREAKDOWN_ITEMS = 20;
+export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 수 있습니다";
 
 export interface BreakdownItem {
   type: "task" | "ops-task";
