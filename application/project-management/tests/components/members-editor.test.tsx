@@ -57,9 +57,13 @@ describe("setRole", () => {
     ]);
   });
 
-  it("clears layers only when developer is unchecked", () => {
-    const dev = existing({ roles: ["developer"], layers: ["bff"] });
+  it("preserves layers when developer is unchecked", () => {
+    const origin = { login: "bob", roles: ["developer" as const], unknownRoles: [], layers: ["bff"] };
+    const dev = existing({ roles: ["developer"], layers: ["bff"], origin });
     expect(setRole(dev, "qa", true).layers).toEqual(["bff"]);
-    expect(setRole(dev, "developer", false).layers).toEqual([]);
+    const off = setRole(dev, "developer", false);
+    expect(off.layers).toEqual(["bff"]);
+    expect(toEdits([off])).toEqual([{ op: "update", login: "bob", roles: [], layers: ["bff"] }]);
   });
 });
+

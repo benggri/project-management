@@ -1,10 +1,9 @@
 import { can } from "@/lib/pm/permissions";
-import { SKELETON_PATHS, skeletonFiles } from "@/lib/pm/skeleton";
+import { NO_FIRST_COMMIT_REASON, SKELETON_PATHS, skeletonFiles } from "@/lib/pm/skeleton";
 import { VcsAuthError, VcsChangeRequestPartialError, type VcsClient } from "@/lib/vcs";
 import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
 import {
   MEMBERS_BROKEN_MESSAGE,
-  NO_FIRST_COMMIT_MESSAGE,
   SKELETON_COMPLETE_MESSAGE,
   SKELETON_CREATED_MESSAGE,
   SKELETON_OPEN_MESSAGE,
@@ -32,8 +31,9 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
   let branch = "";
   try {
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-    if (!head) return invalid(NO_FIRST_COMMIT_MESSAGE);
+    if (!head) return invalid(NO_FIRST_COMMIT_REASON);
     if (state.skeleton.membersBroken) return invalid(MEMBERS_BROKEN_MESSAGE);
+    if (!state.skeleton.offer) return invalid(SKELETON_COMPLETE_MESSAGE);
     const existingPaths = [...state.allDocPaths];
     for (const path of SKELETON_PATHS.slice(2)) {
       if (await vcs.readFile(ref, repo.defaultBranch, path)) existingPaths.push(path);

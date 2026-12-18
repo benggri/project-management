@@ -3,6 +3,7 @@ import { parseMembers, ROLES, type Role } from "@/lib/pm/members";
 import { parseDocument } from "@/lib/pm/okf";
 import { FrontMatterError, splitFrontMatter } from "@/lib/pm/okf-write";
 
+export const MEMBERS_UNPARSABLE_MESSAGE = "수정 결과를 해석할 수 없어 저장하지 않습니다";
 export const LAYERS = ["frontend", "bff", "backend", "db", "infra"] as const;
 
 export interface EditorRow {
@@ -62,7 +63,8 @@ const trimBack = (s: string, i: number) => {
   return i;
 };
 const splice = (s: string, a: number, b: number, t: string) => s.slice(0, a) + t + s.slice(b);
-const fmt = (v: string) => stringify(v).trimEnd();
+// flow 목록 안에서도 한 값으로 남도록, 구분자·따옴표·공백·개행이 있으면 JSON 방식 큰따옴표로 쓴다.
+const fmt = (v: string) => (/[,[\]{}#:"'\s]/.test(v) ? JSON.stringify(v) : stringify(v).trimEnd());
 const isStr = (n: unknown): n is Scalar<string> => isScalar(n) && typeof n.value === "string";
 
 function insertLinesAfter(s: string, endOfLine: number, lines: string[], eol: string): string {
@@ -254,7 +256,8 @@ export function validateMemberEdits(before: string, after: string, edits: Member
   if (after === before) return "변경 사항이 없습니다";
   if (edits.some((e) => e.op !== "remove" && !e.roles.some(isRole))) return "역할을 하나 이상 고르거나 행을 삭제하세요";
   const parsed = parseDocument({ path: "docs/members.md", content: after });
-  if (!parseMembers(parsed ?? undefined).entries.some((e) => e.roles.includes("owner"))) {
+  if (!parsed) return MEMBERS_UNPARSABLE_MESSAGE;
+  if (!parseMembers(parsed).entries.some((e) => e.roles.includes("owner"))) {
     return "owner가 한 명 이상 있어야 합니다";
   }
   return null;

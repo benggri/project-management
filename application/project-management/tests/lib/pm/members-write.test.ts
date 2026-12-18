@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FrontMatterError } from "@/lib/pm/okf-write";
 import { parseDocument } from "@/lib/pm/okf";
 import { parseMembers } from "@/lib/pm/members";
-import { applyMemberEdits, type MemberEdit, readEditorRows, validateMemberEdits } from "@/lib/pm/members-write";
+import { applyMemberEdits, MEMBERS_UNPARSABLE_MESSAGE, type MemberEdit, readEditorRows, validateMemberEdits } from "@/lib/pm/members-write";
 
 const FIXTURE =
   "---\ntype: members\n# 역할 목록\nx-owner-note: keep\nx-pm-members:\n  - login: Alice  # 대표\n    roles: [owner, ownr]\n    x-note: 창업자\n  - login: dave\n    roles:\n      - developer\n    layers: [frontend, mobile]\n  - 42\n---\n# 멤버\r\n본문\r\n";
@@ -122,7 +122,32 @@ describe("applyMemberEdits", () => {
   });
 });
 
+describe("flow-safe scalars", () => {
+  const src = "---\ntype: members\nx-pm-members:\n  - login: a\n    roles: [owner]\n    layers: [db]\n---\n";
+  it("keeps one flow item for values with separators or brackets", () => {
+    const out = applyMemberEdits(src, [{ op: "update", login: "a", roles: ["owner"], layers: ["db", "a, b", "c]", "d #e", "f: g"] }]);
+    expect(readEditorRows(out)[0].layers).toEqual(["db", "a, b", "c]", "d #e", "f: g"]);
+    expect(out).toContain('layers: [db, "a, b", "c]", "d #e", "f: g"]');
+  });
+  it("keeps newline and quote values as a single scalar", () => {
+    const out = applyMemberEdits(src, [{ op: "update", login: "a", roles: ["owner"], layers: ['x\ny', 'q"r', "it's"] }]);
+    expect(readEditorRows(out)[0].layers).toEqual(['x\ny', 'q"r', "it's"]);
+  });
+  it("quotes weird logins and layers of an added member", () => {
+    const out = applyMemberEdits(src, [{ op: "add", login: "n,m]", roles: ["qa"], layers: ["a, b"] }]);
+    expect(readEditorRows(out).at(-1)).toEqual({ login: "n,m]", roles: ["qa"], unknownRoles: [], layers: ["a, b"] });
+  });
+  it("leaves plain values unquoted", () => {
+    const out = applyMemberEdits(src, [{ op: "update", login: "a", roles: ["owner"], layers: ["db", "infra"] }]);
+    expect(out).toContain("layers: [db, infra]");
+  });
+});
+
 describe("validateMemberEdits", () => {
+  it("reports an unparsable result instead of a missing owner", () => {
+    const edits: MemberEdit[] = [{ op: "remove", login: "dave" }];
+    expect(validateMemberEdits(FIXTURE, "no front matter", edits)).toBe(MEMBERS_UNPARSABLE_MESSAGE);
+  });
   it("rejects no-op", () => {
     expect(validateMemberEdits(FIXTURE, FIXTURE, [])).toBe("변경 사항이 없습니다");
   });

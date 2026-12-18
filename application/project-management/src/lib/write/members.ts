@@ -1,3 +1,4 @@
+import { FrontMatterError } from "@/lib/pm/okf-write";
 import { can } from "@/lib/pm/permissions";
 import { reconcileMembers, type MemberState } from "@/lib/pm/members";
 import {
@@ -18,6 +19,8 @@ import {
 import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
 import {
   CONFLICT_MESSAGE,
+  INVALID_REQUEST_MESSAGE,
+  MEMBERS_EDIT_REFUSED,
   MEMBERS_PARTIAL_MESSAGE,
   MEMBERS_PR_CREATED_MESSAGE,
   forbidden,
@@ -123,7 +126,37 @@ export async function editMembers(
         links: [],
       };
     }
-    const after = applyMemberEdits(file.content, input.edits);
+    let rows: EditorRow[];
+    try {
+      rows = readEditorRows(file.content);
+    } catch (e) {
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.message));
+      throw e;
+    }
+    const roster = new Set(rows.map((r) => lower(r.login)));
+    const adds = input.edits.filter((e) => e.op === "add");
+    if (adds.length) {
+      let collaborators: string[] = [];
+      try {
+        collaborators = (await vcs.listMembers(ref)).map((c) => lower(c.login));
+      } catch (e) {
+        if (!(e instanceof VcsForbiddenError)) throw e;
+      }
+      if (adds.some((e) => !collaborators.includes(lower(e.login)) || roster.has(lower(e.login)))) {
+        return invalid(INVALID_REQUEST_MESSAGE);
+      }
+    }
+    const knownLayers = new Set<string>([...LAYERS, ...rows.flatMap((r) => r.layers)]);
+    if (input.edits.some((e) => e.op !== "remove" && e.layers.some((l) => !knownLayers.has(l)))) {
+      return invalid(INVALID_REQUEST_MESSAGE);
+    }
+    let after: string;
+    try {
+      after = applyMemberEdits(file.content, input.edits);
+    } catch (e) {
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.message));
+      throw e;
+    }
     const violation = validateMemberEdits(file.content, after, input.edits);
     if (violation) return invalid(violation);
     const files = [{ path, content: after, baseBlobSha: file.blobSha }];

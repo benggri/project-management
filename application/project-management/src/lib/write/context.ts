@@ -129,8 +129,10 @@ export function branchName(id: string): string {
   return `pm/${id.toLowerCase()}-${rand}`;
 }
 
+export const repoUrl = (ref: RepoRef) => `https://github.com/${ref.owner}/${ref.name}`;
+
 export function branchLink(ref: RepoRef, branch: string): ResultLink {
-  return { label: "브랜치", url: `https://github.com/${ref.owner}/${ref.name}/tree/${branch}` };
+  return { label: "브랜치", url: `${repoUrl(ref)}/tree/${branch}` };
 }
 
 export const reviewPath = (ref: RepoRef, id: string) => `/repos/${ref.owner}/${ref.name}/reviews/${id}`;

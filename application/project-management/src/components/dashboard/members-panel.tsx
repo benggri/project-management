@@ -55,13 +55,23 @@ function MembersHeader({
           )}
         </DisabledReason>
       </div>
-      {pendingMembers.map((c) => (
-        <p key={c.id} className="text-sm">
-          <a href={c.url} target="_blank" rel="noreferrer" className="underline">
-            역할 변경 PR #{c.id} 대기 중(작성자 {c.author}) ↗
+      {pendingMembers[0] ? (
+        <p className="text-sm">
+          <a href={pendingMembers[0].url} target="_blank" rel="noreferrer" className="underline">
+            역할 변경 PR #{pendingMembers[0].id} 대기 중(작성자 {pendingMembers[0].author}) ↗
           </a>
         </p>
-      ))}
+      ) : null}
+      {pendingMembers.length > 1 ? (
+        <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+          <span>다른 대기 중 PR</span>
+          {pendingMembers.slice(1).map((c) => (
+            <a key={c.id} href={c.url} target="_blank" rel="noreferrer" className="underline">
+              #{c.id} ↗
+            </a>
+          ))}
+        </p>
+      ) : null}
     </>
   );
 }

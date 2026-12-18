@@ -7,6 +7,7 @@ import {
   type RepoSummary,
   type VcsClient,
 } from "@/lib/vcs";
+import { repoUrl } from "./context";
 import {
   REPO_CREATED_MESSAGE,
   REPO_NAME_MESSAGE,
@@ -46,7 +47,7 @@ export async function createRepositoryWithSkeleton(
   const ref = { owner: repo.owner, name: repo.name };
   const link = {
     label: "저장소",
-    url: `https://github.com/${repo.fullName}`,
+    url: repoUrl(ref),
   };
 
   try {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsProtectedError } from "@/lib/vcs";
 import { SKELETON_PATHS } from "@/lib/pm/skeleton";
+import { SKELETON_COMPLETE_MESSAGE } from "@/lib/write/result";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -33,6 +34,18 @@ describe("initSkeleton", () => {
       files: { path: string }[];
     };
     expect(commit.files.map((x) => x.path)).toEqual(["docs/index.md", ...SKELETON_PATHS.slice(2)]);
+  });
+
+  it("refuses a crafted call when the skeleton offer is not open", async () => {
+    const f = createFakeVcs({
+      files: { "docs/members.md": membersFile({ kim: ["owner"] }), "docs/index.md": INDEX },
+    });
+    const state = (await f.state())!;
+    expect(state.skeleton.offer).toBe(false);
+    const r = await initSkeleton(f.client, state);
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: SKELETON_COMPLETE_MESSAGE });
+    expect(f.prs.size).toBe(0);
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
   it("does not re-add .gitkeep files that exist", async () => {

@@ -49,8 +49,8 @@ export function toEdits(rows: GridRow[]): MemberEdit[] {
 
 export function setRole(r: GridRow, role: Role, on: boolean): GridRow {
   const roles = ROLES.filter((k) => (k === role ? on : r.roles.includes(k)));
-  // 레이어는 developer를 끌 때만 비운다. 다른 역할 토글은 레이어를 건드리지 않는다.
-  return { ...r, roles, layers: role === "developer" && !on ? [] : r.layers };
+  // developer를 꺼도 레이어는 그대로 둔다(데이터 보존).
+  return { ...r, roles };
 }
 
 const initialRows = (data: MembersEditorData): GridRow[] =>

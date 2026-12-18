@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MemberEdit } from "@/lib/pm/members-write";
-import { VcsAuthError, VcsProtectedError } from "@/lib/vcs";
+import { VcsAuthError, VcsForbiddenError, VcsProtectedError } from "@/lib/vcs";
 import { editMembers, loadMembersEditor } from "@/lib/write/members";
-import { CONFLICT_MESSAGE } from "@/lib/write/result";
+import { CONFLICT_MESSAGE, INVALID_REQUEST_MESSAGE, MEMBERS_EDIT_REFUSED } from "@/lib/write/result";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const MEMBERS = membersFile({ kim: ["owner"], bob: ["developer"] });
@@ -122,6 +122,7 @@ describe("editMembers", () => {
   it("maps unparsable front-matter to an invalid result", async () => {
     const flow = "---\ntype: members\nx-pm-members: [{login: kim, roles: [owner]}]\n---\n";
     const f = createFakeVcs({ files: { "docs/members.md": flow } });
+    f.client.listMembers = async () => [{ login: "bob", avatarUrl: "", permission: "write" }];
     const state = (await f.state())!;
     const r = await editMembers(
       f.client,
@@ -131,7 +132,68 @@ describe("editMembers", () => {
         edits: [{ op: "add", login: "bob", roles: ["qa"], layers: [] }],
       },
     );
-    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: MEMBERS_EDIT_REFUSED("flow 형식 x-pm-members는 편집할 수 없습니다") });
+  });
+
+  describe("server-side validation", () => {
+    const collaborators = async (f: ReturnType<typeof setup>) => {
+      f.client.listMembers = async () => [
+        { login: "kim", avatarUrl: "", permission: "admin" },
+        { login: "bob", avatarUrl: "", permission: "write" },
+        { login: "zed", avatarUrl: "", permission: "write" },
+      ];
+    };
+    const run = async (f: ReturnType<typeof setup>, edits: MemberEdit[]) =>
+      editMembers(f.client, (await f.state())!, { baseBlobSha: await blob(f), edits });
+
+    it("accepts adding a collaborator who is not on the roster", async () => {
+      const f = setup();
+      await collaborators(f);
+      const r = await run(f, [{ op: "add", login: "zed", roles: ["qa"], layers: [] }]);
+      expect(r.ok).toBe(true);
+    });
+
+    it("rejects adding a login that is not a collaborator", async () => {
+      const f = setup();
+      await collaborators(f);
+      const r = await run(f, [{ op: "add", login: "mallory", roles: ["qa"], layers: [] }]);
+      expect(r).toMatchObject({ ok: false, code: "invalid", message: INVALID_REQUEST_MESSAGE });
+      expect(f.prs.size).toBe(0);
+    });
+
+    it("rejects adding a login already on the roster", async () => {
+      const f = setup();
+      await collaborators(f);
+      const r = await run(f, [{ op: "add", login: "BOB", roles: ["qa"], layers: [] }]);
+      expect(r).toMatchObject({ ok: false, code: "invalid", message: INVALID_REQUEST_MESSAGE });
+    });
+
+    it("rejects adds when collaborators cannot be listed", async () => {
+      const f = setup();
+      f.client.listMembers = async () => {
+        throw new VcsForbiddenError("no");
+      };
+      const r = await run(f, [{ op: "add", login: "zed", roles: ["qa"], layers: [] }]);
+      expect(r).toMatchObject({ ok: false, code: "invalid", message: INVALID_REQUEST_MESSAGE });
+    });
+
+    it("rejects layer values outside the known set", async () => {
+      const f = setup();
+      const r = await run(f, [{ op: "update", login: "bob", roles: ["developer"], layers: ["evil"] }]);
+      expect(r).toMatchObject({ ok: false, code: "invalid", message: INVALID_REQUEST_MESSAGE });
+      expect(f.prs.size).toBe(0);
+    });
+
+    it("allows layers that already exist in the file", async () => {
+      const f = createFakeVcs({
+        files: {
+          "docs/members.md":
+            "---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [owner]\n  - login: bob\n    roles: [developer]\n    layers: [mobile]\n---\n",
+        },
+      });
+      const r = await run(f, [{ op: "update", login: "kim", roles: ["owner", "developer"], layers: ["mobile", "db"] }]);
+      expect(r.ok).toBe(true);
+    });
   });
 });
 

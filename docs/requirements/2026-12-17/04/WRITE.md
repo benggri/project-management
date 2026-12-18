@@ -315,7 +315,7 @@ INIT §2.1 매트릭스를 그대로 따른다. 이 계획에서 쓰는 행만 �
   - **[제안]** 편집기 행 = 현재 명단 항목 전부(접근 불가 포함). 명단에 없는 협업자는 행이 아니라 "추가" 선택 상자에만 나온다. 객체가 아니거나 login이 없는 깨진 항목은 편집기에 보이지 않고 그대로 보존된다.
 - **[사용자-수정 2026-12-18]** 레이어 값 목록: INIT 136행의 고정 목록 `frontend | bff | backend | db | infra`. (INIT 43행의 `fe/bff/be`는 예시 표기로 보고 136행을 따른다.) 기존 파일에 목록 밖 값이 있으면 그 값도 선택지로 보여주고 보존한다.
 - **[사용자-수정 2026-12-18]** 편집기 화면은 §6.6. 충돌 처리는 §4.3과 같다(편집 시작 시 `members.md` blob SHA를 보내고, 다르면 저장하지 않고 [다시 불러오기], 표의 편집 상태는 유지).
-- 열린 `pm:members` PR은 멤버 섹션 제목 아래 "역할 변경 PR #n 대기 중(작성자 X) ↗"으로 보여준다(§5.12). 역할은 병합 전까지 기본 브랜치 기준이다(2a와 같음).
+- 열린 `pm:members` PR은 멤버 섹션 제목 아래 "역할 변경 PR #n 대기 중(작성자 X) ↗"으로 보여준다(§5.12). 역할은 병합 전까지 기본 브랜치 기준이다(2a와 같음). PR이 여러 개면 가장 오래된 것만 위 문구로 보여주고 나머지는 "다른 대기 중 PR #id ↗" 링크로만 나열한다.
 
 ### 5.11 문서 ID 채번 (hand-off §5-1) **[제안]**
 
@@ -499,7 +499,7 @@ REQ-012 소셜 로그인                       ○검토 중   PR ↗  Issue ↗
 - **생성 직후 재시도**: 기본 브랜치 head 조회를 1000ms × 최대 5회 재시도(`src/lib/write/repos.ts`). 생성 후 실패하면 partial 결과로 저장소 링크와 앱 내 대시보드 링크를 함께 보여준다.
 - **`index.md`**: `okf_version: "0.3"`(`src/lib/pm/skeleton.ts`). 골격은 `index.md`·`members.md`와 `.gitkeep` 5개(`SKELETON_PATHS` 7개 경로).
 - **빈 저장소 `pm:init`**: 커밋이 하나라도 있으면 읽기·제안 가능. 커밋이 없는 저장소는 버튼을 비활성화하고 첫 커밋 필요 사유를 표시(`skeletonDecision`).
-- **멤버 편집**: 편집 함수는 `lib/pm/members-write.ts`. `members.md`의 YAML 노드를 텍스트 스플라이싱으로 제자리 수정(주석·알 수 없는 키 보존). 주석이 있는 flow 목록이나 flow 항목에 키 추가는 `FrontMatterError`로 거부(따옴표 안의 `#`가 있는 flow 목록도 거부). 검증 순서: 중복 추가 → 변경 없음 → 역할 0개 → owner 없음. 열린 `pm:members` PR이 있으면 가장 오래된 PR의 브랜치에 이어서 커밋.
+- **멤버 편집**: 편집 함수는 `lib/pm/members-write.ts`. `members.md`의 YAML 노드를 텍스트 스플라이싱으로 제자리 수정(주석·알 수 없는 키 보존). 주석이 있는 flow 목록이나 flow 항목에 키 추가는 `FrontMatterError`로 거부(따옴표 안의 `#`가 있는 flow 목록도 거부). flow 목록 값은 구분자·따옴표·공백이 있으면 큰따옴표 스칼라로 쓴다. 거부 사유(`FrontMatterError`)는 "역할 파일을 앱에서 수정할 수 없습니다: …"로 그대로 보여준다. 서버는 추가 login이 collaborators에 있고 명단에 없는지, 레이어 값이 고정 목록 또는 파일에 이미 있는 값인지 다시 확인한다(아니면 "잘못된 요청입니다"). 검증 순서: 중복 추가 → 변경 없음 → 역할 0개 → 결과 해석 불가 → owner 없음. `initSkeleton`은 서버에서도 `skeleton.offer`가 열려 있을 때만 PR을 만든다. 열린 `pm:members` PR이 있으면 가장 오래된 PR의 브랜치에 이어서 커밋.
 - **운영 PR 제외**: `pm:init`/`pm:members`/`pm:direct` PR은 검토 목록과 사이드바 개수에서 제외.
 - **링크 라벨**: `WriteResult` 링크 라벨에는 ↗를 넣지 않고 뷰가 외부 링크에만 붙인다. `/`로 시작하는 내부 링크는 `next/link`.
 - **기타**: 성공/부분 성공 문구는 2a 어조로 자체 작성. `역할 편집`은 `role=link`인 일반 Link. Server Action 시그니처는 `(_prev, form)`이며 owner/repo는 hidden input. `DirectBanner`는 `role=status`.
