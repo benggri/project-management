@@ -5,12 +5,13 @@ import { ConversationThread } from "@/components/detail/conversation-thread";
 import { DocDetailView } from "@/components/detail/doc-detail";
 import { Button, Skeleton, buttonVariants } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
+import { CONVERSATION_TYPES } from "@/lib/pm/conversation";
 import { can } from "@/lib/pm/permissions";
 import { breakdownAction } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
-import { CONVERSATION_TYPES } from "@/lib/write/conversation";
+import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
 import { commentConversationAction } from "./actions";
 
@@ -58,13 +59,14 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         </section>
       );
     } else {
-      const entries = await withVcs((vcs) => vcs.listConversationComments(state.ref, issueId));
+      const { entries, failed } = await withVcs((vcs) => loadConversation(vcs, state.ref, issueId));
       conversation = (
         <ConversationThread
           owner={owner}
           repo={repo}
           path={doc.path}
           entries={entries}
+          loadFailed={failed}
           decision={can("review.comment", permissionContext(state))}
           action={commentConversationAction}
         />

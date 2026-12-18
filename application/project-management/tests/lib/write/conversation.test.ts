@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { VcsForbiddenError } from "@/lib/vcs";
-import { commentOnConversation } from "@/lib/write/conversation";
+import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs";
+import { commentOnConversation, loadConversation } from "@/lib/write/conversation";
 import { editDocument } from "@/lib/write/edit";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -73,5 +73,27 @@ describe("commentOnConversation", () => {
     const f = setup();
     const r = await commentOnConversation(f.client, (await f.state())!, { path, body: "x" });
     expect(r).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
+  });
+});
+
+describe("loadConversation", () => {
+  it("returns comments", async () => {
+    const f = setup();
+    f.issues.get("7")!.comments.push("안녕");
+    const r = await loadConversation(f.client, f.ref, "7");
+    expect(r.failed).toBe(false);
+    expect(r.entries.map((e) => e.body)).toEqual(["안녕"]);
+  });
+
+  it.each([new VcsForbiddenError("no"), new Error("500")])("falls back to empty on %s", async (err) => {
+    const f = setup();
+    f.failNext("listConversationComments", err);
+    expect(await loadConversation(f.client, f.ref, "7")).toEqual({ entries: [], failed: true });
+  });
+
+  it("rethrows auth errors", async () => {
+    const f = setup();
+    f.failNext("listConversationComments", new VcsAuthError("expired"));
+    await expect(loadConversation(f.client, f.ref, "7")).rejects.toThrow("expired");
   });
 });

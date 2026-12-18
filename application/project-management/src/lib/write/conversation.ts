@@ -1,9 +1,22 @@
+import { CONVERSATION_TYPES } from "@/lib/pm/conversation";
 import { can } from "@/lib/pm/permissions";
-import { VcsForbiddenError, type VcsClient } from "@/lib/vcs";
+import { VcsAuthError, VcsForbiddenError, type RepoRef, type VcsClient } from "@/lib/vcs";
 import { issueIdOf, permissionContext, type RepoState } from "./context";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
-export const CONVERSATION_TYPES: readonly string[] = ["requirement", "functional-requirement", "non-functional-requirement"];
+// 댓글을 못 읽어도 문서 상세는 보여야 한다. 인증 만료만 그대로 올린다.
+export async function loadConversation(
+  vcs: VcsClient,
+  ref: RepoRef,
+  issueId: string,
+): Promise<{ entries: { author: string; body: string; at: string }[]; failed: boolean }> {
+  try {
+    return { entries: await vcs.listConversationComments(ref, issueId), failed: false };
+  } catch (e) {
+    if (e instanceof VcsAuthError) throw e;
+    return { entries: [], failed: true };
+  }
+}
 
 export async function commentOnConversation(
   vcs: VcsClient,

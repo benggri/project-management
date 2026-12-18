@@ -25,6 +25,9 @@ test("merged NFR shows issue comments and accepts a new one", async ({ page }) =
   await page.goto(NFR_001);
   const section = page.getByRole("region", { name: "Issue 댓글" });
   await expect(section.getByText("응답 시간 기준을 확인 부탁드립니다")).toBeVisible();
+  await section.getByLabel("의견").fill("   ");
+  await section.getByRole("button", { name: "의견 남기기" }).click();
+  await expect(section.getByText("의견을 입력하세요")).toBeVisible();
   await section.getByLabel("의견").fill("측정 환경도 알려주세요");
   await section.getByRole("button", { name: "의견 남기기" }).click();
   await expect(section.getByText("의견을 남겼습니다")).toBeVisible();

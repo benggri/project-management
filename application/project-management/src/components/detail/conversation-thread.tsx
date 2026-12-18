@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { LocalTime } from "@/components/dashboard/local-time";
+import { MarkdownView } from "@/components/editor/markdown-view";
 import { Button, Textarea } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
@@ -26,6 +27,7 @@ export function ConversationThread({
   repo,
   path,
   entries,
+  loadFailed,
   decision,
   action,
 }: {
@@ -33,6 +35,7 @@ export function ConversationThread({
   repo: string;
   path: string;
   entries: ConversationEntry[];
+  loadFailed: boolean;
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
@@ -47,8 +50,9 @@ export function ConversationThread({
       <h2 id="conversation-heading" className="text-lg font-semibold">
         Issue 댓글
       </h2>
+      {loadFailed ? <p className="text-sm text-destructive">댓글을 불러오지 못했습니다</p> : null}
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">아직 댓글이 없습니다</p>
+        loadFailed ? null : <p className="text-sm text-muted-foreground">아직 댓글이 없습니다</p>
       ) : (
         <ul aria-label="Issue 댓글 목록" className="flex flex-col gap-2">
           {entries.map((e, i) => (
@@ -57,7 +61,7 @@ export function ConversationThread({
                 <span className="font-medium text-foreground">{e.author}</span>
                 <LocalTime iso={e.at} />
               </div>
-              <p className="whitespace-pre-wrap">{e.body}</p>
+              <MarkdownView source={e.body} demoteHeadings />
             </li>
           ))}
         </ul>
@@ -73,7 +77,7 @@ export function ConversationThread({
           <Textarea id="conversation-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
           <WriteResultView result={result} />
           <div>
-            <Button type="submit" disabled={pending || body.trim() === ""} aria-busy={pending}>
+            <Button type="submit" disabled={pending} aria-busy={pending}>
               의견 남기기
             </Button>
           </div>
