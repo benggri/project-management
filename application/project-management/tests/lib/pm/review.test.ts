@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { bodyHash } from "@/lib/pm/okf-write";
-import { isApprovalStale, mergeOpenChangeRequests, reviewBadge } from "@/lib/pm/review";
+import { isApprovalStale, mergeOpenChangeRequests, reviewBadge, reviewRowsOf, serviceAuthorOf } from "@/lib/pm/review";
 import type { ChangeRequest } from "@/lib/vcs/types";
 
 const cr = (id: string): ChangeRequest => ({
@@ -77,5 +77,21 @@ describe("reviewBadge", () => {
   it("names the change request in the truncated-files warning", () => {
     const { warnings } = mergeOpenChangeRequests([], [{ changeRequest: cr("7"), docs: [], filesTruncated: true }]);
     expect(warnings[0].path).toBe("#7");
+  });
+});
+
+describe("serviceAuthorOf", () => {
+  const line = "Refs x\n\n작성자: @kim (GitHub App 대리 작성)";
+  it("is ignored unless byService", () => {
+    expect(serviceAuthorOf({ byService: false, body: line })).toBeNull();
+    expect(serviceAuthorOf({ byService: true, body: line })).toBe("kim");
+    expect(serviceAuthorOf({ byService: true, body: "없음" })).toBeNull();
+  });
+
+  it("review list author falls back to the service author line", () => {
+    const doc = parseDocument({ path: "docs/requirements/REQ-001.md", content: "---\ntype: requirement\ntitle: t\n---\n\nb\n" })!;
+    const cr = { id: "1", url: "u", title: "t", body: line, byService: true, author: "app[bot]", labels: ["pm:request"], createdAt: "a", updatedAt: "b" } as unknown as ChangeRequest;
+    const rows = reviewRowsOf([{ ...doc, review: { changeRequestId: "1", url: "u", isNew: true, headSha: "s" } }], [cr]);
+    expect(rows[0].author).toBe("kim");
   });
 });

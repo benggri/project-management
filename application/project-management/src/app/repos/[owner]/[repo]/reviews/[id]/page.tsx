@@ -13,9 +13,9 @@ import { ReviewActions } from "@/components/write/review-actions";
 import { ReviewThread } from "@/components/write/review-thread";
 import { parseDocument } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
-import { reviewBadge } from "@/lib/pm/review";
+import { reviewBadge, serviceAuthorOf } from "@/lib/pm/review";
 import { kindOfPath, loadRepoState, permissionContext, targetProblem } from "@/lib/write/context";
-import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
+import { MULTI_DOC_MESSAGE, SERVICE_NOTICE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
 
@@ -67,6 +67,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   const editDecision = kind
     ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor, pageAuthor))
     : null;
+  const serviceAuthor = serviceAuthorOf(cr);
   const finalStatus = parsed?.status ? FINAL_STATUS[parsed.status] : undefined;
 
   return (
@@ -99,6 +100,9 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
             생성 <LocalTime iso={cr.createdAt} />
           </span>
         </div>
+        {serviceAuthor ? (
+          <p className="text-sm text-muted-foreground">{serviceAuthor}이(가) GitHub App으로 대신 만든 변경 요청입니다</p>
+        ) : null}
         {cr.state === "merged" ? (
           <p className="text-sm">
             <Link href={dashboard} className="underline">
@@ -113,17 +117,20 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
 
       {editable && path && file && parsed && editDecision ? (
         editDecision.allowed ? (
-          <DocEditForm
-            key={file.blobSha}
-            owner={owner}
-            repo={repo}
-            path={path}
-            baseBlobSha={file.blobSha}
-            changeRequestId={cr.state === "open" ? cr.id : undefined}
-            initialTitle={parsed.title ?? ""}
-            initialBody={parsed.body}
-            action={editAction}
-          />
+          <>
+            {editDecision.via === "service" ? <p className="text-sm text-muted-foreground">{SERVICE_NOTICE}</p> : null}
+            <DocEditForm
+              key={file.blobSha}
+              owner={owner}
+              repo={repo}
+              path={path}
+              baseBlobSha={file.blobSha}
+              changeRequestId={cr.state === "open" ? cr.id : undefined}
+              initialTitle={parsed.title ?? ""}
+              initialBody={parsed.body}
+              action={editAction}
+            />
+          </>
         ) : (
           <DisabledReason decision={editDecision}>
             <Button type="button" variant="outline" className="self-start">

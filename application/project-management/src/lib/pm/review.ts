@@ -94,6 +94,14 @@ export interface ReviewRow {
   updatedAt: string;
 }
 
+const SERVICE_AUTHOR_LINE = /^작성자: @([A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?) \(GitHub App 대리 작성\)\s*$/m;
+
+// 봇이 만든 PR의 본문 줄에서만 대리 작성 대상을 읽는다. 사람이 쓴 본문의 같은 줄은 무시한다.
+export function serviceAuthorOf(cr: Pick<ChangeRequest, "byService" | "body">): string | null {
+  if (!cr.byService) return null;
+  return SERVICE_AUTHOR_LINE.exec(cr.body)?.[1] ?? null;
+}
+
 export function reviewRowsOf(docs: ParsedDoc[], changeRequests: ChangeRequest[]): ReviewRow[] {
   const rows = docs.flatMap((doc): ReviewRow[] => {
     const review = doc.review;
@@ -101,7 +109,8 @@ export function reviewRowsOf(docs: ParsedDoc[], changeRequests: ChangeRequest[])
     const badge = reviewBadge(doc);
     if (!review || !cr || !badge) return [];
     if (!cr.labels.some((l) => l === "pm:request" || l === "pm:requirement")) return [];
-    const author = typeof doc.fields["x-pm-author"] === "string" ? doc.fields["x-pm-author"] : cr.author;
+    const author =
+      typeof doc.fields["x-pm-author"] === "string" ? doc.fields["x-pm-author"] : (serviceAuthorOf(cr) ?? cr.author);
     return [
       {
         changeRequestId: cr.id,

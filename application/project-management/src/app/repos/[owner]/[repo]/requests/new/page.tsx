@@ -3,6 +3,7 @@ import { RequestForm } from "@/components/write/request-form";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { can } from "@/lib/pm/permissions";
+import { SERVICE_NOTICE } from "@/lib/write/result";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { createRequestAction } from "./actions";
@@ -18,7 +19,10 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
     <>
       <h1 className="mb-4 text-xl font-semibold">새 요청</h1>
       {decision.allowed && ctx ? (
-        <RequestForm owner={owner} repo={repo} canProxy={can("request.proxy", ctx).allowed} action={createRequestAction} />
+        <>
+          {decision.via === "service" ? <p className="mb-3 text-sm text-muted-foreground">{SERVICE_NOTICE}</p> : null}
+          <RequestForm owner={owner} repo={repo} canProxy={can("request.proxy", ctx).allowed} action={createRequestAction} />
+        </>
       ) : (
         <DisabledReason decision={decision}>
           <Button type="button">요청 등록</Button>

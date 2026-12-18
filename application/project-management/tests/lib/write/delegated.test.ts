@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VcsForbiddenError, VcsServiceUnavailableError, type VcsClient } from "@/lib/vcs";
+import { createRequest } from "@/lib/write/requests";
+import { editDocument } from "@/lib/write/edit";
+import { APP_PERMISSION_MESSAGE, SERVICE_TOKEN_MESSAGE, toWriteError } from "@/lib/write/result";
+import { createFakeVcs, membersFile } from "./fake-vcs";
+
+const WRITES = [
+  "ensureLabels",
+  "createBranch",
+  "deleteBranch",
+  "commitFiles",
+  "createChangeRequest",
+  "updateChangeRequest",
+  "createConversation",
+  "updateConversation",
+] as const;
+const REQ = (author: string) =>
+  `---\ntype: requirement\ntitle: 기존\nx-pm-status: accepted\nx-pm-author: ${author}\n---\n\n본문\n`;
+const FR = "docs/requirements/functional/FR-001.md";
+const FR_DOC = "---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: approved\n---\n\n본문\n";
+
+afterEach(() => vi.unstubAllEnvs());
+
+function setup(extra: Record<string, string> = {}, roles = ["client"]) {
+  vi.stubEnv("GITHUB_APP_ID", "123");
+  const f = createFakeVcs({
+    permission: "read",
+    files: { "docs/members.md": membersFile({ kim: roles }), ...extra },
+  });
+  // 사용자 토큰: 읽기는 되지만 쓰기 호출은 기록만 하고 실패한다
+  const userWrites: string[] = [];
+  const user = { ...f.client } as VcsClient;
+  for (const m of WRITES) {
+    (user as unknown as Record<string, unknown>)[m] = async () => {
+      userWrites.push(m);
+      throw new VcsForbiddenError("read only");
+    };
+  }
+  const serviceClient = vi.fn(async () => f.client);
+  return { f, user, userWrites, serviceClient };
+}
+
+describe("delegated createRequest", () => {
+  it("writes only through the service client, with trailer and author line", async () => {
+    const { f, user, userWrites, serviceClient } = setup();
+    const r = await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    expect(r.ok).toBe(true);
+    expect(userWrites).toEqual([]);
+    expect(serviceClient).toHaveBeenCalledTimes(1);
+    expect(f.callsOf("createBranch")).toHaveLength(1);
+    expect(f.callsOf("commitFiles")).toHaveLength(2);
+    expect(f.callsOf("createConversation")).toHaveLength(1);
+    expect(f.callsOf("createChangeRequest")).toHaveLength(1);
+    for (const c of f.callsOf("commitFiles")) {
+      expect((c.args[2] as { message: string }).message).toMatch(/\n\nCo-authored-by: kim <kim@example\.test>$/);
+    }
+    const line = "작성자: @kim (GitHub App 대리 작성)";
+    expect([...f.issues.values()][0].body).toContain(line);
+    expect([...f.prs.values()][0].body).toContain(line);
+    const doc = f.file([...f.prs.values()][0].headBranch, "docs/requirements/REQ-001-t.md")!;
+    expect(doc).toContain("x-pm-author: kim");
+    expect(doc).not.toContain("x-pm-requested-by");
+  });
+
+  it("user-path create does not call serviceClient and has no trailer", async () => {
+    const { f, serviceClient } = setup({}, ["client"]);
+    const w = createFakeVcs({ permission: "write", files: { "docs/members.md": membersFile({ kim: ["client"] }) } });
+    const r = await createRequest(w.client, (await w.state())!, { title: "t", body: "b" }, { serviceClient });
+    expect(r.ok).toBe(true);
+    expect(serviceClient).not.toHaveBeenCalled();
+    expect(String((w.callsOf("commitFiles")[0].args[2] as { message: string }).message)).not.toContain("Co-authored-by");
+    expect([...w.issues.values()][0].body).not.toContain("GitHub App 대리");
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("token failure returns SERVICE_TOKEN_MESSAGE and creates nothing", async () => {
+    const { f, user, userWrites } = setup();
+    const serviceClient = vi.fn(async () => {
+      throw new VcsServiceUnavailableError("nope");
+    });
+    const r = await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: SERVICE_TOKEN_MESSAGE });
+    expect(userWrites).toEqual([]);
+    expect(f.callsOf("createBranch")).toHaveLength(0);
+  });
+
+  it("does not issue a token when input is invalid", async () => {
+    const { f, user, serviceClient } = setup();
+    const r = await createRequest(user, (await f.state())!, { title: " ", body: "b" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("partial failure cleans the branch with the service client", async () => {
+    const { f, user, userWrites, serviceClient } = setup();
+    f.failNext("createConversation", new Error("boom"));
+    const r = await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false });
+    expect(f.callsOf("deleteBranch")).toHaveLength(1);
+    expect([...f.branches.keys()]).toEqual(["main"]);
+    expect(userWrites).toEqual([]);
+  });
+});
+
+describe("delegated editDocument", () => {
+  it("edits own REQ under review by committing to the PR branch with trailer", async () => {
+    const { f, user, userWrites, serviceClient } = setup();
+    await createRequest(user, (await f.state())!, { title: "t", body: "b" }, { serviceClient });
+    const pr = [...f.prs.values()][0];
+    pr.byService = true;
+    const path = "docs/requirements/REQ-001-t.md";
+    const blobSha = (await f.client.readFile(f.ref, pr.headBranch, path))!.blobSha;
+    f.calls.length = 0;
+    const r = await editDocument(
+      user,
+      (await f.state())!,
+      { path, baseBlobSha: blobSha, body: "new", title: "t", changeRequestId: pr.id },
+      { serviceClient },
+    );
+    expect(r.ok).toBe(true);
+    expect(userWrites).toEqual([]);
+    const commit = f.callsOf("commitFiles").at(-1)!;
+    expect((commit.args[2] as { message: string }).message).toMatch(/Co-authored-by: kim <kim@example\.test>$/);
+    expect(f.callsOf("createChangeRequest")).toHaveLength(0);
+  });
+
+  it("edits own merged REQ by opening a PR with the author line", async () => {
+    const { f, user, userWrites, serviceClient } = setup({ "docs/requirements/REQ-001.md": REQ("KIM") });
+    const path = "docs/requirements/REQ-001.md";
+    const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
+    const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "new", title: "t" }, { serviceClient });
+    expect(r.ok).toBe(true);
+    expect(userWrites).toEqual([]);
+    expect([...f.prs.values()][0].body).toContain("작성자: @kim (GitHub App 대리 작성)");
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toContain("Co-authored-by: kim");
+  });
+
+  it("refuses someone else's REQ without issuing a token", async () => {
+    const { f, user, serviceClient } = setup({ "docs/requirements/REQ-001.md": REQ("alice") });
+    const path = "docs/requirements/REQ-001.md";
+    const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
+    const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "x", title: "t" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("refuses FR without issuing a token", async () => {
+    const { f, user, serviceClient } = setup({ [FR]: FR_DOC });
+    const blobSha = (await f.client.readFile(f.ref, "main", FR))!.blobSha;
+    const r = await editDocument(user, (await f.state())!, { path: FR, baseBlobSha: blobSha, body: "x", title: "t" }, { serviceClient });
+    expect(r).toMatchObject({ ok: false, code: "forbidden" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+});
+
+describe("toWriteError", () => {
+  it("maps VcsForbiddenError to APP_PERMISSION_MESSAGE in app mode only", () => {
+    expect(toWriteError(new VcsForbiddenError("x"))).toMatchObject({ message: "권한이 없습니다" });
+    vi.stubEnv("GITHUB_APP_ID", "123");
+    expect(toWriteError(new VcsForbiddenError("x"))).toMatchObject({ code: "forbidden", message: APP_PERMISSION_MESSAGE });
+    expect(toWriteError(new VcsServiceUnavailableError("x"))).toMatchObject({ message: SERVICE_TOKEN_MESSAGE });
+  });
+});

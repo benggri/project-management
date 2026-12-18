@@ -1,4 +1,5 @@
 import { FrontMatterError } from "@/lib/pm/okf-write";
+import { authMode } from "@/lib/env";
 import {
   VcsAuthError,
   VcsConflictError,
@@ -6,7 +7,15 @@ import {
   VcsMergeConflictError,
   VcsNotFoundError,
   VcsProtectedError,
+  VcsServiceUnavailableError,
+  type RepoRef,
+  type VcsClient,
+  type VcsUser,
 } from "@/lib/vcs";
+
+export interface WriteDeps {
+  serviceClient?: (ref: RepoRef) => Promise<VcsClient>;
+}
 
 export interface ResultLink {
   label: string;
@@ -59,6 +68,14 @@ export const MEMBERS_PR_CREATED_MESSAGE = "역할 변경 PR을 만들었습니�
 export const MEMBERS_PARTIAL_MESSAGE =
   "역할 변경은 브랜치에 커밋했지만 PR을 만들지 못했습니다. 아래 브랜치에서 GitHub로 이어서 처리하세요.";
 
+export const SERVICE_TOKEN_MESSAGE =
+  "대리 작성용 토큰을 받지 못했습니다. 관리자에게 GitHub App 설치를 확인해 달라고 요청하세요";
+export const APP_PERMISSION_MESSAGE =
+  "GitHub App 권한이 부족합니다. 관리자에게 App 권한 설정을 확인해 달라고 요청하세요";
+export const SERVICE_NOTICE = "저장소 쓰기 권한이 없어 GitHub App이 대신 PR을 만듭니다. 작성자로 회원님이 기록됩니다.";
+export const serviceAuthorLine = (login: string) => `작성자: @${login} (GitHub App 대리 작성)`;
+export const coAuthorTrailer = (user: VcsUser) => `\n\nCo-authored-by: ${user.login} <${user.commitEmail}>`;
+
 export const invalid = (message: string, links: ResultLink[] = []): WriteResult => ({
   ok: false,
   code: "invalid",
@@ -81,7 +98,8 @@ export function toWriteError(e: unknown, links: ResultLink[] = []): WriteResult 
   if (e instanceof VcsMergeConflictError) {
     return { ok: false, code: "merge-conflict", message: MERGE_CONFLICT_MESSAGE, links };
   }
-  if (e instanceof VcsForbiddenError) return forbidden("권한이 없습니다", links);
+  if (e instanceof VcsServiceUnavailableError) return forbidden(SERVICE_TOKEN_MESSAGE, links);
+  if (e instanceof VcsForbiddenError) return forbidden(authMode() === "app" ? APP_PERMISSION_MESSAGE : "권한이 없습니다", links);
   if (e instanceof FrontMatterError) return invalid("front-matter가 없는 문서는 앱에서 수정할 수 없습니다", links);
   if (e instanceof VcsNotFoundError) return invalid("대상을 찾을 수 없습니다. 이미 삭제되었는지 확인하세요.", links);
   throw e;

@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { parseDocument } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
+import { VcsChangeRequestPartialError, VcsConflictError, createServiceVcsClient, type VcsClient } from "@/lib/vcs";
 import {
   discardBranch,
   branchLink,
@@ -13,7 +13,18 @@ import {
   validateTitleBody,
   type RepoState,
 } from "./context";
-import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
+import {
+  PARTIAL_MESSAGE,
+  SERVICE_TOKEN_MESSAGE,
+  coAuthorTrailer,
+  forbidden,
+  invalid,
+  serviceAuthorLine,
+  toWriteError,
+  type ResultLink,
+  type WriteDeps,
+  type WriteResult,
+} from "./result";
 
 function editedAuthor(state: RepoState, path: string, changeRequestId: string | undefined, mergedField: unknown) {
   if (!changeRequestId) return typeof mergedField === "string" ? mergedField : undefined;
@@ -23,11 +34,12 @@ function editedAuthor(state: RepoState, path: string, changeRequestId: string | 
 }
 
 export async function editDocument(
-  vcs: VcsClient,
+  user: VcsClient,
   state: RepoState,
   input: { path: string; baseBlobSha: string; body: string; title: string; changeRequestId?: string },
+  deps: WriteDeps = {},
 ): Promise<WriteResult> {
-  const { ref, repo } = state;
+  const { ref, repo, viewer } = state;
   const kind = kindOfPath(input.path);
   const doc = state.docs.find((d) => d.path === input.path);
   if (!kind || !doc) return invalid("문서를 찾을 수 없습니다");
@@ -42,6 +54,19 @@ export async function editDocument(
   const title = input.title.trim();
   const problem = validateTitleBody(title, input.body);
   if (problem) return invalid(problem);
+
+  // 서비스 토큰은 판단과 검증을 통과한 뒤에만 받고, 이후 모든 호스팅 호출은 이 클라이언트로 한다.
+  const delegated = d.via === "service";
+  let vcs = user;
+  if (delegated) {
+    try {
+      vcs = await (deps.serviceClient ?? createServiceVcsClient)(ref);
+    } catch (e) {
+      console.error("service client unavailable", e instanceof Error ? e.name : "error");
+      return forbidden(SERVICE_TOKEN_MESSAGE);
+    }
+  }
+  const trailer = (message: string) => (delegated ? `${message}${coAuthorTrailer(viewer)}` : message);
 
   let links: ResultLink[] = [];
   let newBranch: string | null = null;
@@ -72,7 +97,7 @@ export async function editDocument(
     const id = doc.id ?? kind;
 
     if (existingId) {
-      await vcs.commitFiles(ref, branch, { message: `docs: ${id} 수정`, files });
+      await vcs.commitFiles(ref, branch, { message: trailer(`docs: ${id} 수정`), files });
       return { ok: true, message: `${id} 문서를 저장했습니다`, links, redirectTo: reviewPath(ref, existingId) };
     }
 
@@ -84,13 +109,15 @@ export async function editDocument(
     await vcs.createBranch(ref, branch, head);
     newBranch = branch;
     links = [branchLink(ref, branch)];
-    await vcs.commitFiles(ref, branch, { message: `docs: ${id} 수정`, files });
+    await vcs.commitFiles(ref, branch, { message: trailer(`docs: ${id} 수정`), files });
     const issue = doc.fields["x-pm-issue"];
     const pr = await vcs.createChangeRequest(ref, {
       head: branch,
       base: repo.defaultBranch,
       title: `[${id}] ${title} 수정`,
-      body: typeof issue === "string" ? `Refs ${issue}` : "",
+      body: [typeof issue === "string" ? `Refs ${issue}` : "", delegated ? serviceAuthorLine(viewer.login) : ""]
+        .filter(Boolean)
+        .join("\n\n"),
       labels: [label],
     });
     return { ok: true, message: `${id} 수정 요청을 만들었습니다`, links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };

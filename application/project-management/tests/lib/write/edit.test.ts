@@ -153,7 +153,7 @@ describe("editDocument delegated author", () => {
     });
     const pr = await f.client.createChangeRequest(f.ref, { head: "pm/req-001-abcd", base: "main", title: "t", body: "", labels: ["pm:request"] });
     const state = (await f.state())!;
-    const own = await editDocument(f.client, state, { path: REQ, baseBlobSha: await f.client.readFile(f.ref, pr.headBranch, REQ).then((x) => x!.blobSha), body: "b", title: "t", changeRequestId: pr.id });
+    const own = await editDocument(f.client, state, { path: REQ, baseBlobSha: await f.client.readFile(f.ref, pr.headBranch, REQ).then((x) => x!.blobSha), body: "b", title: "t", changeRequestId: pr.id }, { serviceClient: async () => f.client });
     expect(own.ok).toBe(true);
     const other = await editDocument(f.client, state, { path: REQ, baseBlobSha: "x", body: "b", title: "t" });
     expect(other).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
