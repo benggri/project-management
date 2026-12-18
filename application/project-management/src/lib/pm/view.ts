@@ -1,5 +1,7 @@
 import { compareIds } from "@/lib/pm/compare";
 import type { Summary, TraceRow } from "@/lib/pm/graph";
+import { breakdownDecision, breakdownOffered } from "@/lib/pm/breakdown";
+import type { Decision, PermissionContext } from "@/lib/pm/permissions";
 import { reviewBadge, type ReviewBadge } from "@/lib/pm/review";
 
 export type TagState = "found" | "missing" | "unknown";
@@ -15,6 +17,8 @@ export interface TraceView {
   badge: ReviewBadge;
   req: string | null;
   splitReq: string | null;
+  // null이면 [분해]를 보이지 않는다.
+  breakdown: Decision | null;
   tasks: { done: number; total: number };
   tests: { passed: number; failed: number; total: number };
   releases: { id: string; tag: string | null; tagState: TagState | null }[];
@@ -31,7 +35,7 @@ export const EMPTY_FILTER: TraceFilter = { query: "", kind: "all", approval: "al
 
 const tagState = (exists: boolean | null): TagState => (exists === true ? "found" : exists === false ? "missing" : "unknown");
 
-export function toTraceViews(rows: TraceRow[]): TraceView[] {
+export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | null = null): TraceView[] {
   return rows.map((r) => ({
     key: r.requirement.path,
     id: r.requirement.id,
@@ -45,6 +49,7 @@ export function toTraceViews(rows: TraceRow[]): TraceView[] {
     badge: reviewBadge(r.requirement),
     req: r.req ? (r.req.id ?? r.req.path) : null,
     splitReq: r.req?.id && r.req.status === "accepted" ? r.req.id : null,
+    breakdown: permissions && r.requirement.id && breakdownOffered(permissions) ? breakdownDecision(permissions, r.requirement) : null,
     tasks: { done: r.tasks.done, total: r.tasks.total },
     tests: { passed: r.tests.passed, failed: r.tests.failed, total: r.tests.total },
     releases: r.releases.map((x) => ({

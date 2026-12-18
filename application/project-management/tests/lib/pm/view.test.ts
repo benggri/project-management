@@ -15,7 +15,7 @@ const row = (o: Partial<TraceRow> = {}, d: Partial<ParsedDoc> = {}): TraceRow =>
   tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 }, releases: [], ...o,
 });
 const view = (o: Partial<TraceView> = {}): TraceView => ({
-  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null, splitReq: null,
+  key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null, splitReq: null, breakdown: null,
   tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], ...o,
 });
 
@@ -38,6 +38,19 @@ describe("toTraceViews", () => {
     expect(a.key).toBe(a.path);
     expect(a.releases.map((r) => r.tagState)).toEqual(["found", "missing", "unknown", null]);
     expect(b).toMatchObject({ kind: "nfr", id: null, title: "", path: "docs/x.md", req: null });
+  });
+
+  it("derives breakdown decisions from the permission context", () => {
+    const ctx = { roles: ["manager" as const], permission: "write" as const, membersKnown: true };
+    const rows = [row({}, { status: "approved" }), row({}, { status: "in-review" }), row({}, { id: null, status: "approved" })];
+    expect(toTraceViews(rows, ctx).map((v) => v.breakdown)).toEqual([
+      { allowed: true },
+      { allowed: false, reason: "승인된 요구사항에서만 분해할 수 있습니다" },
+      null,
+    ]);
+    expect(toTraceViews(rows, { ...ctx, membersKnown: false }).map((v) => v.breakdown)).toEqual([null, null, null]);
+    expect(toTraceViews(rows, { ...ctx, permission: "read" }).map((v) => v.breakdown)).toEqual([null, null, null]);
+    expect(toTraceViews(rows).map((v) => v.breakdown)).toEqual([null, null, null]);
   });
 });
 

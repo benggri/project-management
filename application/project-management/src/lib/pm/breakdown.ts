@@ -1,8 +1,23 @@
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import type { ParsedDoc } from "@/lib/pm/okf";
 import { createDocument } from "@/lib/pm/okf-write";
+import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
+import { atLeast } from "@/lib/vcs/types";
 
 export const MAX_BREAKDOWN_ITEMS = 20;
 export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 수 있습니다";
+
+const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
+// 열린 PR에만 있거나 열린 PR이 바꾸는 문서(review 겹침)는 병합된 것이 아니다.
+export const isApprovedMerged = (d: ParsedDoc) => isRequirement(d) && d.status === "approved" && !d.review;
+
+export function breakdownDecision(ctx: PermissionContext, doc: ParsedDoc): Decision {
+  const decision = can("work.create", ctx);
+  return decision.allowed && !isApprovedMerged(doc) ? { allowed: false, reason: NOT_APPROVED_MESSAGE } : decision;
+}
+
+// 역할 파일이 없거나 쓰기 권한이 없으면 목록·상세에서 [분해]를 아예 보이지 않는다.
+export const breakdownOffered = (ctx: PermissionContext): boolean => ctx.membersKnown && atLeast(ctx.permission, "write");
 
 export interface BreakdownItem {
   type: "task" | "ops-task";

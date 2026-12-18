@@ -1,5 +1,5 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
-import { NOT_APPROVED_MESSAGE, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
+import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
 import { parseMembers, type MemberEntry } from "@/lib/pm/members";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -23,8 +23,6 @@ export interface BreakdownData {
 }
 
 const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
-// 열린 PR에만 있거나 열린 PR이 바꾸는 문서(review 겹침)는 병합된 것이 아니다.
-const isApprovedMerged = (d: ParsedDoc) => isRequirement(d) && d.status === "approved" && !d.review;
 const brief = (d: ParsedDoc) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path });
 
 async function loadCandidatePool(
@@ -46,15 +44,10 @@ async function loadCandidatePool(
   return { entries, collaborators };
 }
 
-export function breakdownDecision(state: RepoState, doc: ParsedDoc): Decision {
-  const decision = can("work.create", permissionContext(state));
-  return decision.allowed && !isApprovedMerged(doc) ? { allowed: false, reason: NOT_APPROVED_MESSAGE } : decision;
-}
-
 export async function loadBreakdown(vcs: VcsClient, state: RepoState, startId: string): Promise<BreakdownData | null> {
   const start = state.docs.find((d) => d.id === startId && isRequirement(d));
   if (!start) return null;
-  const decision = breakdownDecision(state, start);
+  const decision = breakdownDecision(permissionContext(state), start);
   const epicPaths = new Set(state.docs.filter((d) => d.type === "epic").map((d) => d.path));
   const { entries, collaborators } = await loadCandidatePool(vcs, state);
   const task: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, "task", null) };

@@ -1,13 +1,31 @@
 import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 import type { Decision } from "@/lib/pm/permissions";
 
-export function DisabledReason({ decision, children }: { decision: Decision; children: ReactNode }) {
+// inline: 표 셀처럼 좁은 곳용. 자식은 초점을 받을 수 있는 aria-disabled 요소가 되고 이유는 보조 기술에 설명으로 전달된다.
+export function DisabledReason({ decision, inline = false, children }: { decision: Decision; inline?: boolean; children: ReactNode }) {
   const id = useId();
   if (decision.allowed) return <>{children}</>;
   // 여러 버튼이 하나의 이유를 공유할 수 있다
   const child = Children.map(children, (c) =>
-    isValidElement(c) ? cloneElement(c as ReactElement<Record<string, unknown>>, { disabled: true, "aria-describedby": id }) : c,
+    isValidElement(c)
+      ? cloneElement(
+          c as ReactElement<Record<string, unknown>>,
+          inline
+            ? { "aria-disabled": true, "aria-describedby": id, tabIndex: 0, title: decision.reason }
+            : { disabled: true, "aria-describedby": id },
+        )
+      : c,
   );
+  if (inline) {
+    return (
+      <>
+        {child}
+        <span id={id} className="sr-only">
+          {decision.reason}
+        </span>
+      </>
+    );
+  }
   return (
     <div className="flex flex-col gap-1">
       <div className="flex gap-2">{child}</div>

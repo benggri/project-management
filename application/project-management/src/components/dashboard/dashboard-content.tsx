@@ -18,7 +18,6 @@ import { skeletonDecision } from "@/lib/pm/skeleton";
 import { initSkeletonAction } from "@/app/repos/[owner]/[repo]/actions";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
 import { attention, toTraceViews } from "@/lib/pm/view";
-import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 
 const backToList = (
@@ -85,17 +84,9 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
       </div>
     );
   }
-  const views = toTraceViews(result.rows);
-  const { split, breakdown } =
-    views.length > 0 || result.unsplit.length > 0
-      ? await withVcs(async (vcs) => {
-          const state = await loadRepoState(vcs, owner, repo);
-          return {
-            split: state ? can("requirement.split", permissionContext(state)) : null,
-            breakdown: state ? can("work.create", permissionContext(state)) : null,
-          };
-        })
-      : { split: null, breakdown: null };
+  const views = toTraceViews(result.rows, result.permissions);
+  const hasUnsplit = views.some((v) => v.splitReq) || result.unsplit.length > 0;
+  const split = hasUnsplit ? can("requirement.split", result.permissions) : null;
   return (
     <div className="flex flex-col gap-6">
       <DirectBanner direct={result.ops.direct} />
@@ -116,7 +107,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         variant="alert"
       />
       <PipelineCards summary={result.summary} />
-      {split && (views.some((v) => v.splitReq) || result.unsplit.length > 0) ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
+      {split ? <UnsplitReqs items={result.unsplit} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} split={split} /> : null}
       <DashboardSections
         views={views}
         repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
@@ -133,7 +124,6 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         }
         work={<WorkExplorer items={result.work} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} />}
         split={split}
-        breakdown={breakdown}
       />
       <Separator />
       <WarningsPanel

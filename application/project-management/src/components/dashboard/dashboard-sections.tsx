@@ -16,7 +16,6 @@ export function DashboardSections({
   charts,
   work,
   split,
-  breakdown,
 }: {
   views: TraceView[];
   repoPath: string;
@@ -26,7 +25,6 @@ export function DashboardSections({
   charts: ReactNode;
   work: ReactNode;
   split?: Decision | null;
-  breakdown?: Decision | null;
 }) {
   const [filter, setFilter] = useState<TraceFilter>(EMPTY_FILTER);
   const apply = (patch: Partial<TraceFilter>) => {
@@ -41,7 +39,7 @@ export function DashboardSections({
       <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-14 flex-col gap-3">
         {charts}
       </section>
-      <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} split={split} breakdown={breakdown} />
+      <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} split={split} />
       <section id="work" aria-labelledby="work-heading" className="flex scroll-mt-14 flex-col gap-3">
         {work}
       </section>

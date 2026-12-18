@@ -95,6 +95,8 @@ describe("loadDashboard", () => {
     expect(noRole.kind === "ok" && noRole.membersEdit.allowed).toBe(false);
     const read = await loadDashboard(fake("read", owner), ref);
     expect(read.kind === "ok" && read.membersEdit).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
+     expect(ok.kind === "ok" && ok.permissions).toEqual({ roles: ["owner"], permission: "write", membersKnown: true });
+    expect(read.kind === "ok" && read.permissions).toEqual({ roles: [], permission: "read", membersKnown: true });
   });
 
   it("members null for read permission", async () => {

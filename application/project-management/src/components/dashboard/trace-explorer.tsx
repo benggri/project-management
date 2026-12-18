@@ -19,8 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
 import { docHrefIn } from "@/lib/pm/detail";
-import { NOT_APPROVED_MESSAGE } from "@/lib/pm/breakdown";
 import type { Decision } from "@/lib/pm/permissions";
 import {
   EMPTY_FILTER,
@@ -48,24 +48,24 @@ const ROW_HEIGHT = 64;
 const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
   (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
-function BreakdownAction({ repoPath, view, decision }: { repoPath: string; view: TraceView; decision: Decision }) {
-  const reason = decision.allowed ? (view.approved && !view.review ? null : NOT_APPROVED_MESSAGE) : decision.reason;
-  if (!reason) {
+function BreakdownAction({ repoPath, view }: { repoPath: string; view: TraceView }) {
+  const decision = view.breakdown;
+  if (!decision || !view.id) return null;
+  if (decision.allowed) {
     return (
-      <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(view.id!)}/breakdown`} className="text-sm underline">
+      <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(view.id)}/breakdown`} className="shrink-0 text-sm underline">
         분해
       </Link>
     );
   }
   return (
-    <span className="text-sm text-muted-foreground" title={reason}>
-      <span aria-disabled="true">분해</span>
-      <span className="sr-only"> ({reason})</span>
-    </span>
+    <DisabledReason decision={decision} inline>
+      <span className="shrink-0 text-sm text-muted-foreground">분해</span>
+    </DisabledReason>
   );
 }
 
-const makeColumns = (repoPath: string, split: Decision | null, breakdown: Decision | null): DataGridColumnDef<TraceView>[] => [
+const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDef<TraceView>[] => [
   {
     id: "requirement",
     size: 280,
@@ -75,23 +75,20 @@ const makeColumns = (repoPath: string, split: Decision | null, breakdown: Decisi
     sortDescFirst: false,
     sortFn: (a, b) => compareTraceId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
-      <div className="line-clamp-2 whitespace-normal">
-        {v.id || v.title ? (
-          <>
-            <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
-              {v.id ?? v.title}
-            </Link>{" "}
-            {v.id ? v.title : null}
-          </>
-        ) : (
-          v.path
-        )}
-        {v.id && breakdown ? (
-          <>
-            {" "}
-            <BreakdownAction repoPath={repoPath} view={v} decision={breakdown} />
-          </>
-        ) : null}
+      <div className="flex items-start gap-2">
+        <div className="line-clamp-2 min-w-0 whitespace-normal">
+          {v.id || v.title ? (
+            <>
+              <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
+                {v.id ?? v.title}
+              </Link>{" "}
+              {v.id ? v.title : null}
+            </>
+          ) : (
+            v.path
+          )}
+        </div>
+        <BreakdownAction repoPath={repoPath} view={v} />
       </div>
     ),
   },
@@ -231,18 +228,16 @@ export function TraceExplorer({
   filter,
   onFilterChange,
   split = null,
-  breakdown = null,
 }: {
   views: TraceView[];
   repoPath: string;
   filter: TraceFilter;
   onFilterChange: (f: TraceFilter) => void;
   split?: Decision | null;
-  breakdown?: Decision | null;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
 
-  const columns = useMemo(() => makeColumns(repoPath, split, breakdown), [repoPath, split, breakdown]);
+  const columns = useMemo(() => makeColumns(repoPath, split), [repoPath, split]);
   const shown = useMemo(() => filterTraces(views, filter), [views, filter]);
   const active = isFilterActive(filter);
   const reset = () => onFilterChange(EMPTY_FILTER);

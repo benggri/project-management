@@ -130,3 +130,31 @@ test("breakdown validation keeps input", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "작업은 Story" })).toContainText("작업은 Story가 있어야 합니다");
   await expect(page.getByRole("textbox", { name: "작업 1 제목" })).toHaveValue("남아야 하는 제목");
 });
+
+test("breakdown action stays visible for a long-titled FR", async ({ page }) => {
+  await mockControl("set-field", {
+    repo: "acme/work",
+    path: "docs/requirements/functional/FR-001-kakao-login.md",
+    field: "title",
+    value: "카카오 계정으로 간편하게 로그인하고 로그인 상태를 유지하며 토큰이 만료되면 자동으로 갱신하는 아주 긴 제목의 요구사항",
+  });
+  await loginAs(page, "bob");
+  await page.goto("/repos/acme/work");
+  const row = page.locator("#trace").getByRole("row", { name: /(?<![A-Z])FR-001/ });
+  const link = row.getByRole("link", { name: "분해" });
+  await expect(link).toBeVisible();
+  const title = await row.getByRole("link", { name: "FR-001" }).locator("xpath=..").boundingBox();
+  const box = await link.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(title!.x + title!.width - 1);
+  expect(box!.width).toBeGreaterThan(0);
+});
+
+test("read-only viewer sees no breakdown action", async ({ page }) => {
+  await loginAs(page, "erin");
+  await page.goto("/repos/acme/work");
+  await expect(page.locator("#trace").getByRole("row").nth(1)).toBeVisible();
+  await expect(page.locator("#trace").getByText("분해", { exact: true })).toHaveCount(0);
+  await page.goto(FR_001);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("FR-001");
+  await expect(page.getByText("분해", { exact: true })).toHaveCount(0);
+});
