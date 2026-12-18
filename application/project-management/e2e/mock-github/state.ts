@@ -71,6 +71,7 @@ export class RepoState {
   counter = 0;
   seq = 0;
   seedCount = 0;
+  tags = new Set<string>();
 
   full: string;
   collaborators: Collaborator[] = [];

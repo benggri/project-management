@@ -1,0 +1,36 @@
+import { Suspense } from "react";
+import { Button, Skeleton } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
+import { ReleaseForm } from "@/components/write/release-form";
+import { loadRepoState } from "@/lib/write/context";
+import { loadReleaseForm } from "@/lib/write/releases";
+import { withVcs } from "@/lib/with-vcs";
+import { createReleaseAction } from "./actions";
+
+async function NewReleaseContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+  const { owner, repo } = await params;
+  const data = await withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, owner, repo);
+    return state ? loadReleaseForm(vcs, state) : null;
+  });
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-semibold">새 RELEASE</h1>
+      {data?.decision.allowed ? (
+        <ReleaseForm owner={owner} repo={repo} data={data} action={createReleaseAction} />
+      ) : (
+        <DisabledReason decision={data?.decision ?? { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}>
+          <Button type="button">만들기</Button>
+        </DisabledReason>
+      )}
+    </>
+  );
+}
+
+export default function NewReleasePage({ params }: PageProps<"/repos/[owner]/[repo]/releases/new">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
+      <NewReleaseContent params={params} />
+    </Suspense>
+  );
+}

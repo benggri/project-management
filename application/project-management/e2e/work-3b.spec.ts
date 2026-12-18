@@ -182,3 +182,56 @@ test("qa files bug from failed test", async ({ page }) => {
   await expect(frontMatter(page, "x-pm-tests")).toContainText("TEST-001");
   await expect(frontMatter(page, "x-pm-status")).toContainText("open");
 });
+
+test("manager creates release and marks released after tag", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto("/repos/acme/work");
+  await page.getByRole("link", { name: "새 RELEASE" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "새 RELEASE" })).toBeVisible();
+  await page.getByLabel("날짜").fill("2026-12-20");
+  await page.getByLabel("제목").fill("1.1.0");
+  await page.getByLabel("태그").fill("v1.1.0");
+  await page.getByRole("checkbox", { name: /^FR-001/ }).check();
+  await expect(page.getByRole("checkbox", { name: /TASK-001/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /TASK-004/ })).toBeChecked();
+  await page.getByRole("checkbox", { name: /TASK-004/ }).uncheck();
+  await page.getByRole("checkbox", { name: /^FR-001/ }).uncheck();
+  await page.getByRole("checkbox", { name: /^FR-001/ }).check();
+  await expect(page.getByRole("checkbox", { name: /TASK-004/ })).not.toBeChecked();
+  await shot(page, "65-release-new");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("RELEASE-2026-12-20을(를) 만들었습니다")).toBeVisible();
+  await page.getByRole("link", { name: "RELEASE-2026-12-20", exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/release\/RELEASE-2026-12-20\.md$/);
+  await expect(page.getByRole("button", { name: "released로 바꾸기" })).toBeDisabled();
+  await expect(page.getByText("태그 v1.1.0가 acme/work에 없습니다. 태그를 만든 뒤 다시 시도하세요")).toBeVisible();
+  await shot(page, "66-release-no-tag");
+  await mockControl("seed-tag", { repo: "acme/work", tag: "v1.1.0" });
+  await page.reload();
+  await page.getByRole("button", { name: "released로 바꾸기" }).click();
+  await expect(page.getByText("RELEASE-2026-12-20 상태를 바꿨습니다")).toBeVisible();
+  await page.reload();
+  await expect(frontMatter(page, "x-pm-status")).toContainText("released");
+  await expect(page.getByRole("button", { name: "planned로 되돌리기" })).toBeEnabled();
+  await shot(page, "67-release-released");
+});
+
+test("same date release is refused", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto("/repos/acme/work/releases/new");
+  await page.getByLabel("날짜").fill("2026-12-01");
+  await page.getByLabel("제목").fill("dup");
+  await page.getByLabel("태그").fill("v9");
+  await page.getByRole("checkbox", { name: /^FR-001/ }).check();
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("같은 날짜의 RELEASE가 이미 있습니다")).toBeVisible();
+});
+
+test("developer sees disabled new release", async ({ page }) => {
+  await loginAs(page, "dave");
+  await page.goto("/repos/acme/work");
+  const nav = page.getByRole("navigation", { name: "저장소 메뉴" });
+  await expect(nav.getByRole("link", { name: "새 RELEASE" })).toHaveCount(0);
+  await expect(nav.getByText("새 RELEASE")).toHaveAttribute("aria-disabled", "true");
+  await expect(nav.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
+});

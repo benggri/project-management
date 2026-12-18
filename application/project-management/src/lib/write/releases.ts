@@ -1,0 +1,105 @@
+import { isApprovedMerged } from "@/lib/pm/breakdown";
+import { compareIds } from "@/lib/pm/compare";
+import { docHref } from "@/lib/pm/detail";
+import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
+import { bundleLink } from "@/lib/pm/ids";
+import { kstIso, createDocument } from "@/lib/pm/okf-write";
+import { can, type Decision } from "@/lib/pm/permissions";
+import { isValidDate, isValidRepoName, isValidTagName, releasePath } from "@/lib/pm/release";
+import type { VcsClient } from "@/lib/vcs";
+import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { commitOrPropose } from "./direct";
+import { forbidden, invalid, type WriteResult } from "./result";
+
+const DIRECT_MESSAGE = "저장소에 반영했습니다";
+const BAD_DATE = "날짜는 YYYY-MM-DD 형식으로 입력하세요";
+const BAD_TAG = "태그 이름이 올바르지 않습니다";
+const BAD_REPO = "저장소는 owner/name 형식으로 입력하세요";
+const NO_REQUIREMENT = "포함 요구사항을 1개 이상 고르세요";
+const SAME_DATE = "같은 날짜의 RELEASE가 이미 있습니다";
+const BAD_TASK = "포함 작업은 Task만 고를 수 있습니다";
+
+export interface ReleaseFormData {
+  today: string;
+  requirements: { path: string; id: string; title: string }[];
+  tasks: { path: string; id: string; title: string; requirements: string[] }[];
+  decision: Decision;
+}
+
+const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
+
+export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promise<ReleaseFormData> {
+  const g = buildGraph(state.docs);
+  const requirements = state.docs
+    .filter(isApprovedMerged)
+    .map((d) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path }))
+    .sort((a, b) => compareIds(a.id, b.id));
+  const tasks = g.docs
+    .filter((d) => d.type === "task")
+    .map((d) => ({
+      path: d.path,
+      id: d.id ?? d.path,
+      title: d.title ?? d.id ?? d.path,
+      requirements: resolvedLinks(g, d, "x-pm-requirements"),
+    }))
+    .sort((a, b) => compareIds(a.id, b.id));
+  return {
+    today: kstIso(new Date()).slice(0, 10),
+    requirements,
+    tasks,
+    decision: can("release.write", permissionContext(state)),
+  };
+}
+
+export async function createRelease(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { date: string; title: string; tag: string; repo: string; requirements: string[]; tasks: string[]; body: string },
+): Promise<WriteResult> {
+  const d = can("release.write", permissionContext(state));
+  if (!d.allowed) return forbidden(d.reason);
+  const date = input.date.trim();
+  if (!isValidDate(date)) return invalid(BAD_DATE);
+  const title = input.title.trim();
+  const problem = validateTitleBody(title, "");
+  if (problem) return invalid(problem);
+  const tag = input.tag.trim();
+  if (!isValidTagName(tag)) return invalid(BAD_TAG);
+  const repo = input.repo.trim();
+  if (repo !== "" && !isValidRepoName(repo)) return invalid(BAD_REPO);
+  const requirements = [...new Set(input.requirements)];
+  if (requirements.length === 0 || requirements.some((p) => !state.docs.some((doc) => doc.path === p && isApprovedMerged(doc)))) {
+    return invalid(NO_REQUIREMENT);
+  }
+  const tasks = [...new Set(input.tasks)];
+  if (tasks.some((p) => state.docs.find((doc) => doc.path === p)?.type !== "task")) return invalid(BAD_TASK);
+  const body = input.body.trim();
+  const bodyProblem = validateTitleBody(title, body);
+  if (bodyProblem) return invalid(bodyProblem);
+  const path = releasePath(date);
+  if (state.allDocPaths.includes(path)) return invalid(SAME_DATE);
+
+  const content = createDocument(
+    [
+      ["type", "release"],
+      ["title", title],
+      ["x-pm-status", "planned"],
+      ["x-pm-tag", tag],
+      ["x-pm-repo", repo || undefined],
+      ["x-pm-requirements", requirements.map(bundleLink)],
+      ["x-pm-tasks", tasks.length > 0 ? tasks.map(bundleLink) : undefined],
+    ],
+    `# ${title}${body ? `\n\n${body}` : ""}`,
+  );
+  const id = `RELEASE-${date}`;
+  const message = `pm: ${id} 작성`;
+  const result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
+  if (result.ok) {
+    return {
+      ok: true,
+      message: `${id}을(를) 만들었습니다${via(result)}`,
+      links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
+    };
+  }
+  return result.code === "conflict" ? { ...result, message: SAME_DATE } : result;
+}

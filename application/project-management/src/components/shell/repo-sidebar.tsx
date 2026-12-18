@@ -13,9 +13,10 @@ interface Props {
   repo: string;
   reviewCount: number | null;
   canCreate: Decision;
+  canRelease: Decision;
 }
 
-function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
+function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) {
   const pathname = usePathname();
   const reasonId = useId();
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
@@ -29,6 +30,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
   const reviews = `${base}/reviews`;
   const inReviews = pathname === reviews || pathname.startsWith(`${reviews}/`);
   const create = `${base}/requests/new`;
+  const release = `${base}/releases/new`;
   return (
     <nav aria-label="저장소 메뉴" className="flex flex-col gap-1">
       <Link href={base} aria-current={current(base)} className={item(pathname === base)}>
@@ -56,6 +58,20 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
           </span>
           <span id={`${reasonId}-create`} className="text-xs">
             {canCreate.reason}
+          </span>
+        </div>
+      )}
+      {canRelease.allowed ? (
+        <Link href={release} aria-current={current(release)} className={item(pathname === release)}>
+          새 RELEASE
+        </Link>
+      ) : (
+        <div className="flex flex-col gap-0.5 px-3 py-2 text-sm text-muted-foreground">
+          <span aria-disabled="true" aria-describedby={`${reasonId}-release`}>
+            새 RELEASE
+          </span>
+          <span id={`${reasonId}-release`} className="text-xs">
+            {canRelease.reason}
           </span>
         </div>
       )}

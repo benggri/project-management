@@ -197,7 +197,11 @@ async function handleWriteRepo(
     if (!sha) return r.branches.size === 0 ? json(res, 409, { message: "Git Repository is empty." }) : notFound();
     return json(res, 200, { ref: `refs/heads/${name}`, object: { sha, type: "commit" } });
   }
-  if (rest.startsWith("/git/ref/tags/") && method === "GET") return notFound();
+  if (rest.startsWith("/git/ref/tags/") && method === "GET") {
+    const tag = decodeURIComponent(rest.slice("/git/ref/tags/".length));
+    if (!r.tags.has(tag)) return notFound();
+    return json(res, 200, { ref: `refs/tags/${tag}`, object: { sha: r.branches.get(r.defaultBranch) ?? "", type: "commit" } });
+  }
 
   if (rest === "/git/refs" && method === "POST") {
     if (!canPush) return forbidden();
@@ -488,6 +492,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     target.labels.add(body.label);
     const item = target.newItem("pull", body.author, { title: body.title, head: branch, base: "main", labels: [body.label] });
     return json(res, 200, { id: item.number });
+  }
+  if (method === "POST" && path === "/__mock/seed-tag") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { repo?: string; tag?: string };
+    const target = stateRepo(body.repo ?? "");
+    if (!target || !body.tag) return json(res, 400, { message: "invalid seed-tag" });
+    target.tags.add(body.tag);
+    return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/commits-fail") {
     commitsFail = true;

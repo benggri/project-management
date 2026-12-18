@@ -6,6 +6,8 @@ import { VcsAuthError } from "@/lib/vcs";
 import { buildReviewRows } from "@/lib/write/review-rows";
 import { withVcs } from "@/lib/with-vcs";
 
+const noWrite = { allowed: false, reason: "저장소 쓰기 권한이 없습니다" } as const;
+
 async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   const state = await withVcs((vcs) =>
@@ -19,7 +21,8 @@ async function SidebarData({ params }: { params: Promise<{ owner: string; repo: 
       owner={owner}
       repo={repo}
       reviewCount={state ? buildReviewRows(state).length : null}
-      canCreate={state ? can("request.create", permissionContext(state)) : { allowed: false, reason: "저장소 쓰기 권한이 없습니다" }}
+      canCreate={state ? can("request.create", permissionContext(state)) : noWrite}
+      canRelease={state ? can("release.write", permissionContext(state)) : noWrite}
     />
   );
 }

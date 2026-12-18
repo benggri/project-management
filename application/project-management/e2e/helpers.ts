@@ -39,7 +39,7 @@ export { expect };
 export type MockViewer = "alice" | "bob" | "carol" | "dave" | "erin" | "frank";
 
 export async function mockControl(
-  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request",
+  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request" | "seed-tag",
   body?: unknown,
 ) {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, {

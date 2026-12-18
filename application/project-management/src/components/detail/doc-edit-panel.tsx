@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
+import { ReleaseStatus } from "@/components/detail/release-status";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { WriteResultView } from "@/components/write/write-result";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -191,7 +192,7 @@ export function DocEditPanel({
   editAction: Action;
 }) {
   const locked = data.lock !== null;
-  const statusOpen = data.status?.options.some((o) => o.decision.allowed) ?? false;
+  const statusOpen = data.type !== "release" && (data.status?.options.some((o) => o.decision.allowed) ?? false);
   const nothing = !locked && !statusOpen && !data.assignment?.decision.allowed && !data.edit.decision.allowed;
   if (nothing) {
     const reason =
@@ -206,7 +207,11 @@ export function DocEditPanel({
         편집
       </h2>
       {locked ? <p className="text-sm text-muted-foreground">{data.lock}</p> : null}
-      {data.status ? <StatusForm owner={owner} repo={repo} data={data} locked={locked} action={statusAction} /> : null}
+      {data.status && data.type === "release" ? (
+        <ReleaseStatus owner={owner} repo={repo} data={data} locked={locked} action={statusAction} />
+      ) : data.status ? (
+        <StatusForm owner={owner} repo={repo} data={data} locked={locked} action={statusAction} />
+      ) : null}
       {data.assignment ? <AssignmentForm owner={owner} repo={repo} data={data} locked={locked} action={assignmentAction} /> : null}
       {locked ? (
         <Button type="button" variant="outline" size="sm" disabled>

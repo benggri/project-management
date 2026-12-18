@@ -304,7 +304,7 @@ test("conflict keeps grid state", async ({ page }) => {
 test("client cannot open editor", async ({ page }) => {
   await loginAs(page, "carol");
   await page.goto("/repos/acme/write/members/edit");
-  await expect(page.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
+  await expect(page.getByRole("main").getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
