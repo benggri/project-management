@@ -4,18 +4,20 @@ import { notFound } from "next/navigation";
 import { ConversationThread } from "@/components/detail/conversation-thread";
 import { DocEditPanel } from "@/components/detail/doc-edit-panel";
 import { DocDetailView } from "@/components/detail/doc-detail";
+import { TestRecordForm } from "@/components/detail/test-record-form";
 import { Button, Skeleton, buttonVariants } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { CONVERSATION_TYPES } from "@/lib/pm/conversation";
 import { can } from "@/lib/pm/permissions";
-import { breakdownAction } from "@/lib/pm/breakdown";
+import { breakdownAction, breakdownOffered, isRequirement } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
 import { editRefusal, tryLoadDocEdit } from "@/lib/write/doc-edit";
+import { bugFromTestHref } from "@/lib/write/tests";
 import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
-import { changeStatusAction, commentConversationAction, editWorkDocumentAction, updateAssignmentAction } from "./actions";
+import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
   const { owner, repo, path: segments } = await params;
@@ -44,11 +46,30 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       </DisabledReason>
     )
   ) : undefined;
+  const ctx = permissionContext(state);
+  const testWrite = can("test.write", ctx);
+  const writeTest =
+    isRequirement(doc) && breakdownOffered(ctx) ? (
+      testWrite.allowed ? (
+        <div>
+          <Link href={`/repos/${repoPath}/tests/new?requirement=${encodeURIComponent(doc.path)}`} className={buttonVariants({ variant: "outline" })}>
+            TEST 작성
+          </Link>
+        </div>
+      ) : (
+        <DisabledReason decision={testWrite}>
+          <Button type="button" variant="outline">
+            TEST 작성
+          </Button>
+        </DisabledReason>
+      )
+    ) : undefined;
   const refusal = edit ? null : editRefusal(state, doc.type);
   const actions =
-    breakdown || edit || refusal ? (
+    breakdown || writeTest || edit || refusal ? (
       <>
         {breakdown}
+        {writeTest}
         {edit ? (
           <DocEditPanel
             owner={owner}
@@ -63,6 +84,34 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         ) : null}
       </>
     ) : undefined;
+  let testRecord: ReactNode;
+  if (doc.type === "test" && breakdownOffered(ctx)) {
+    const decision = !testWrite.allowed
+      ? testWrite
+      : ["ready", "passed", "failed"].includes(doc.status ?? "")
+        ? testWrite
+        : ({ allowed: false, reason: "준비(ready) 상태로 바꾼 뒤 기록하세요" } as const);
+    const bug = can("bug.create", ctx);
+    const bugLink = (
+      <Link href={bugFromTestHref(owner, repo, doc.path)} prefetch={false} className={buttonVariants({ variant: "outline" })}>
+        BUG 만들기
+      </Link>
+    );
+    testRecord = (
+      <>
+        <TestRecordForm owner={owner} repo={repo} path={doc.path} decision={decision} action={recordTestRunAction} />
+        {bug.allowed ? (
+          <div>{bugLink}</div>
+        ) : (
+          <DisabledReason decision={bug}>
+            <Button type="button" variant="outline">
+              BUG 만들기
+            </Button>
+          </DisabledReason>
+        )}
+      </>
+    );
+  }
   const issueId = CONVERSATION_TYPES.includes(doc.type) ? issueIdOf(doc.fields) : null;
   let conversation: ReactNode;
   if (issueId) {
@@ -98,6 +147,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <DocDetailView detail={detail} repoPath={repoPath} actions={actions} />
+      {testRecord}
       {conversation}
     </div>
   );

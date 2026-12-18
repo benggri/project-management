@@ -110,3 +110,54 @@ test("read-only viewer sees a single refusal line instead of the edit section", 
   await expect(page.getByRole("region", { name: "편집" })).toHaveCount(0);
   await expect(page.getByRole("article").getByText("저장소 쓰기 권한이 없습니다")).toHaveCount(1);
 });
+
+const FR_001 = `${BASE}/functional/FR-001-kakao-login.md`;
+const TEST_001 = "/repos/acme/work/docs/test/TEST-001-kakao-login.md";
+
+test("qa creates test, readies it, records failure then pass", async ({ page }) => {
+  await loginAs(page, "frank");
+  await page.goto(FR_001);
+  await page.getByRole("link", { name: "TEST 작성" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "새 TEST" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "FR-001 카카오 로그인" })).toBeChecked();
+  await page.getByLabel("제목").fill("카카오 로그인 실패 처리");
+  await shot(page, "60-test-new");
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("TEST-002을(를) 만들었습니다")).toBeVisible();
+  await page.getByRole("link", { name: "TEST-002", exact: true }).click();
+
+  const record = page.getByRole("region", { name: "결과 기록" });
+  await expect(record.getByText("준비(ready) 상태로 바꾼 뒤 기록하세요")).toBeVisible();
+  const edit = page.getByRole("region", { name: "편집" });
+  await edit.getByLabel("상태").selectOption({ label: "준비" });
+  await edit.getByRole("button", { name: "상태 저장" }).click();
+  await expect(edit.getByText("TEST-002 상태를 바꿨습니다")).toBeVisible();
+
+  await page.reload();
+  await record.getByRole("radio", { name: "실패" }).check();
+  await record.getByLabel("메모").fill("토큰 만료 시 오류");
+  await record.getByRole("button", { name: "기록" }).click();
+  await expect(record.getByText("실행 결과를 기록했습니다(실패)")).toBeVisible();
+  await expect(record.getByRole("link", { name: "BUG 만들기" })).toBeVisible();
+  await shot(page, "61-test-record-failed");
+
+  await page.reload();
+  await record.getByRole("radio", { name: "통과" }).check();
+  await record.getByRole("button", { name: "기록" }).click();
+  await expect(record.getByText("실행 결과를 기록했습니다(통과)")).toBeVisible();
+  await page.reload();
+  await expect(frontMatter(page, "x-pm-status")).toContainText("passed");
+  await expect(page.getByRole("row", { name: /frank/ })).toHaveCount(2);
+});
+
+test("broken run history is refused", async ({ page }) => {
+  await loginAs(page, "frank");
+  await page.goto(TEST_001);
+  const record = page.getByRole("region", { name: "결과 기록" });
+  await record.getByRole("radio", { name: "통과" }).check();
+  await record.getByRole("button", { name: "기록" }).click();
+  await expect(record.getByText('실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요')).toBeVisible();
+  await shot(page, "62-test-history-broken");
+  await page.reload();
+  await expect(frontMatter(page, "x-pm-status")).toContainText("ready");
+});

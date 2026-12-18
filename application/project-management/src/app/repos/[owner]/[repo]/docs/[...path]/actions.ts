@@ -6,6 +6,7 @@ import { commentOnConversation } from "@/lib/write/conversation";
 import { loadRepoState, type RepoState } from "@/lib/write/context";
 import { invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
+import { recordTestRun } from "@/lib/write/tests";
 import type { VcsClient } from "@/lib/vcs";
 import { withVcs } from "@/lib/with-vcs";
 
@@ -64,6 +65,17 @@ export async function editWorkDocumentAction(_prev: WriteResult | null, form: Fo
       baseBlobSha: text(form, "baseBlobSha"),
       title: text(form, "title"),
       body: text(form, "body"),
+    }),
+  );
+}
+
+export async function recordTestRunAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
+  const choice = text(form, "result");
+  return run(form, (vcs, state) =>
+    recordTestRun(vcs, state, {
+      path: text(form, "path"),
+      passed: choice === "pass" ? true : choice === "fail" ? false : null,
+      memo: text(form, "memo"),
     }),
   );
 }
