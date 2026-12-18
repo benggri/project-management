@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import {
   APP_PROXY_COLLABORATORS,
   buildAppProxyDocs,
+  buildLifeDocs,
   buildWorkDocs,
   buildWriteDocs,
+  LIFE_COLLABORATORS,
   WORK_COLLABORATORS,
   WRITE_COLLABORATORS,
   type WriteLogin,
@@ -12,6 +14,7 @@ import {
 export const WRITE_REPO = "acme/write";
 export const BLANK_REPO = "acme/blank";
 export const WORK_REPO = "acme/work";
+export const LIFE_REPO = "acme/life";
 // App 모드 전용. OAuth 모드의 /user/repos에는 나타나지 않는다.
 export const APP_PROXY_REPO = "acme/app-proxy";
 
@@ -156,6 +159,22 @@ export class RepoState {
     const commit = this.putCommit(message, this.putTree(tree), [head]);
     this.branches.set(branch, commit.sha);
     return commit.sha;
+  }
+
+  // 초기 커밋 이후 기본 브랜치에 쌓인 커밋(오래된 순)과 각 커밋이 바꾼 파일.
+  mainLog(): { message: string; files: string[] }[] {
+    const log: { message: string; files: string[] }[] = [];
+    let sha = this.branches.get(this.defaultBranch);
+    while (sha) {
+      const c = this.commits.get(sha);
+      if (!c || c.parents.length === 0) break;
+      const before = this.treeOf(c.parents[0]) ?? new Map();
+      const after = this.treeOf(sha) ?? new Map();
+      const files = [...new Set([...before.keys(), ...after.keys()])].filter((p) => before.get(p) !== after.get(p));
+      log.unshift({ message: c.message, files: files.sort() });
+      sha = c.parents[0];
+    }
+    return log;
   }
 
   private ancestors(sha: string): Set<string> {
@@ -315,6 +334,11 @@ export function createWriteState(): MockWriteState {
   const nfrIssue = work.newItem("issue", "carol", { title: "NFR-001 응답 시간" });
   nfrIssue.comments.push({ user: "carol", body: "응답 시간 기준을 확인 부탁드립니다", created_at: work.timestamp() });
   work.newItem("issue", "carol", { title: "FR-002 네이버 로그인" });
+  const life = new RepoState(LIFE_REPO);
+  life.seedMain(buildLifeDocs());
+  life.collaborators = LIFE_COLLABORATORS.map((c) => ({ ...c }));
+  // REQ-001의 x-pm-issue(issues/1)와 번호를 맞춘다.
+  life.newItem("issue", "erin", { title: "REQ-001 로그인 요구" });
   const appProxy = new RepoState(APP_PROXY_REPO);
   appProxy.seedMain(buildAppProxyDocs());
   appProxy.collaborators = APP_PROXY_COLLABORATORS.map((c) => ({ ...c }));
@@ -323,6 +347,7 @@ export function createWriteState(): MockWriteState {
       [WRITE_REPO, write],
       [BLANK_REPO, blank],
       [WORK_REPO, work],
+      [LIFE_REPO, life],
       [APP_PROXY_REPO, appProxy],
     ]),
     viewer: "alice",

@@ -359,3 +359,100 @@ export function buildAppProxyDocs(): Record<string, string> {
     ),
   };
 }
+
+export const LIFE_COLLABORATORS: { login: string; permissions: Record<string, boolean> }[] = [
+  { login: "alice", permissions: perms(true, true) },
+  { login: "bob", permissions: perms(false, true) },
+  { login: "dave", permissions: perms(false, true) },
+  { login: "frank", permissions: perms(false, true) },
+  { login: "erin", permissions: perms(false, false) },
+];
+
+const LIFE_FR1 = "/requirements/functional/FR-001-login.md";
+const LIFE_FR2 = "/requirements/functional/FR-002-logout.md";
+const LIFE_STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-login";
+
+// acme/life: 대체·폐기·되살리기 시나리오용 저장소. 폐기 문서(TASK-003·TASK-004)는 후보 제외 확인용이다.
+export function buildLifeDocs(): Record<string, string> {
+  const frBody = (n: number) => `# ${n === 1 ? "로그인" : "로그아웃"}\n\n${n === 1 ? "로그인한다." : "로그아웃한다."}`;
+  const review = (body: string) => [
+    "x-pm-review:",
+    "  result: approved",
+    "  by: bob",
+    "  at: 2026-12-17T10:00:00+09:00",
+    `  body-hash: ${bodyHash(body)}`,
+  ];
+  const fr = (n: number) =>
+    doc(
+      [
+        "type: functional-requirement",
+        `title: ${n === 1 ? "로그인" : "로그아웃"}`,
+        "x-pm-status: approved",
+        "x-pm-requirement: /requirements/REQ-001-login.md",
+        ...review(frBody(n)),
+      ],
+      frBody(n),
+    );
+  const task = (title: string, front: string[]) => doc(["type: task", ...front], `# ${title}`);
+  return {
+    "docs/index.md": doc(["type: index", "title: acme/life 문서"], "# acme/life 문서"),
+    "docs/members.md": doc(
+      [
+        "type: members",
+        "x-pm-members:",
+        "  - login: alice",
+        "    roles: [owner]",
+        "  - login: bob",
+        "    roles: [manager]",
+        "  - login: dave",
+        "    roles: [developer]",
+        "  - login: frank",
+        "    roles: [qa]",
+        "  - login: erin",
+        "    roles: [client]",
+      ],
+      "# 멤버",
+    ),
+    "docs/requirements/REQ-001-login.md": doc(
+      [
+        "type: requirement",
+        "title: 로그인 요구",
+        "x-pm-status: accepted",
+        "x-pm-author: erin",
+        "x-pm-issue: https://github.com/acme/life/issues/1",
+      ],
+      "# 로그인 요구\n\n로그인하고 싶습니다.",
+    ),
+    "docs/requirements/functional/FR-001-login.md": fr(1),
+    "docs/requirements/functional/FR-002-logout.md": fr(2),
+    "docs/development/epic/EPIC-001-auth/epic.md": doc(["type: epic", "title: 인증"], "# 인증"),
+    [`${LIFE_STORY}/story.md`]: doc(["type: story", "title: 로그인"], "# 로그인"),
+    [`${LIFE_STORY}/task/TASK-001-form.md`]: task("로그인 폼", [
+      "x-pm-status: in-progress",
+      "x-pm-layer: frontend",
+      "x-pm-assignee: dave",
+      "x-pm-requirements:",
+      `  - ${LIFE_FR1}`,
+    ]),
+    [`${LIFE_STORY}/task/TASK-002-logout.md`]: task("로그아웃 API", [
+      "x-pm-status: todo",
+      "x-pm-layer: backend",
+      "x-pm-requirements:",
+      `  - ${LIFE_FR2}`,
+    ]),
+    [`${LIFE_STORY}/task/TASK-003-old.md`]: task("옛 작업", [
+      "x-pm-status: done",
+      "status: deprecated",
+      "superseded_by: /development/epic/EPIC-001-auth/story/STORY-001-login/task/TASK-002-logout.md",
+    ]),
+    [`${LIFE_STORY}/task/TASK-004-dropped.md`]: task("버린 작업", ["x-pm-status: todo", "status: deprecated"]),
+    [`${LIFE_STORY}/bug/BUG-001-redirect.md`]: doc(
+      ["type: bug", "x-pm-status: open", "x-pm-layer: backend"],
+      "# 리다이렉트 오류",
+    ),
+    "docs/test/TEST-001-login.md": doc(
+      ["type: test", "x-pm-status: ready", "x-pm-requirements:", `  - ${LIFE_FR1}`],
+      "# 로그인 테스트",
+    ),
+  };
+}

@@ -123,7 +123,8 @@ test("breakdown disabled for in-review FR and non-manager", async ({ page }) => 
   await expect(page.locator("#trace").getByRole("row", { name: /(?<![A-Z])FR-001/ })).toContainText("manager 역할이 필요합니다");
   await page.goto(FR_001);
   await expect(page.getByRole("button", { name: "분해" })).toBeDisabled();
-  await expect(page.getByText("manager 역할이 필요합니다")).toBeVisible();
+  // 대체·폐기 버튼의 사유도 같은 문구라 둘 이상 보인다
+  await expect(page.getByText("manager 역할이 필요합니다").first()).toBeVisible();
 });
 
 test("breakdown validation keeps input", async ({ page }) => {

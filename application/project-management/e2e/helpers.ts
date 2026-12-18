@@ -80,3 +80,15 @@ export async function mockState() {
     pulls: { repo: string; number: number; user: string }[];
   };
 }
+
+export async function repoLog(repo: string) {
+  const res = await fetch(`${MOCK_URL}/__mock/repo-log?repo=${encodeURIComponent(repo)}`);
+  return (await res.json()) as { message: string; files: string[] }[];
+}
+
+export async function pullStateOf(repo: string, number: number) {
+  const res = await fetch(`${MOCK_URL}/repos/${repo}/pulls/${number}`, {
+    headers: { Authorization: "Bearer mock-access-token" },
+  });
+  return (await res.json()) as { state: string; merged_at: string | null; labels: { name: string }[] };
+}

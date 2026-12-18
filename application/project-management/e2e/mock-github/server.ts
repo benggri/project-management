@@ -571,6 +571,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       [...r.items.values()].filter((i) => i.kind === "pull").map((i) => ({ repo: r.full, number: i.number, user: i.user })),
     ),
   });
+  if (method === "GET" && path === "/__mock/repo-log") {
+    const target = stateRepo(url.searchParams.get("repo") ?? "");
+    if (!target) return json(res, 400, { message: "unknown repo" });
+    return json(res, 200, target.mainLog());
+  }
   if (method === "POST" && path === "/__mock/installation-token-fail") {
     app.installationTokenFail = true;
     return json(res, 200, { ok: true });
