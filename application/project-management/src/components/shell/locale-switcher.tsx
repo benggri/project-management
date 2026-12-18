@@ -6,7 +6,7 @@ import { nativeSelectClass } from "@/components/shared/field-styles";
 import { setLocaleAction } from "@/i18n/actions";
 import { useLocale, useT } from "@/i18n/client";
 import { LOCALES } from "@/i18n/locale";
-import { LOCALE_NAMES } from "@/i18n/messages/ko/locale-names";
+import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { cn } from "@/lib/utils";
 
 export function LocaleSwitcher({ className }: { className?: string }) {
@@ -16,6 +16,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
   const [pending, startTransition] = useTransition();
 
   function change(value: string) {
+    if (pending) return;
     startTransition(async () => {
       const form = new FormData();
       form.set("locale", value);
@@ -29,7 +30,6 @@ export function LocaleSwitcher({ className }: { className?: string }) {
       aria-label={t("common.language")}
       aria-busy={pending}
       value={locale}
-      disabled={pending}
       onChange={(e) => change(e.target.value)}
       className={cn(nativeSelectClass, className)}
     >

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "@/i18n/translate";
 import { msg, type MessageKey } from "@/i18n/types";
 
@@ -25,28 +25,31 @@ describe("translator", () => {
     }
   });
 
-  it("t interpolates params and nested Msg", () => {
-    const tr = createTranslator("en");
-    const dict = tr as unknown as { t: (k: string, p?: Record<string, unknown>) => string };
-    expect(tr.t("common.close")).toBe("Close");
-    // 중첩 Msg: 매개변수가 다시 번역된다
-    expect(tr.msg(msg("common.help"))).toBe("Help");
-    expect(dict.t("common.close", { x: 1 })).toBe("Close");
-  });
+  describe("with a templated key", () => {
+    let original: string;
+    beforeEach(async () => {
+      const { ko } = await import("@/i18n/messages/ko");
+      original = ko.common.close;
+      (ko.common as { close: string }).close = "닫기 {name}";
+    });
+    afterEach(async () => {
+      const { ko } = await import("@/i18n/messages/ko");
+      (ko.common as { close: string }).close = original;
+    });
 
-  it("missing param keeps placeholder and warns", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const mod = await import("@/i18n/messages/ko");
-    const original = mod.ko.common.close;
-    (mod.ko.common as { close: string }).close = "닫기 {name}";
-    try {
+    it("t interpolates params and nested Msg", () => {
+      const tr = createTranslator("ko");
+      expect(tr.t("common.close", { name: 3 })).toBe("닫기 3");
+      expect(tr.t("common.close", { name: "x" })).toBe("닫기 x");
+      expect(tr.t("common.close", { name: msg("entity.epic") })).toBe("닫기 에픽");
+      expect(tr.msg(msg("common.close", { name: msg("entity.bug") }))).toBe("닫기 버그");
+    });
+
+    it("missing param keeps placeholder and warns", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       expect(createTranslator("ko").t("common.close")).toBe("닫기 {name}");
       expect(warn).toHaveBeenCalled();
-      expect(createTranslator("ko").t("common.close", { name: msg("entity.epic") })).toBe("닫기 에픽");
-      expect(createTranslator("ko").t("common.close", { name: 3 })).toBe("닫기 3");
-    } finally {
-      (mod.ko.common as { close: string }).close = original;
-    }
+    });
   });
 
   it("plural picks one/other for en and other for ko", async () => {

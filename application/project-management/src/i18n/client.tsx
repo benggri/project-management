@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { createTranslator, type Translator } from "./translate";
 import type { Locale } from "./types";
 
@@ -27,6 +27,5 @@ export function useLocale(): Locale {
 }
 
 export function useT(): Translator {
-  const locale = useLocale();
-  return useMemo(() => createTranslator(locale), [locale]);
+  return createTranslator(useLocale());
 }

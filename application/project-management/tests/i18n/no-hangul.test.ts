@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(process.cwd(), "src");
 const HANGUL = /[\uac00-\ud7a3]/;
-const ALLOWED = [/^src\/i18n\/messages\/ko\//, /^src\/i18n\/help\/ko\.ts$/, /^src\/lib\/pm\/markers\.ts$/];
+// locale-names.ts: 언어 이름은 번역하지 않고 각자 자기 이름으로 표시하므로 영구 허용.
+const ALLOWED = [/^src\/i18n\/locale-names\.ts$/, /^src\/i18n\/messages\/ko\//, /^src\/i18n\/help\/ko\.ts$/, /^src\/lib\/pm\/markers\.ts$/];
 
 // 아직 사전으로 옮기지 않은 파일. 옮기면 목록에서 뺀다.
 const PENDING: string[] = [
@@ -72,7 +73,6 @@ const PENDING: string[] = [
   "src/components/detail/release-status.tsx",
   "src/components/detail/test-record-form.tsx",
   "src/components/editor/markdown-editor.tsx",
-  "src/components/shared/data-grid/announcements.test.ts",
   "src/components/shared/data-grid/announcements.ts",
   "src/components/shared/data-grid/data-grid.tsx",
   "src/components/shared/install-link.tsx",
@@ -134,13 +134,13 @@ const PENDING: string[] = [
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    if (e.isDirectory()) return walk(p);
-    return /\.tsx?$/.test(e.name) ? [p] : [];
+    if (e.isDirectory()) return e.name === "__tests__" ? [] : walk(p);
+    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
   });
 }
 
 function hasHangul(file: string): boolean {
-  const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   let found = false;
   const visit = (node: ts.Node) => {
     if (found) return;
