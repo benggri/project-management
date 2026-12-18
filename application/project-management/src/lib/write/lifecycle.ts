@@ -139,7 +139,14 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);
 
-  const base = await readForWrite(vcs, state, input.path);
+  const reviewed = REVIEWED_TYPES.includes(doc.type);
+  // 검토 유형은 pm:direct를 타지 않으므로 기준은 항상 기본 브랜치 값이다.
+  const readBase = async (path: string) => {
+    if (!reviewed) return readForWrite(vcs, state, path);
+    const file = await vcs.readFile(state.ref, state.repo.defaultBranch, path);
+    return file ? { content: file.content, baseBlobSha: file.blobSha as string | null } : null;
+  };
+  const base = await readBase(input.path);
   if (!base) return invalid(NOT_FOUND);
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   if (base.baseBlobSha !== input.baseBlobSha) return changedFirst();
@@ -155,7 +162,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
     const problem = supersedeTargetProblem(state.docs, doc, input.target ?? "", pendingOf(state));
     if (problem) return invalid(problem);
     // 기본 브랜치 스냅샷이 아니라 쓸 브랜치 기준으로 대상이 아직 현재 문서인지 확인한다.
-    const targetBase = await readForWrite(vcs, state, input.target!);
+    const targetBase = await readBase(input.target!);
     const targetNow = targetBase ? parseDocument({ path: input.target!, content: targetBase.content }) : null;
     if (!targetNow || isRetired(targetNow)) return invalid(LIFECYCLE_MESSAGES.badTarget);
   }
@@ -166,7 +173,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
   }
 
   const old = idOf(doc);
-  if (REVIEWED_TYPES.includes(doc.type)) {
+  if (reviewed) {
     try {
       return await reviewedChange(vcs, state, input, doc, base, replacementTitle);
     } catch (e) {
@@ -270,8 +277,10 @@ async function reviewedChange(
   const to = input.method === "existing" ? state.docs.find((d) => d.path === input.target) : undefined;
   const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
 
-  const open = (plan: (id: string | null) => { files: FileChange[]; prTitle: string; message: string; body: string }) =>
-    withNumberRetry(async (extraUsed) => {
+  type Plan = { files: FileChange[]; prTitle: string; message: string; body: string };
+  // 번호를 새로 매기는 "new"만 충돌 시 다시 시도한다.
+  const open = (plan: (id: string | null) => Plan) => {
+    const attempt = async (extraUsed: string[]) => {
       const kind = KIND_OF_TYPE[doc.type];
       const newId = input.method === "new" ? nextDocId(kind, [...state.allDocPaths, ...extraUsed]) : null;
       const p = plan(newId);
@@ -315,7 +324,9 @@ async function reviewedChange(
         const result = toWriteError(e);
         return { result: unify(result), paths };
       }
-    });
+    };
+    return input.method === "new" ? withNumberRetry(attempt) : attempt([]).then((t) => t.result);
+  };
   const oldFile = (content: string): FileChange => ({ path: input.path, content, baseBlobSha: input.baseBlobSha });
   const bodyOf = (...lines: string[]) => lines.filter(Boolean).join("\n\n");
 

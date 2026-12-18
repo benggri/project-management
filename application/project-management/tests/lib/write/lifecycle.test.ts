@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { VcsChangeRequestPartialError } from "@/lib/vcs";
 import { describe, expect, it } from "vitest";
 import { CHANGED_FIRST_MESSAGE } from "@/lib/write/doc-edit";
 import { changeLifecycle, loadLifecycleForm } from "@/lib/write/lifecycle";
@@ -244,6 +245,84 @@ describe("changeLifecycle", () => {
       expect(r).toMatchObject({ ok: true, message: "REQ-001 폐기 요청을 만들었습니다" });
       expect(prOf(f)).toMatchObject({ title: "[REQ-001] 폐기", labels: ["pm:request"], body: "Refs owner/repo#7" });
       expect(commitOf(f).message).toBe("pm: REQ-001 폐기\n\n중복");
+    });
+
+    it("uses main's blob even when an open pm:direct PR changed the doc on its branch", async () => {
+      const f = reviewed();
+      const s0 = (await f.state())!;
+      const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+      await f.client.ensureLabels(s0.ref, ["pm:direct"]);
+      await f.client.createBranch(s0.ref, "pm/direct-x", head);
+      await f.client.commitFiles(s0.ref, "pm/direct-x", {
+        message: "x",
+        files: [{ path: FR, content: FR_BODY.replace("title: L", "title: Direct"), baseBlobSha: sha(FR_BODY) }],
+      });
+      await f.client.createChangeRequest(s0.ref, {
+        head: "pm/direct-x",
+        base: "main",
+        title: "direct",
+        body: "",
+        labels: ["pm:direct"],
+      });
+      const before = commits(f).length;
+      const r = await changeLifecycle(f.client, (await f.state())!, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "retire",
+      });
+      expect(r).toMatchObject({ ok: true, message: "FR-001 폐기 요청을 만들었습니다" });
+      expect(commits(f)).toHaveLength(before + 1);
+      expect(commits(f)[before].args[1]).not.toBe("pm/direct-x");
+      expect(commitOf(f, before).files[0].baseBlobSha).toBe(sha(FR_BODY));
+    });
+
+    it("partial PR failure returns partial with the PR link and keeps the branch", async () => {
+      const f = reviewed();
+      const cr = {
+        id: "9",
+        url: "https://github.com/o/r/pull/9",
+      } as unknown as ConstructorParameters<typeof VcsChangeRequestPartialError>[1];
+      f.failNext("createChangeRequest", new VcsChangeRequestPartialError("partial", cr));
+      const r = await changeLifecycle(f.client, (await f.state())!, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "retire",
+      });
+      expect(r).toMatchObject({ ok: false, code: "partial", links: [{ label: "PR", url: cr.url }] });
+      expect(f.callsOf("deleteBranch")).toHaveLength(0);
+    });
+
+    it("new replacement retries with the next ID when the path collides", async () => {
+      const f = reviewed();
+      const state = (await f.state())!;
+      await f.client.commitFiles(state.ref, "main", {
+        message: "x",
+        files: [{ path: "docs/requirements/functional/FR-002-new.md", content: "x", baseBlobSha: null }],
+      });
+      const r = await changeLifecycle(f.client, state, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "new",
+        title: "New",
+        body: "b",
+      });
+      expect(r).toMatchObject({ ok: true });
+      expect(f.callsOf("deleteBranch")).toHaveLength(1);
+      expect(f.callsOf("createBranch")).toHaveLength(2);
+      expect(f.branches.size).toBe(2);
+      expect(prOf(f).title).toBe("[FR-003] New (FR-001 대체)");
+    });
+
+    it("PR body is only Supersedes when the old doc has no issue", async () => {
+      const f = reviewed();
+      await changeLifecycle(f.client, (await f.state())!, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "new",
+        title: "N",
+        body: "b",
+      });
+      expect(prOf(f).body).toBe("Supersedes FR-001");
     });
 
     it("branch is discarded when PR creation fails before PR exists", async () => {
