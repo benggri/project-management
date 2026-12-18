@@ -169,16 +169,104 @@ describe("changeLifecycle", () => {
     for (const x of [f, dev, ro]) expect(commits(x)).toHaveLength(0);
   });
 
-  it("reviewed types are not allowed yet", async () => {
-    const f = setup();
-    const body = "---\ntype: functional-requirement\ntitle: L\n---\n\n# L\n";
-    const r = await changeLifecycle(f.client, (await f.state())!, {
-      path: FR,
-      baseBlobSha: sha(body),
-      method: "retire",
+  describe("reviewed types", () => {
+    const REQ = "docs/requirements/request/REQ-001-login.md";
+    const FR_BODY = "---\ntype: functional-requirement\ntitle: L\nx-pm-status: approved\n---\n\n# L\n";
+    const REQ_BODY =
+      "---\ntype: requirement\ntitle: R\nx-pm-author: alice\nx-pm-requested-by: client-co\n" +
+      "x-pm-issue: owner/repo#7\n---\n\n# R\n";
+    const reviewed = (opts: { viewer?: string; permission?: "read" | "write" } = {}) =>
+      createFakeVcs({
+        viewer: opts.viewer ?? "kim",
+        permission: opts.permission,
+        files: {
+          "docs/members.md": membersFile({ kim: ["manager", "owner"] }),
+          [FR]: FR_BODY,
+          [REQ]: REQ_BODY,
+        },
+      });
+    const prOf = (f: ReturnType<typeof reviewed>) => [...f.prs.values()][0] as unknown as {
+      title: string;
+      body: string;
+      labels: string[];
+    };
+
+    it("FR new replacement opens pm:requirement PR with both files and in-review status", async () => {
+      const f = reviewed();
+      const r = await changeLifecycle(f.client, (await f.state())!, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "new",
+        title: "새 제목",
+        body: "본문",
+      });
+      expect(r).toMatchObject({ ok: true, message: "FR-001 대체 요청을 만들었습니다" });
+      const pr = prOf(f);
+      expect(pr.title).toBe("[FR-002] 새 제목 (FR-001 대체)");
+      expect(pr.body.split("\n")[0]).toBe("Supersedes FR-001");
+      expect(pr.labels).toEqual(["pm:requirement"]);
+      expect(commits(f).map((c) => c.args[1])).not.toContain("main");
+      const files = commitOf(f).files;
+      expect(files).toHaveLength(2);
+      const branch = commits(f)[0].args[1] as string;
+      expect(f.file(branch, files[0].path)).toContain("x-pm-status: in-review");
+      expect(f.file(branch, FR)).toContain("status: deprecated");
+      expect(f.file("main", FR)).toBe(FR_BODY);
     });
-    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.notAllowed });
-    expect(commits(f)).toHaveLength(0);
+
+    it("REQ new replacement keeps requested-by, sets author to viewer, no issue, body has Refs", async () => {
+      const f = reviewed();
+      await changeLifecycle(f.client, (await f.state())!, {
+        path: REQ,
+        baseBlobSha: sha(REQ_BODY),
+        method: "new",
+        title: "새 요청",
+        body: "본문",
+      });
+      const branch = commits(f)[0].args[1] as string;
+      const created = f.file(branch, commitOf(f).files[0].path)!;
+      expect(created).toContain("x-pm-author: kim");
+      expect(created).toContain("x-pm-requested-by: client-co");
+      expect(created).not.toContain("x-pm-issue");
+      expect(prOf(f).body).toBe("Supersedes REQ-001\n\nRefs owner/repo#7");
+      expect(prOf(f).labels).toEqual(["pm:request"]);
+      expect(f.callsOf("createConversation")).toHaveLength(0);
+    });
+
+    it("REQ retire opens pm:request PR titled [REQ-001] 폐기", async () => {
+      const f = reviewed();
+      const r = await changeLifecycle(f.client, (await f.state())!, {
+        path: REQ,
+        baseBlobSha: sha(REQ_BODY),
+        method: "retire",
+        reason: "중복",
+      });
+      expect(r).toMatchObject({ ok: true, message: "REQ-001 폐기 요청을 만들었습니다" });
+      expect(prOf(f)).toMatchObject({ title: "[REQ-001] 폐기", labels: ["pm:request"], body: "Refs owner/repo#7" });
+      expect(commitOf(f).message).toBe("pm: REQ-001 폐기\n\n중복");
+    });
+
+    it("branch is discarded when PR creation fails before PR exists", async () => {
+      const f = reviewed();
+      f.failNext("createChangeRequest", new Error("boom"));
+      await expect(
+        changeLifecycle(f.client, (await f.state())!, { path: REQ, baseBlobSha: sha(REQ_BODY), method: "retire" }),
+      ).rejects.toThrow("boom");
+      expect(f.callsOf("deleteBranch")).toHaveLength(1);
+      expect([...f.branches.keys()]).toEqual(["main"]);
+    });
+
+    it("client with read permission in app mode is refused and no service client is requested", async () => {
+      const f = reviewed({ permission: "read" });
+      const r = await changeLifecycle(f.client, (await f.state())!, {
+        path: FR,
+        baseBlobSha: sha(FR_BODY),
+        method: "retire",
+      });
+      expect(r).toMatchObject({ ok: false, code: "forbidden" });
+      expect(f.callsOf("createBranch")).toHaveLength(0);
+      expect(commits(f)).toHaveLength(0);
+    });
   });
 
   it("already retired version on pm:direct branch refuses second retire", async () => {

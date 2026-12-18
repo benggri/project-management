@@ -17,13 +17,21 @@ import {
 } from "@/lib/pm/lifecycle";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { lifecycleDecision, type Decision } from "@/lib/pm/permissions";
-import type { FileChange, VcsClient } from "@/lib/vcs";
-import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { VcsChangeRequestPartialError, type FileChange, type VcsClient } from "@/lib/vcs";
+import {
+  branchName,
+  discardBranch,
+  permissionContext,
+  reviewPath,
+  validateTitleBody,
+  type RepoState,
+} from "./context";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
 import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
 import {
   INVALID_REQUEST_MESSAGE,
   NOT_ON_DIRECT_BRANCH_MESSAGE,
+  PARTIAL_MESSAGE,
   forbidden,
   invalid,
   toWriteError,
@@ -157,10 +165,14 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
     if (problem) return invalid(problem);
   }
 
-  // 검토 유형(REQ/FR/NFR)은 PR 경로가 생기기 전까지 거부한다.
-  if (REVIEWED_TYPES.includes(doc.type)) return invalid(LIFECYCLE_MESSAGES.notAllowed);
-
   const old = idOf(doc);
+  if (REVIEWED_TYPES.includes(doc.type)) {
+    try {
+      return await reviewedChange(vcs, state, input, doc, base, replacementTitle);
+    } catch (e) {
+      return toWriteError(e);
+    }
+  }
   const oldFile = (content: string): FileChange => ({
     path: input.path,
     content,
@@ -238,4 +250,115 @@ async function replaceWithNew(
       },
     };
   });
+}
+
+const VERB: Record<LifecycleMethod, string> = { new: "대체", existing: "대체", retire: "폐기", restore: "되살리기" };
+
+async function reviewedChange(
+  vcs: VcsClient,
+  state: RepoState,
+  input: LifecycleInput,
+  doc: ParsedDoc,
+  base: { content: string; baseBlobSha: string | null },
+  title: string,
+): Promise<WriteResult> {
+  const { ref, repo } = state;
+  const old = idOf(doc);
+  const label = doc.type === "requirement" ? "pm:request" : "pm:requirement";
+  const issue = doc.fields["x-pm-issue"];
+  const refs = typeof issue === "string" && issue.trim() ? `Refs ${issue.replace(/\s+/g, " ").trim()}` : "";
+  const to = input.method === "existing" ? state.docs.find((d) => d.path === input.target) : undefined;
+  const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
+
+  const open = (plan: (id: string | null) => { files: FileChange[]; prTitle: string; message: string; body: string }) =>
+    withNumberRetry(async (extraUsed) => {
+      const kind = KIND_OF_TYPE[doc.type];
+      const newId = input.method === "new" ? nextDocId(kind, [...state.allDocPaths, ...extraUsed]) : null;
+      const p = plan(newId);
+      const paths = p.files.filter((f) => f.baseBlobSha === null).map((f) => f.path);
+      const head = await vcs.getBranchHead(ref, repo.defaultBranch);
+      if (!head) return { result: invalid("기본 브랜치를 찾을 수 없습니다"), paths };
+      const branch = branchName(newId ?? old);
+      let created = false;
+      try {
+        await vcs.ensureLabels(ref, [label]);
+        await vcs.createBranch(ref, branch, head);
+        created = true;
+        await vcs.commitFiles(ref, branch, { message: p.message, files: p.files });
+        const pr = await vcs.createChangeRequest(ref, {
+          head: branch,
+          base: repo.defaultBranch,
+          title: p.prTitle,
+          body: p.body,
+          labels: [label],
+        });
+        const message = `${old} ${VERB[input.method]} 요청을 만들었습니다`;
+        const result: WriteResult = {
+          ok: true,
+          message,
+          links: [{ label: "PR", url: pr.url }],
+          redirectTo: reviewPath(ref, pr.id),
+        };
+        return { result, paths };
+      } catch (e) {
+        if (e instanceof VcsChangeRequestPartialError) {
+          console.error("changeLifecycle partial failure", e);
+          const result: WriteResult = {
+            ok: false,
+            code: "partial",
+            message: PARTIAL_MESSAGE(`${VERB[input.method]} 요청`),
+            links: [{ label: "PR", url: e.changeRequest.url }],
+          };
+          return { result, paths };
+        }
+        if (created) await discardBranch(vcs, ref, branch, repo.defaultBranch);
+        const result = toWriteError(e);
+        return { result: unify(result), paths };
+      }
+    });
+  const oldFile = (content: string): FileChange => ({ path: input.path, content, baseBlobSha: input.baseBlobSha });
+  const bodyOf = (...lines: string[]) => lines.filter(Boolean).join("\n\n");
+
+  if (input.method === "new") {
+    return open((id) => {
+      const path = replacementPath(input.path, doc.type, id!, title);
+      const message = `pm: ${old} → ${id} 대체`;
+      return {
+        message: `${message}\n\n${path}`,
+        prTitle: `[${id}] ${title} (${old} 대체)`,
+        body: bodyOf(`Supersedes ${old}`, refs),
+        files: [
+          {
+            path,
+            content: replacementContent(base.content, {
+              type: doc.type,
+              title,
+              body: input.body ?? "",
+              author: state.viewer.login,
+            }),
+            baseBlobSha: null,
+          },
+          oldFile(retireContent(base.content, bundleLink(path))),
+        ],
+      };
+    });
+  }
+  if (input.method === "existing") {
+    const target = to!;
+    const message = `pm: ${old} → ${idOf(target)} 대체`;
+    return open(() => ({
+      message,
+      prTitle: `[${old}] ${idOf(target)}로 대체`,
+      body: bodyOf(`Supersedes ${old}`, refs),
+      files: [oldFile(retireContent(base.content, bundleLink(target.path)))],
+    }));
+  }
+  const retire = input.method === "retire";
+  const message = retire ? `pm: ${old} 폐기` : `pm: ${old} 되살리기`;
+  return open(() => ({
+    message: reason ? `${message}\n\n${reason}` : message,
+    prTitle: `[${old}] ${retire ? "폐기" : "되살리기"}`,
+    body: refs,
+    files: [oldFile(retire ? retireContent(base.content, null) : restoreContent(base.content))],
+  }));
 }
