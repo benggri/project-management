@@ -22,8 +22,8 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const item = (active: boolean) =>
     cn(
-      "flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted",
-      active && "bg-muted font-medium",
+      "relative flex min-h-9 items-center justify-between gap-2 rounded-md px-3 text-sm hover:bg-sidebar-accent/60",
+      active && "bg-sidebar-accent font-medium text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary",
     );
   const current = (href: string) => (pathname === href ? ("page" as const) : undefined);
   const board = `${base}/board`;
@@ -45,7 +45,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
         className={item(inReviews)}
       >
         검토 중
-        {reviewCount !== null ? <Badge variant="secondary">{reviewCount}</Badge> : null}
+        {reviewCount !== null ? <Badge variant="secondary" className="font-mono tabular-nums">{reviewCount}</Badge> : null}
       </Link>
       {canCreate.allowed ? (
         <Link href={create} aria-current={current(create)} className={item(pathname === create)}>
@@ -86,7 +86,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
 export function RepoSidebar(props: Props) {
   return (
     <>
-      <div className="border-b px-4 py-2 md:hidden">
+      <div className="flex h-12 items-center px-4 md:hidden">
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" />}>
             <Menu aria-hidden="true" />
@@ -100,7 +100,7 @@ export function RepoSidebar(props: Props) {
           </SheetContent>
         </Sheet>
       </div>
-      <aside className="hidden w-56 shrink-0 border-r p-4 md:block">
+      <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-56 shrink-0 overflow-y-auto border-r bg-sidebar p-3 md:block">
         <SidebarNav {...props} />
       </aside>
     </>

@@ -32,7 +32,7 @@ export default function RepoLayout({ children, params }: LayoutProps<"/repos/[ow
     <div className="flex flex-1 flex-col md:flex-row">
       <Suspense
         fallback={
-          <aside className="hidden w-56 shrink-0 border-r p-4 md:block" aria-hidden="true" />
+          <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-56 shrink-0 overflow-y-auto border-r bg-sidebar p-3 md:block" aria-hidden="true" />
         }
       >
         <SidebarData params={params} />
