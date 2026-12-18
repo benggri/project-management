@@ -77,6 +77,7 @@ export class RepoState {
   isPrivate = true;
   description: string | null = null;
   protectMerge = false;
+  defaultBranch = "main";
   protectDefault = false;
   conflictNextCommit = false;
   conflictBranch: string | null = null;

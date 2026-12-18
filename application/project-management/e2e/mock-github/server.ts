@@ -77,7 +77,7 @@ function repoJson(full: string) {
       full_name: state.full,
       private: state.isPrivate,
       description: state.description,
-      default_branch: "main",
+      default_branch: state.defaultBranch,
       owner: { login: state.full.split("/")[0] },
       permissions: permissionsOf(state, write.viewer),
       allow_squash_merge: true,
@@ -219,7 +219,7 @@ async function handleWriteRepo(
     }
     const body = await readJson();
     if (!r.commits.has(body.sha ?? "")) return json(res, 422, { message: "Object does not exist" });
-    if (r.protectDefault && name === "main") {
+    if (r.protectDefault && name === r.defaultBranch) {
       return json(res, 422, { message: `Protected branch update failed for refs/heads/${name}.` });
     }
     r.branches.set(name, body.sha as string);
@@ -453,7 +453,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       value?: string | null;
     };
     const target = stateRepo(body.repo ?? "");
-    const head = target?.branches.get("main");
+    const head = target?.branches.get(target.defaultBranch);
     const file = target && head && body.path ? target.readFile(head, body.path) : null;
     if (!target || !file || !body.path || !body.field || body.value === undefined) {
       return json(res, 400, { message: "invalid set-field" });
@@ -465,7 +465,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const next = body.value === null ? [] : [`${prefix} ${body.value}`];
     if (at >= 0) lines.splice(at, 1, ...next);
     else lines.splice(end, 0, ...next);
-    target.commitChanges("main", `set ${body.field}`, { [body.path]: lines.join("\n") });
+    target.commitChanges(target.defaultBranch, `set ${body.field}`, { [body.path]: lines.join("\n") });
     return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/seed-change-request") {

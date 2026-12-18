@@ -27,12 +27,11 @@ describe("commitOrPropose", () => {
   });
 });
 
-const mk = (f: FakeVcs, label: string, path: string, opts: Partial<FakePr> = {}) =>
-  seedPr(f, label, path, opts);
+let seedCounter = 0;
 
 async function seedPr(f: FakeVcs, label: string, path: string, opts: Partial<FakePr> = {}) {
   const head = (await f.client.getBranchHead(f.ref, "main"))!;
-  const branch = `pm/seed-${f.prs.size + 1}`;
+  const branch = `pm/seed-${++seedCounter}`;
   await f.client.createBranch(f.ref, branch, head);
   await f.client.commitFiles(f.ref, branch, { message: "m", files: [{ path, content: "---\ntype: task\n---\nPR\n", baseBlobSha: f.file("main", path) === undefined ? null : sha(f.file("main", path)!) }] });
   const cr = await f.client.createChangeRequest(f.ref, { head: branch, base: "main", title: "t", body: "", labels: [label] });
@@ -44,12 +43,12 @@ const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 describe("directTarget", () => {
   it("directTarget uses oldest open direct PR", async () => {
     const f = createFakeVcs({ files });
-    const a = await mk(f, "pm:direct", "docs/a.md", { createdAt: "2026-12-17T00:00:09Z" });
-    const b = await mk(f, "pm:direct", "docs/b.md", { createdAt: "2026-12-17T00:00:01Z" });
+    const a = await seedPr(f, "pm:direct", "docs/a.md", { createdAt: "2026-12-17T00:00:09Z" });
+    const b = await seedPr(f, "pm:direct", "docs/b.md", { createdAt: "2026-12-17T00:00:01Z" });
     const t = directTarget((await f.state())!);
     expect(t.changeRequest?.id).toBe(b.id);
     expect(t.branch).toBe(b.branch);
-    expect(a.id).not.toBe(b.id);
+    expect(t.changeRequest?.id).not.toBe(a.id);
   });
 
   it("directTarget falls back to default branch", async () => {
@@ -59,8 +58,8 @@ describe("directTarget", () => {
 
   it("directTarget ignores fork and other-base direct PRs", async () => {
     const f = createFakeVcs({ files });
-    await mk(f, "pm:direct", "docs/a.md", { fromFork: true });
-    await mk(f, "pm:direct", "docs/b.md", { baseBranch: "dev" });
+    await seedPr(f, "pm:direct", "docs/a.md", { fromFork: true });
+    await seedPr(f, "pm:direct", "docs/b.md", { baseBranch: "dev" });
     expect(directTarget((await f.state())!).changeRequest).toBeNull();
   });
 });
@@ -68,8 +67,8 @@ describe("directTarget", () => {
 describe("commitOrPropose on open direct PR", () => {
   it("commitOrPropose continues on oldest open direct PR", async () => {
     const f = createFakeVcs({ files });
-    const a = await mk(f, "pm:direct", "docs/a.md");
-    await mk(f, "pm:direct", "docs/b.md");
+    const a = await seedPr(f, "pm:direct", "docs/a.md");
+    await seedPr(f, "pm:direct", "docs/b.md");
     const r = await commitOrPropose(f.client, (await f.state())!, { message: "m", files: [{ ...change, path: "docs/c.md" }], title: "t" });
     expect(r).toEqual({
       ok: true,
@@ -82,25 +81,49 @@ describe("commitOrPropose on open direct PR", () => {
 
   it("commitOrPropose refuses when target PR files truncated", async () => {
     const f = createFakeVcs({ files });
-    const a = await mk(f, "pm:direct", "docs/a.md", { filesTruncated: true });
-    const r = await commitOrPropose(f.client, (await f.state())!, { message: "m", files: [change], title: "t" });
+    const a = await seedPr(f, "pm:direct", "docs/a.md", { filesTruncated: true });
+    const state = (await f.state())!;
+    const headBefore = f.branches.get(a.branch)!.head;
+    const commitsBefore = f.callsOf("commitFiles").length;
+    const r = await commitOrPropose(f.client, state, { message: "m", files: [change], title: "t" });
     expect(r).toMatchObject({ ok: false, code: "invalid", message: `PR #${a.id}의 변경 파일이 너무 많습니다. GitHub에서 병합한 뒤 다시 시도하세요` });
-    expect(f.file(a.branch, "docs/a.md")).not.toBe(change.content);
+    expect(f.callsOf("commitFiles")).toHaveLength(commitsBefore);
+    expect(f.callsOf("createChangeRequest")).toHaveLength(1);
+    expect(f.branches.get(a.branch)!.head).toBe(headBefore);
   });
 });
 
 describe("lockReason", () => {
   it("lockReason locks paths changed by non-target pm PRs", async () => {
     const f = createFakeVcs({ files });
-    const t = await mk(f, "pm:direct", "docs/t.md");
-    const req = await mk(f, "pm:request", "docs/x.md");
-    const newer = await mk(f, "pm:direct", "docs/y.md");
+    await seedPr(f, "pm:direct", "docs/t.md");
+    const req = await seedPr(f, "pm:request", "docs/x.md");
+    const newer = await seedPr(f, "pm:direct", "docs/y.md");
     const state = (await f.state())!;
     expect(lockReason(state, "docs/x.md")).toBe(`다른 변경 요청(PR #${req.id})에서 수정 중인 문서입니다`);
     expect(lockReason(state, "docs/y.md")).toBe(`다른 변경 요청(PR #${newer.id})에서 수정 중인 문서입니다`);
     expect(lockReason(state, "docs/t.md")).toBeNull();
     expect(lockReason(state, "docs/other.md")).toBeNull();
-    expect(t.id).toBeDefined();
+  });
+
+  it("lockReason locks paths changed by fork pm PRs", async () => {
+    const f = createFakeVcs({ files });
+    const fork = await seedPr(f, "pm:request", "docs/x.md", { fromFork: true });
+    expect(lockReason((await f.state())!, "docs/x.md")).toBe(`다른 변경 요청(PR #${fork.id})에서 수정 중인 문서입니다`);
+  });
+
+  it("lockReason ignores PRs without a pm label", async () => {
+    const f = createFakeVcs({ files });
+    await seedPr(f, "feature", "docs/x.md");
+    expect(lockReason((await f.state())!, "docs/x.md")).toBeNull();
+  });
+
+  it("lockReason names the oldest locking PR", async () => {
+    const f = createFakeVcs({ files });
+    await seedPr(f, "pm:direct", "docs/t.md");
+    const older = await seedPr(f, "pm:request", "docs/x.md", { createdAt: "2026-12-17T00:00:05Z" });
+    await seedPr(f, "pm:requirement", "docs/x.md", { createdAt: "2026-12-17T00:00:50Z" });
+    expect(lockReason((await f.state())!, "docs/x.md")).toBe(`다른 변경 요청(PR #${older.id})에서 수정 중인 문서입니다`);
   });
 });
 
@@ -110,7 +133,7 @@ describe("readForWrite", () => {
 
   it("readForWrite reads PR branch for files the PR touches", async () => {
     const f = createFakeVcs({ files: withDoc });
-    const pr = await mk(f, "pm:direct", "docs/a.md");
+    const pr = await seedPr(f, "pm:direct", "docs/a.md");
     const r = await readForWrite(f.client, (await f.state())!, "docs/a.md");
     expect(r?.content).toBe(f.file(pr.branch, "docs/a.md"));
     expect(r?.baseBlobSha).toBe(sha(f.file(pr.branch, "docs/a.md")!));
@@ -118,7 +141,7 @@ describe("readForWrite", () => {
 
   it("readForWrite uses default branch content and PR branch blob for files the PR does not touch", async () => {
     const f = createFakeVcs({ files: withDoc });
-    const pr = await mk(f, "pm:direct", "docs/other.md");
+    const pr = await seedPr(f, "pm:direct", "docs/other.md");
     const b = f.branches.get(pr.branch)!;
     b.files.set("docs/a.md", body("stale"));
     b.origin.set("docs/a.md", body("stale"));
