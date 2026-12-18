@@ -21,7 +21,7 @@ function fake(
   changeRequests: DocsSnapshot["changeRequests"] = [],
 ): VcsClient {
   return {
-    getViewer: vi.fn(async () => ({ login: "Kim", name: null, avatarUrl: "" })),
+    getViewer: vi.fn(async () => ({ login: "Kim", name: null, avatarUrl: "", commitEmail: "kim@example.test" })),
     listCreatableOwners: vi.fn(),
     createRepository: vi.fn(),
     listRepositories: vi.fn(),
@@ -66,7 +66,7 @@ describe("loadDashboard", () => {
     const op = {
       id: "7", url: "https://x/pr/7", title: "init", body: "", state: "open" as const, baseBranch: "main",
       headBranch: "pm/init-abcd", headSha: "h7", author: "a", labels: ["pm:init"],
-      changedPaths: [], addedPaths: [], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
+      changedPaths: [], addedPaths: [], fromFork: false, byService: false, mergeable: true, createdAt: "", updatedAt: "",
     };
     const r = await loadDashboard(fake("write", [], [{ changeRequest: op, docs: [], filesTruncated: false }]), ref);
     if (r.kind !== "empty") throw new Error("expected empty");
@@ -79,7 +79,7 @@ describe("loadDashboard", () => {
     const op = {
       id: "8", url: "https://x/pr/8", title: "direct", body: "", state: "open" as const, baseBranch: "main",
       headBranch: "pm/d", headSha: "h8", author: "a", labels: ["pm:direct"],
-      changedPaths: [], addedPaths: [], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
+      changedPaths: [], addedPaths: [], fromFork: false, byService: false, mergeable: true, createdAt: "", updatedAt: "",
     };
     const r = await loadDashboard(fake("read", docs, [{ changeRequest: op, docs: [], filesTruncated: false }]), ref);
     if (r.kind !== "ok") throw new Error("expected ok");
@@ -147,7 +147,7 @@ describe("loadDashboard", () => {
     const changeRequest = {
       id: "5", url: "https://x/pr/5", title: "t", body: "", state: "open" as const, baseBranch: "main",
       headBranch: "pm/fr-003-abcd", headSha: "h5", author: "a", labels: ["pm:requirement"],
-      changedPaths: [inReview.path], addedPaths: [inReview.path], fromFork: false, mergeable: true, createdAt: "", updatedAt: "",
+      changedPaths: [inReview.path], addedPaths: [inReview.path], fromFork: false, byService: false, mergeable: true, createdAt: "", updatedAt: "",
     };
     const r = await loadDashboard(
       fake("read", [...docs, stale], [{ changeRequest, docs: [inReview], filesTruncated: false }]),
@@ -182,7 +182,7 @@ describe("loadDashboard", () => {
     const changeRequest = {
       id: "9", url: "https://x/pr/9", title: "t", body: "", state: "open" as const, baseBranch: "main",
       headBranch: "pm/x", headSha: "h9", author: "kim", labels: ["pm:request"],
-      changedPaths: [membersPr.path], addedPaths: [membersPr.path], fromFork: false,
+      changedPaths: [membersPr.path], addedPaths: [membersPr.path], fromFork: false, byService: false,
       mergeable: true, createdAt: "", updatedAt: "",
     };
     const mainDocs = docs.filter((d) => d.path !== "docs/members.md");

@@ -9,6 +9,8 @@ export interface VcsUser {
   login: string;
   name: string | null;
   avatarUrl: string;
+  // 커밋 Co-authored-by에 쓰는 noreply 이메일
+  commitEmail: string;
 }
 
 export interface RepoSummary extends RepoRef {
@@ -87,6 +89,8 @@ export interface ChangeRequest {
   addedPaths: string[];
   // 다른 저장소(포크)에서 온 변경 요청
   fromFork: boolean;
+  // GitHub App(봇)이 만든 변경 요청
+  byService: boolean;
   mergeable: boolean | null;
   createdAt: string;
   updatedAt: string;
@@ -233,6 +237,9 @@ export class VcsChangeRequestPartialError extends Error {
 
 // 브랜치 보호로 커밋·병합 거부
 export class VcsProtectedError extends Error {}
+
+// 서비스(GitHub App 설치) 클라이언트를 만들 수 없음
+export class VcsServiceUnavailableError extends Error {}
 
 // 병합 충돌(mergeable false)
 export class VcsMergeConflictError extends Error {}

@@ -32,6 +32,7 @@ export interface FakePr {
   author: string;
   labels: string[];
   fromFork?: boolean;
+  byService?: boolean;
   createdAt?: string;
   filesTruncated?: boolean;
   reviews: ReviewEntry[];
@@ -122,6 +123,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     changedPaths: changedPaths(pr),
     addedPaths: changedPaths(pr).filter((p) => !branches.get(pr.headBranch)?.origin.has(p)),
     fromFork: pr.fromFork ?? false,
+    byService: pr.byService ?? false,
     mergeable: true,
     createdAt: pr.createdAt ?? `2026-12-17T00:00:${String(Number(pr.id) % 60).padStart(2, "0")}Z`,
     updatedAt: "2026-12-17T00:00:00Z",
@@ -142,7 +144,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       .map(([path, content]) => ({ path, content }));
 
   const impl: VcsClient = {
-    getViewer: async () => ({ login: viewer, name: null, avatarUrl: "" }),
+    getViewer: async () => ({ login: viewer, name: null, avatarUrl: "", commitEmail: `${viewer}@example.test` }),
     listCreatableOwners: async () => opts.owners ?? [{ login: viewer, kind: "user", admin: true }],
     createRepository: async (input) => {
       const summary: RepoSummary = {

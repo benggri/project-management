@@ -1,4 +1,5 @@
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
+import { isServiceAuthor } from "@/lib/vcs/github/shared";
 import {
   MAX_CR_FILES,
   PM_LABELS,
@@ -66,7 +67,7 @@ nodes { number url title body headRefName headRefOid baseRefName isCrossReposito
 
 const isDocPath = (p: string) => p.startsWith("docs/") && p.endsWith(".md");
 
-function toChangeRequest(n: PullNode): ChangeRequest {
+function toChangeRequest(n: PullNode, appSlug?: string): ChangeRequest {
   return {
     id: String(n.number),
     url: n.url,
@@ -81,6 +82,7 @@ function toChangeRequest(n: PullNode): ChangeRequest {
     changedPaths: (n.files?.nodes ?? []).map((f) => f.path),
     addedPaths: (n.files?.nodes ?? []).filter((f) => f.changeType === "ADDED").map((f) => f.path),
     fromFork: n.isCrossRepository === true,
+    byService: isServiceAuthor(n.author?.login ?? "", appSlug),
     mergeable: n.mergeable === "MERGEABLE" ? true : n.mergeable === "CONFLICTING" ? false : null,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
@@ -91,6 +93,7 @@ export async function readDocs(
   token: string,
   repo: RepoRef,
   branch: string,
+  appSlug?: string,
 ): Promise<DocsSnapshot> {
   const base = `/repos/${seg(repo.owner)}/${seg(repo.name)}/git`;
   const encodedBranch = branch.split("/").map(seg).join("/");
@@ -125,7 +128,7 @@ export async function readDocs(
     .map((e) => e.path);
 
   const crTargets = pulls.map((n) => ({
-    changeRequest: toChangeRequest(n),
+    changeRequest: toChangeRequest(n, appSlug),
     filesTruncated: (n.files?.totalCount ?? 0) > MAX_CR_FILES,
     paths: (n.files?.nodes ?? []).filter((f) => f.changeType !== "DELETED" && isDocPath(f.path)).map((f) => f.path),
   }));

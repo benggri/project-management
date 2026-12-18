@@ -73,7 +73,7 @@ describe("skeletonFiles", () => {
 describe("opsChangeRequests", () => {
   const cr = (id: string, labels: string[], createdAt: string, extra: Partial<ChangeRequest> = {}): ChangeRequest => ({
     id, url: "", title: "", body: "", state: "open", baseBranch: "main", headBranch: "h", headSha: "s", author: "a",
-    labels, changedPaths: [], addedPaths: [], fromFork: false, mergeable: null, createdAt, updatedAt: createdAt, ...extra,
+    labels, changedPaths: [], addedPaths: [], fromFork: false, byService: false, mergeable: null, createdAt, updatedAt: createdAt, ...extra,
   });
   it("classifies by label, sorts ascending, excludes forks and non-default base", () => {
     const out = opsChangeRequests(

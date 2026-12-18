@@ -640,7 +640,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (method === "GET" && path === "/user") {
-    return json(res, 200, { login: write.viewer, name: write.viewer, avatar_url: "" });
+    const id = 1000 + [...write.viewer].reduce((n, c) => n + c.charCodeAt(0), 0);
+    return json(res, 200, { id, login: write.viewer, name: write.viewer, avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
     const stateRepos = [...write.repos.values()].map((r) => repoJson(r.full));

@@ -1,4 +1,5 @@
 import { githubFetch } from "@/lib/vcs/github/http";
+import { isServiceAuthor } from "@/lib/vcs/github/shared";
 import {
   VcsAuthError,
   VcsChangeRequestPartialError,
@@ -40,7 +41,7 @@ interface GhIssue {
   state: string;
 }
 
-async function toChangeRequest(token: string, repo: RepoRef, p: GhPull): Promise<ChangeRequest> {
+async function toChangeRequest(token: string, repo: RepoRef, p: GhPull, appSlug?: string): Promise<ChangeRequest> {
   const files = await githubFetch<{ filename: string; status?: string }[]>(
     token,
     `${repoPath(repo)}/pulls/${p.number}/files?per_page=100`,
@@ -59,6 +60,7 @@ async function toChangeRequest(token: string, repo: RepoRef, p: GhPull): Promise
     changedPaths: (files.data ?? []).map((f) => f.filename),
     addedPaths: (files.data ?? []).filter((f) => f.status === "added").map((f) => f.filename),
     fromFork: (p.head.repo?.full_name ?? null) !== (p.base.repo?.full_name ?? null),
+    byService: isServiceAuthor(p.user?.login ?? "", appSlug),
     mergeable: p.mergeable ?? null,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
@@ -69,6 +71,7 @@ export async function createChangeRequest(
   token: string,
   repo: RepoRef,
   input: { head: string; base: string; title: string; body: string; labels: string[] },
+  appSlug?: string,
 ): Promise<ChangeRequest> {
   const base = repoPath(repo);
   const created = await githubFetch<GhPull>(token, `${base}/pulls`, {
@@ -85,16 +88,21 @@ export async function createChangeRequest(
       });
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
-      throw new VcsChangeRequestPartialError("라벨 부착 실패", await toChangeRequest(token, repo, { ...created.data, labels: [] }));
+      throw new VcsChangeRequestPartialError("라벨 부착 실패", await toChangeRequest(token, repo, { ...created.data, labels: [] }, appSlug));
     }
   }
-  return toChangeRequest(token, repo, withLabels);
+  return toChangeRequest(token, repo, withLabels, appSlug);
 }
 
-export async function getChangeRequest(token: string, repo: RepoRef, id: string): Promise<ChangeRequest | null> {
+export async function getChangeRequest(
+  token: string,
+  repo: RepoRef,
+  id: string,
+  appSlug?: string,
+): Promise<ChangeRequest | null> {
   const { status, data } = await githubFetch<GhPull>(token, `${repoPath(repo)}/pulls/${seg(id)}`);
   if (status === 404 || !data) return null;
-  return toChangeRequest(token, repo, data);
+  return toChangeRequest(token, repo, data, appSlug);
 }
 
 export async function updateChangeRequest(

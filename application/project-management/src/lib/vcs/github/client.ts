@@ -1,4 +1,4 @@
-import type { AuthMode } from "@/lib/env";
+import { githubApiUrl, githubOAuthUrl, type AuthMode } from "@/lib/env";
 import * as cr from "@/lib/vcs/github/change-requests";
 import { readDocs } from "@/lib/vcs/github/docs";
 import { listAppRepositories, listInstallations } from "@/lib/vcs/github/installations";
@@ -23,19 +23,30 @@ interface GhCommit {
   commit: { committer?: { date?: string } | null };
 }
 
+function commitEmail(id: number, login: string): string {
+  const host = new URL(githubApiUrl()).hostname === "api.github.com" ? "github.com" : new URL(githubOAuthUrl()).hostname;
+  return `${id}+${login}@users.noreply.${host}`;
+}
+
 const seg = encodeURIComponent;
 const repoPath = (r: RepoRef) => `/repos/${seg(r.owner)}/${seg(r.name)}`;
 
-export function createGithubClient(token: string, opts: { mode?: AuthMode } = {}): VcsClient {
+export function createGithubClient(token: string, opts: { mode?: AuthMode; appSlug?: string } = {}): VcsClient {
   const app = opts.mode === "app";
+  const slug = opts.appSlug;
   return {
     async getViewer(): Promise<VcsUser> {
-      const { data } = await githubFetch<{ login: string; name: string | null; avatar_url: string }>(
+      const { data } = await githubFetch<{ id: number; login: string; name: string | null; avatar_url: string }>(
         token,
         "/user",
       );
       if (!data) throw new Error("GitHub returned no user");
-      return { login: data.login, name: data.name, avatarUrl: data.avatar_url };
+      return {
+        login: data.login,
+        name: data.name,
+        avatarUrl: data.avatar_url,
+        commitEmail: commitEmail(data.id, data.login),
+      };
     },
 
     async listRepositories(installations) {
@@ -72,7 +83,7 @@ export function createGithubClient(token: string, opts: { mode?: AuthMode } = {}
       }));
     },
 
-    readDocs: (repo, branch) => readDocs(token, repo, branch),
+    readDocs: (repo, branch) => readDocs(token, repo, branch, slug),
 
     async listCommitDates(repo, branch, path, since) {
       const query = `sha=${seg(branch)}&path=${seg(path)}&since=${seg(since.toISOString())}&per_page=100`;
@@ -93,8 +104,8 @@ export function createGithubClient(token: string, opts: { mode?: AuthMode } = {}
     deleteBranch: (repo, name) => deleteBranch(token, repo, name),
     commitFiles: (repo, branch, input) => commitFiles(token, repo, branch, input),
     ensureLabels: (repo, labels) => ensureLabels(token, repo, labels),
-    createChangeRequest: (repo, input) => cr.createChangeRequest(token, repo, input),
-    getChangeRequest: (repo, id) => cr.getChangeRequest(token, repo, id),
+    createChangeRequest: (repo, input) => cr.createChangeRequest(token, repo, input, slug),
+    getChangeRequest: (repo, id) => cr.getChangeRequest(token, repo, id, slug),
     updateChangeRequest: (repo, id, input) => cr.updateChangeRequest(token, repo, id, input),
     listReviews: (repo, id) => cr.listReviews(token, repo, id),
     reviewChangeRequest: (repo, id, input) => cr.reviewChangeRequest(token, repo, id, input),

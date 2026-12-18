@@ -48,3 +48,10 @@ export const toRepoSummary = (r: GhRepo): RepoSummary => ({
   defaultBranch: r.default_branch,
   permission: toPermission(r.permissions),
 });
+
+export const isServiceAuthor = (login: string, slug?: string): boolean => {
+  if (!slug) return false;
+  const l = login.toLowerCase();
+  const s = slug.toLowerCase();
+  return l === s || l === `${s}[bot]`;
+};

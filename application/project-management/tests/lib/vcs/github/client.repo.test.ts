@@ -11,13 +11,14 @@ describe("github client: viewer and repositories", () => {
   it("getViewer maps the user", async () => {
     server.use(
       http.get(`${API}/user`, () =>
-        HttpResponse.json({ login: "kim", name: "Kim", avatar_url: "http://a/1" }),
+        HttpResponse.json({ id: 7, login: "kim", name: "Kim", avatar_url: "http://a/1" }),
       ),
     );
     expect(await createGithubClient("t-viewer").getViewer()).toEqual({
       login: "kim",
       name: "Kim",
       avatarUrl: "http://a/1",
+      commitEmail: "7+kim@users.noreply.github.com",
     });
   });
 
