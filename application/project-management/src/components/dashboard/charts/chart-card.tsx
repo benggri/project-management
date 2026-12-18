@@ -42,12 +42,12 @@ export function SeriesLegend({ items }: { items: (Series & { value: number })[] 
   );
 }
 
-export function ChartCardSkeleton() {
+export function ChartCardSkeleton({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
       <Skeleton className="h-5 w-32" />
       <Skeleton className="h-5 w-48" />
-      <Skeleton className="h-56 w-full" />
+      <Skeleton className={cn("w-full", size === "sm" ? "h-40" : "h-56")} />
       <Skeleton className="h-8 w-24" />
     </div>
   );
