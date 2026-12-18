@@ -1,7 +1,13 @@
 import { can } from "@/lib/pm/permissions";
 import { docIdFromPath, parseDocument } from "@/lib/pm/okf";
 import { bundleLink, nextDocId, newDocPath } from "@/lib/pm/ids";
-import { TARGET_CHANGED, lifecycleChangeOf, pendingLifecycleOf, revalidateLifecycle } from "@/lib/pm/lifecycle";
+import {
+  TARGET_CHANGED,
+  lifecycleChangeOf,
+  lifecycleFieldsDiffer,
+  pendingLifecycleOf,
+  revalidateLifecycle,
+} from "@/lib/pm/lifecycle";
 import { bodyHash, kstIso, setFields } from "@/lib/pm/okf-write";
 import {
   VcsAuthError,
@@ -12,7 +18,15 @@ import {
   type FileChange,
   type VcsClient,
 } from "@/lib/vcs";
-import { issueIdOf, kindOfPath, permissionContext, targetProblem, type DocKind, type RepoState } from "./context";
+import {
+  issueIdOf,
+  kindOfPath,
+  openChangeRequestDocs,
+  permissionContext,
+  targetProblem,
+  type DocKind,
+  type RepoState,
+} from "./context";
 import {
   PROTECTED_MESSAGE,
   PROTECTED_REJECT_MESSAGE,
@@ -84,6 +98,12 @@ async function run(
   const mainDocs = state.docs.filter((d) => !d.review?.isNew);
   const change = lifecycleChangeOf(cr, headDocs, new Map(mainDocs.map((d) => [d.path, d])));
   if (docPaths.length === 2 && !change) return invalid(MULTI_DOC_MESSAGE, links);
+  // 기본 브랜치의 옛 문서가 밖에서 바뀌어 수명 변경 요청으로 알아볼 수 없게 된 경우, 일반 수정으로 병합하지 않는다.
+  if (!change) {
+    const before = mainDocs.find((m) => m.path === docPaths[0]);
+    const after = headDocs[0];
+    if (before && after && lifecycleFieldsDiffer(before, after)) return invalid(MULTI_DOC_MESSAGE, links);
+  }
   const path = change ? (change.kind === "supersede-new" ? change.newPath : change.oldPath) : docPaths[0];
   const kind = kindOfPath(path);
   if (!kind) return invalid("요구사항 문서(REQ·FR·NFR)만 결정할 수 있습니다", links);
@@ -99,9 +119,7 @@ async function run(
   }
   if (change && (verdict === "accept" || verdict === "approve")) {
     const newDoc = change.kind === "supersede-new" ? headDocs.find((x) => x.path === change.newPath) : undefined;
-    const others = state.changeRequests
-      .filter((c) => c.changeRequest.id !== cr.id)
-      .map((c) => ({ docs: c.docs.flatMap((raw) => parseDocument(raw) ?? []) }));
+    const others = openChangeRequestDocs(state).filter((o) => o.changeRequest.id !== cr.id);
     const reason = revalidateLifecycle(change, mainDocs, newDoc, pendingLifecycleOf(others));
     if (reason) return invalid(TARGET_CHANGED(reason), links);
   }

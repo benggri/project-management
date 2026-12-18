@@ -1,13 +1,14 @@
 import { docHref, type DocRef } from "@/lib/pm/detail";
 import { buildGraph, LINK_FIELDS, resolvedLinks } from "@/lib/pm/graph";
-import { bundleLink, nextDocId, type IdKind } from "@/lib/pm/ids";
+import { bundleLink, nextDocId } from "@/lib/pm/ids";
 import {
   LIFECYCLE_MESSAGES,
+  KIND_OF_TYPE,
   LIFECYCLE_TYPES,
   REVIEWED_TYPES,
   candidateTargets,
   isRetired,
-  pendingSupersedes,
+  pendingLifecycleOf,
   replacementContent,
   replacementPath,
   restoreContent,
@@ -21,13 +22,14 @@ import { VcsChangeRequestPartialError, type FileChange, type VcsClient } from "@
 import {
   branchName,
   discardBranch,
+  openChangeRequestDocs,
   permissionContext,
   reviewPath,
   validateTitleBody,
   type RepoState,
 } from "./context";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
-import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
+import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry, type WriteBase } from "./direct";
 import {
   INVALID_REQUEST_MESSAGE,
   NOT_ON_DIRECT_BRANCH_MESSAGE,
@@ -67,15 +69,6 @@ export interface LifecycleFormData {
 }
 
 const NOT_FOUND = "문서를 찾을 수 없습니다";
-const KIND_OF_TYPE: Record<string, IdKind> = {
-  requirement: "REQ",
-  "functional-requirement": "FR",
-  "non-functional-requirement": "NFR",
-  task: "TASK",
-  "ops-task": "OPS",
-  bug: "BUG",
-  test: "TEST",
-};
 
 const idOf = (d: ParsedDoc) => d.id ?? d.path;
 const refOf = (d: ParsedDoc): DocRef => ({ path: d.path, id: d.id, title: d.title ?? d.id ?? d.path, type: d.type });
@@ -88,10 +81,7 @@ const findDoc = (state: RepoState, path: string): ParsedDoc | null => {
   return doc && !doc.review?.isNew && LIFECYCLE_TYPES.includes(doc.type) ? doc : null;
 };
 
-const pendingOf = (state: RepoState) =>
-  pendingSupersedes(
-    state.changeRequests.map((c) => ({ docs: c.docs.flatMap((raw) => parseDocument(raw) ?? []) })),
-  );
+const pendingOf = (state: RepoState) => pendingLifecycleOf(openChangeRequestDocs(state));
 
 export async function loadLifecycleForm(
   vcs: VcsClient,
@@ -102,12 +92,16 @@ export async function loadLifecycleForm(
   if (!doc) return null;
   const base = await readForWrite(vcs, state, path);
   const parsed = base ? parseDocument({ path, content: base.content }) : null;
+  // 직접 쓰는 유형은 pm:direct 브랜치 값이 기준이므로 서버가 거부할 방법을 폼에서 내밀지 않는다.
+  const current = parsed ?? doc;
+  const retired = isRetired(current);
+  const pending = pendingOf(state);
   const g = buildGraph(state.docs);
   const referencing = g.docs
     .filter((d) => d.type !== "release" && !d.review?.isNew && g.isCurrent(d.path) && d.path !== path)
     .filter((d) => (LINK_FIELDS[d.type] ?? []).some((f) => resolvedLinks(g, d, f).includes(path)))
     .map(refOf);
-  const next = supersededByPath(doc);
+  const next = supersededByPath(current);
   const target = next === null ? undefined : g.byPath.get(next);
   return {
     path,
@@ -117,15 +111,13 @@ export async function loadLifecycleForm(
     body: parsed?.body ?? doc.body,
     baseBlobSha: base?.baseBlobSha ?? null,
     reviewed: REVIEWED_TYPES.includes(doc.type),
-    retired: isRetired(doc),
-    supersededBy: isRetired(doc) && target ? refOf(target) : null,
+    retired,
+    supersededBy: retired && target ? refOf(target) : null,
     decision: lifecycleDecision(permissionContext(state), doc.type),
     lock: lockReason(state, path),
-    candidates: candidateTargets(state.docs, doc, pendingOf(state)).map((d) => ({
-      path: d.path,
-      id: idOf(d),
-      title: d.title ?? idOf(d),
-    })),
+    candidates: candidateTargets(state.docs, doc, pending.supersedes)
+      .filter((d) => !pending.retired.has(d.path))
+      .map((d) => ({ path: d.path, id: idOf(d), title: d.title ?? idOf(d) })),
     referencing,
   };
 }
@@ -141,10 +133,10 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
 
   const reviewed = REVIEWED_TYPES.includes(doc.type);
   // 검토 유형은 pm:direct를 타지 않으므로 기준은 항상 기본 브랜치 값이다.
-  const readBase = async (path: string) => {
+  const readBase = async (path: string): Promise<WriteBase | null> => {
     if (!reviewed) return readForWrite(vcs, state, path);
     const file = await vcs.readFile(state.ref, state.repo.defaultBranch, path);
-    return file ? { content: file.content, baseBlobSha: file.blobSha as string | null } : null;
+    return file ? { content: file.content, baseBlobSha: file.blobSha } : null;
   };
   const base = await readBase(input.path);
   if (!base) return invalid(NOT_FOUND);
@@ -159,7 +151,10 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
   } else if (retired) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
 
   if (input.method === "existing") {
-    const problem = supersedeTargetProblem(state.docs, doc, input.target ?? "", pendingOf(state));
+    const pending = pendingOf(state);
+    const problem =
+      supersedeTargetProblem(state.docs, doc, input.target ?? "", pending.supersedes) ??
+      (pending.retired.has(input.target!) ? LIFECYCLE_MESSAGES.badTarget : null);
     if (problem) return invalid(problem);
     // 기본 브랜치 스냅샷이 아니라 쓸 브랜치 기준으로 대상이 아직 현재 문서인지 확인한다.
     const targetBase = await readBase(input.target!);

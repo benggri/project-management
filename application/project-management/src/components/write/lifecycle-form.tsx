@@ -115,7 +115,7 @@ export function LifecycleForm({
           ) : (
             <p>폐기된 문서입니다</p>
           )}
-          <p className="text-muted-foreground">대체 문서는 그대로 남습니다</p>
+          {data.supersededBy ? <p className="text-muted-foreground">대체 문서는 그대로 남습니다</p> : null}
         </div>
         <WriteResultView result={result} />
         {submit}

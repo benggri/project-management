@@ -61,7 +61,7 @@ export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | 
       tag: x.tag,
       tagState: x.tag === null ? null : tagState(x.tagExists),
     })),
-    retired: r.retired ? (r.latest ? "superseded" : "retired") : null,
+    retired: r.retired ? (r.superseded ? "superseded" : "retired") : null,
   }));
 }
 

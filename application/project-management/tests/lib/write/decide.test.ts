@@ -4,6 +4,7 @@ import { retireContent } from "@/lib/pm/lifecycle";
 import { bodyHash } from "@/lib/pm/okf-write";
 import { VcsConflictError, VcsMergeConflictError, VcsProtectedError } from "@/lib/vcs";
 import { decide } from "@/lib/write/decide";
+import { MULTI_DOC_MESSAGE } from "@/lib/write/result";
 import { createRequest } from "@/lib/write/requests";
 import { createFakeVcs, membersFile, type FakeOptions, type FakeVcs } from "./fake-vcs";
 
@@ -408,5 +409,35 @@ describe("decide lifecycle change requests", () => {
       message: "대체 대상이 바뀌었습니다: 대체 문서가 폐기됐습니다. 이 변경 요청을 닫고 다시 만드세요",
     });
     expect(f.callsOf("commitFiles")).toHaveLength(before);
+  });
+
+  it("rejects a supersede that would close a cycle with another open PR's pending supersede", async () => {
+    const FR3 = "docs/requirements/functional/FR-003.md";
+    const FR3_DOC = FR_DOC.replace("로그인", "다른");
+    const f = setup(["owner"], {}, { ...mainFiles, [FR3]: FR3_DOC });
+    await openMulti(f, [{ path: FR3, content: retireContent(FR3_DOC, "/requirements/functional/FR-001.md") }], ["pm:requirement"]);
+    const cr = await openMulti(f, [{ path: FR, content: retireContent(FR_DOC, "/requirements/functional/FR-003.md") }], ["pm:requirement"]);
+    const before = f.callsOf("commitFiles").length;
+    expect(await run(f, cr, "approve")).toMatchObject({
+      ok: false,
+      message: "대체 대상이 바뀌었습니다: 대체 순환이 생깁니다. 이 변경 요청을 닫고 다시 만드세요",
+    });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.prs.get(cr.id)!.state).toBe("open");
+  });
+
+  it("refuses a plain-edit merge when the old doc changed on main and the PR stopped being a lifecycle PR", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openMulti(f, [{ path: FR, content: retireContent(FR_DOC, null) }], ["pm:requirement"]);
+    const cur = await f.client.readFile(f.ref, "main", FR);
+    await f.client.commitFiles(f.ref, "main", {
+      message: "outside edit",
+      files: [{ path: FR, content: FR_DOC.replace("본문", "밖에서 고침"), baseBlobSha: cur!.blobSha }],
+    });
+    const before = f.callsOf("commitFiles").length;
+    const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
+    expect(await run(f, fresh, "approve")).toMatchObject({ ok: false, code: "invalid", message: MULTI_DOC_MESSAGE });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 });

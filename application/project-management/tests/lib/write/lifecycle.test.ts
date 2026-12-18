@@ -447,4 +447,34 @@ describe("loadLifecycleForm", () => {
     expect(fr).toMatchObject({ reviewed: true });
     expect(await loadLifecycleForm(f.client, (await f.state())!, EPIC)).toBeNull();
   });
+
+  const openOn = async (f: ReturnType<typeof setup>, path: string, content: string, base: string, label: string) => {
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, [label]);
+    const branch = `pm/open-${f.prs.size}`;
+    await f.client.createBranch(s0.ref, branch, head);
+    await f.client.commitFiles(s0.ref, branch, { message: "x", files: [{ path, content, baseBlobSha: sha(base) }] });
+    await f.client.createChangeRequest(s0.ref, { head: branch, base: "main", title: "t", body: "", labels: [label] });
+  };
+
+  it("takes retired from the pm:direct branch version so the form never offers a refused method", async () => {
+    const f = setup();
+    await openOn(f, T1, task("status: deprecated\n"), T1_BODY, "pm:direct");
+    const data = await loadLifecycleForm(f.client, (await f.state())!, T1);
+    expect(data).toMatchObject({ retired: true, baseBlobSha: sha(task("status: deprecated\n")) });
+  });
+
+  it("leaves out candidates another open PR is retiring and refuses them on the server", async () => {
+    const f = setup();
+    const T2_BODY = task().replace("title: Old", "title: Other");
+    await openOn(f, T2, task("status: deprecated\n").replace("title: Old", "title: Other"), T2_BODY, "pm:requirement");
+    const state = (await f.state())!;
+    const data = await loadLifecycleForm(f.client, state, T1);
+    expect(data?.candidates.map((c) => c.id)).toEqual(["TASK-004"]);
+    const seeded = commits(f).length;
+    const r = await changeLifecycle(f.client, state, input(T1, { method: "existing", target: T2 }));
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: LIFECYCLE_MESSAGES.badTarget });
+    expect(commits(f)).toHaveLength(seeded);
+  });
 });

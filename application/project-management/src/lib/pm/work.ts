@@ -1,5 +1,5 @@
 import { currentLinks, type DocGraph } from "@/lib/pm/graph";
-import { isRetired } from "@/lib/pm/lifecycle";
+import { isRetired, supersessionTarget } from "@/lib/pm/lifecycle";
 import { compareIds } from "@/lib/pm/compare";
 import type { ParsedDoc } from "@/lib/pm/okf";
 
@@ -60,7 +60,7 @@ export function buildWorkItems(g: DocGraph): WorkItemView[] {
         epic,
         story,
         requirementCount: currentLinks(g, d, "x-pm-requirements").length,
-        retired: isRetired(d) ? (g.latestOf(d.path) ? "superseded" : "retired") : null,
+        retired: isRetired(d) ? (supersessionTarget(g.byPath, d) ? "superseded" : "retired") : null,
       };
     });
 }

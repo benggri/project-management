@@ -1,5 +1,6 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { releaseTarget } from "@/lib/pm/graph";
+import { LIFECYCLE_MESSAGES, isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
 import { STATUSES, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
@@ -146,6 +147,9 @@ export async function changeDocStatus(
   const id = idOf(doc);
 
   if (doc.type === "task" || doc.type === "bug" || doc.type === "ops-task") {
+    const seen = await readForWrite(vcs, state, input.path);
+    const seenDoc = seen ? parseDocument({ path: input.path, content: seen.content }) : null;
+    if (seenDoc && isRetired(seenDoc)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
     const r = await saveBoard(vcs, state, [{ path: input.path, status: { from: input.from, to: input.to } }], label);
     if (r.stale.length > 0) return changedFirst();
     if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
@@ -173,8 +177,9 @@ export async function changeDocStatus(
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
-  const current = parseDocument({ path: input.path, content: base.content })?.status ?? null;
-  if (current !== input.from) return changedFirst();
+  const parsed = parseDocument({ path: input.path, content: base.content });
+  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+  if ((parsed?.status ?? null) !== input.from) return changedFirst();
   try {
     const title = doc.type === "release" ? `pm: ${id} ${input.to}` : `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
     const r = await commitOrPropose(vcs, state, {
@@ -220,7 +225,9 @@ export async function updateAssignment(
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
-  const fields = parseDocument({ path: input.path, content: base.content })?.fields ?? {};
+  const parsed = parseDocument({ path: input.path, content: base.content });
+  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+  const fields = parsed?.fields ?? {};
   const layerStale = LAYER_TYPES.includes(doc.type) && str(fields["x-pm-layer"]) !== layer.from;
   if (str(fields["x-pm-assignee"]) !== assignee.from || layerStale) return changedFirst();
   const id = idOf(doc);
@@ -259,6 +266,8 @@ export async function editWorkDocument(
   if (!base) return invalid("문서를 찾을 수 없습니다");
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   if (base.baseBlobSha !== input.baseBlobSha) return changedFirst();
+  const parsed = parseDocument({ path: input.path, content: base.content });
+  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   const id = idOf(doc);
   try {
     const message = `pm: ${id} 수정`;

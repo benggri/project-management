@@ -116,7 +116,7 @@ describe("warningsDefaultOpen", () => {
 describe("retired traces", () => {
   it("toTraceViews labels superseded vs retired and filterTraces hides them unless includeRetired", () => {
     const vs = toTraceViews([
-      row({ retired: true, latest: doc({ id: "FR-007" }) }, { id: "FR-001" }),
+      row({ retired: true, superseded: true, latest: doc({ id: "FR-007" }) }, { id: "FR-001" }),
       row({ retired: true }, { id: "FR-002" }),
       row({}, { id: "FR-003" }),
     ]);

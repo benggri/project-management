@@ -1,7 +1,7 @@
 import { isRequirement } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
-import { isRetired } from "@/lib/pm/lifecycle";
+import { LIFECYCLE_MESSAGES, isRetired } from "@/lib/pm/lifecycle";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { parseDocument } from "@/lib/pm/okf";
 import { createDocument, replaceBody, setFields } from "@/lib/pm/okf-write";
@@ -104,6 +104,7 @@ export async function recordTestRun(
   if (!base) return invalid("문서를 찾을 수 없습니다");
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const parsed = parseDocument({ path: input.path, content: base.content });
+  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   if (!parsed || !["ready", "passed", "failed"].includes(parsed.status ?? "")) return invalid(NOT_READY);
   const row = formatRunRow({ at: input.now ?? new Date(), login: state.viewer.login, passed: input.passed, memo: input.memo });
   if (typeof row !== "string") return invalid(row.error);

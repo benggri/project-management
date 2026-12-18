@@ -110,6 +110,13 @@ describe("LifecycleForm", () => {
     expect(host.querySelector("fieldset")).toBeNull();
   });
 
+  it("retired doc without a replacement does not claim one remains", async () => {
+    await mount({ ...base, retired: true });
+    expect(host.textContent).toContain("폐기된 문서입니다");
+    expect(host.textContent).not.toContain("대체 문서는 그대로 남습니다");
+    expect(button("되살리기")).toBeDefined();
+  });
+
   it("lock replaces the form with the reason", async () => {
     await mount({ ...base, lock: "다른 변경 요청(PR #7)에서 수정 중인 문서입니다" });
     expect(host.querySelector("form")).toBeNull();

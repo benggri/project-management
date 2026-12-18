@@ -219,3 +219,12 @@ describe("retired requirements", () => {
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });
+
+describe("recordTestRun on a retired test", () => {
+  it("refuses without committing", async () => {
+    const f = setup({ extra: { [TEST_1]: testDoc("ready").replace("x-pm-status: ready", "x-pm-status: ready\nstatus: deprecated") } });
+    const r = await recordTestRun(f.client, (await f.state())!, { path: TEST_1, passed: true, memo: "", now: NOW });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+});

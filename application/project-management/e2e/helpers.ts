@@ -86,6 +86,13 @@ export async function repoLog(repo: string) {
   return (await res.json()) as { message: string; files: string[] }[];
 }
 
+export async function mainFileStatus(repo: string, filePath: string) {
+  const res = await fetch(`${MOCK_URL}/repos/${repo}/contents/${filePath}?ref=main`, {
+    headers: { Authorization: "Bearer mock-access-token" },
+  });
+  return res.status;
+}
+
 export async function pullStateOf(repo: string, number: number) {
   const res = await fetch(`${MOCK_URL}/repos/${repo}/pulls/${number}`, {
     headers: { Authorization: "Bearer mock-access-token" },

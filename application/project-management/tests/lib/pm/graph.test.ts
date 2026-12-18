@@ -204,4 +204,16 @@ describe("plain retired docs (no superseded_by)", () => {
     expect(rows[0]).toMatchObject({ retired: true, tasks: { total: 0, done: 0 } });
     expect(rows[0].latest).toBeNull();
   });
+
+  it("marks a retired row superseded when superseded_by resolves, even without a latest doc", () => {
+    const g = buildGraph(
+      parse({
+        "docs/requirements/functional/FR-001-a.md": `---\ntype: functional-requirement\nstatus: deprecated\nsuperseded_by: /requirements/functional/FR-002-b.md\n---\n`,
+        "docs/requirements/functional/FR-002-b.md": "---\ntype: functional-requirement\nstatus: deprecated\n---\n",
+      }),
+    );
+    const rows = buildTraceRows(g, {}, "o/r");
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => [r.latest, r.superseded])).toEqual([[null, true], [null, false]]);
+  });
 });

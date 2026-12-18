@@ -473,3 +473,28 @@ describe("loadDocEdit", () => {
     expect(await loadDocEdit(f.client, state, "docs/none.md")).toBeNull();
   });
 });
+
+describe("retired documents", () => {
+  const RETIRED = "이미 대체·폐기된 문서입니다";
+  const retire = (body: string) => body.replace("\n---\n\n", "\nstatus: deprecated\n---\n\n");
+  const T1_RETIRED = retire(T1_BODY);
+  const TEST_RETIRED = retire(testDoc("draft"));
+
+  it("changeDocStatus, updateAssignment and editWorkDocument refuse and commit nothing", async () => {
+    const f = setup({ extra: { [T1]: T1_RETIRED, [TEST]: TEST_RETIRED } });
+    const s = (await f.state())!;
+    const seeded = f.callsOf("commitFiles").length;
+    const results = [
+      await changeDocStatus(f.client, s, { path: T1, from: "in-progress", to: "review" }, label),
+      await changeDocStatus(f.client, s, { path: TEST, from: "draft", to: "ready" }, label),
+      await updateAssignment(f.client, s, {
+        path: T1,
+        assignee: { from: "dave", to: "erin" },
+        layer: { from: "frontend", to: "frontend" },
+      }),
+      await editWorkDocument(f.client, s, { path: T1, baseBlobSha: sha(T1_RETIRED), title: "x", body: "y" }),
+    ];
+    for (const r of results) expect(r).toMatchObject({ ok: false, code: "invalid", message: RETIRED });
+    expect(f.callsOf("commitFiles")).toHaveLength(seeded);
+  });
+});

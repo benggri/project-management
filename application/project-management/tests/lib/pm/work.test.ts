@@ -115,6 +115,7 @@ describe("retired work items", () => {
     [`${STORY}/story.md`]: "---\ntype: story\n---\n# 카카오\n",
     "docs/requirements/functional/FR-001-a.md": `---\ntype: functional-requirement\nstatus: deprecated\nsuperseded_by: ${FR7}\n---\n`,
     "docs/requirements/functional/FR-007-new.md": "---\ntype: functional-requirement\n---\n",
+    [`${STORY}/task/TASK-004-d.md`]: `---\ntype: task\nstatus: deprecated\nsuperseded_by: ${STORY.slice(4)}/task/TASK-003-c.md\n---\n`,
     [`${STORY}/task/TASK-001-a.md`]: `---\ntype: task\nx-pm-status: done\nx-pm-requirements: [${FR}, ${FR7}]\n---\n`,
     [`${STORY}/task/TASK-002-b.md`]: "---\ntype: task\nx-pm-status: todo\nstatus: deprecated\nsuperseded_by: /x/TASK-001-a.md\n---\n",
     [`${STORY}/task/TASK-003-c.md`]: "---\ntype: task\nx-pm-status: todo\nstatus: deprecated\n---\n",
@@ -126,6 +127,10 @@ describe("retired work items", () => {
     expect(all.find((i) => i.id === "TASK-001")).toMatchObject({ retired: null, requirementCount: 1 });
     expect(all.find((i) => i.id === "TASK-002")!.retired).toBe("retired");
     expect(all.find((i) => i.id === "TASK-003")!.retired).toBe("retired");
+  });
+
+  it("labels 대체됨 whenever superseded_by resolves, even if the target is retired too", () => {
+    expect(all.find((i) => i.id === "TASK-004")!.retired).toBe("superseded");
   });
 
   it("rolledUpStatus ignores retired task", () => {

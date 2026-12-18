@@ -5,7 +5,8 @@ import { docHrefIn } from "@/lib/pm/detail";
 import type { pendingLifecycle } from "@/lib/pm/lifecycle";
 
 const LINK =
-  "rounded underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "rounded underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+  "focus-visible:ring-offset-background";
 const ID = "font-mono text-[13px] font-medium tabular-nums";
 
 export function LifecycleBanner({

@@ -1,6 +1,6 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { resolveLink } from "@/lib/pm/okf";
-import { isRetired, lifecycleWarnings, resolveChain } from "@/lib/pm/lifecycle";
+import { isRetired, lifecycleWarnings, resolveChain, supersessionTarget } from "@/lib/pm/lifecycle";
 import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { reviewBadge } from "@/lib/pm/review";
 
@@ -41,8 +41,10 @@ export interface TraceRow {
   tests: { total: number; passed: number; failed: number };
   releases: { id: string; tag: string | null; tagExists: boolean | null }[];
   retired: boolean;
-  // 폐기됐고 최신 문서가 있을 때만 채운다.
+  // 폐기된 행에만 채운다. 체인 끝에 현재 문서가 없으면 null이다.
   latest?: ParsedDoc | null;
+  // 폐기된 행에만 채운다. superseded_by가 실제 문서를 가리키면 true(상세 배너와 같은 기준).
+  superseded?: boolean;
 }
 
 export interface Summary {
@@ -184,7 +186,9 @@ export function buildTraceRows(
           };
         }),
       retired,
-      ...(retired ? { latest: g.latestOf(requirement.path) } : {}),
+      ...(retired
+        ? { latest: g.latestOf(requirement.path), superseded: supersessionTarget(g.byPath, requirement) !== undefined }
+        : {}),
     };
   });
 }

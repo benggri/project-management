@@ -108,7 +108,8 @@ test("read-only viewer sees a single refusal line instead of the edit section", 
   await page.goto(TASK_002);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-002");
   await expect(page.getByRole("region", { name: "편집" })).toHaveCount(0);
-  await expect(page.getByRole("article").getByText("저장소 쓰기 권한이 없습니다")).toHaveCount(1);
+  // 편집 영역 대신 거부 한 줄 + 비활성 [대체·폐기] 버튼의 사유 한 줄
+  await expect(page.getByRole("article").getByText("저장소 쓰기 권한이 없습니다")).toHaveCount(2);
 });
 
 const FR_001 = `${BASE}/functional/FR-001-kakao-login.md`;

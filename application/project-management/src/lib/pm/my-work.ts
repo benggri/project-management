@@ -56,7 +56,10 @@ function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string 
   const reqPaths = new Set(mine.map((r) => r.requirement.path));
   // 한 문서가 같은 REQ의 FR/NFR 여러 개에 걸려 있어도 한 번만 센다.
   const linked = (type: string) =>
-    graph.docs.filter((d) => d.type === type && !isRetired(d) && currentLinks(graph, d, "x-pm-requirements").some((p) => reqPaths.has(p)));
+    graph.docs.filter(
+      (d) =>
+        d.type === type && !isRetired(d) && currentLinks(graph, d, "x-pm-requirements").some((p) => reqPaths.has(p)),
+    );
   const tasks = linked("task");
   const tests = linked("test");
   return [

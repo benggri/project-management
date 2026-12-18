@@ -73,7 +73,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   const lifecycle = lifecycleDecision(ctx, doc.type);
   const lifecycleLabel = retired ? "되살리기" : "대체·폐기";
   const lifecycleEntry =
-    breakdownOffered(ctx) && !doc.review?.isNew && (retired || LIFECYCLE_TYPES.includes(doc.type)) ? (
+    ctx.membersKnown && !doc.review?.isNew && LIFECYCLE_TYPES.includes(doc.type) ? (
       lifecycle.allowed ? (
         <div>
           <Link href={`${docHrefIn(repoPath, doc.path)}/lifecycle`} className={buttonVariants({ variant: "outline" })}>

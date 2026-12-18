@@ -1,3 +1,4 @@
+import { LIFECYCLE_MESSAGES, isRetired, lifecycleChanges } from "@/lib/pm/lifecycle";
 import { can } from "@/lib/pm/permissions";
 import { parseDocument } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
@@ -7,6 +8,7 @@ import {
   branchLink,
   branchName,
   kindOfPath,
+  openChangeRequestDocs,
   permissionContext,
   reviewPath,
   targetProblem,
@@ -15,6 +17,7 @@ import {
 } from "./context";
 import {
   PARTIAL_MESSAGE,
+  LOCKED_MESSAGE,
   SERVICE_TOKEN_MESSAGE,
   coAuthorTrailer,
   forbidden,
@@ -46,6 +49,10 @@ export async function editDocument(
   // 작성자 예외는 "검토 중인 자기 REQ"에만: 열린 변경 요청이 새로 추가한 문서일 때.
   // 변경 요청 없이 수정하면 기본 브랜치의 문서를 고친다. PR에만 있는 문서는 토큰을 받기 전에 거절한다.
   if (!input.changeRequestId && doc.review?.isNew) return invalid("문서를 찾을 수 없습니다");
+  // 대체·폐기·되살리기 변경 요청이 열려 있는 옛 문서를 일반 수정으로 바꾸면 병합 때 재검증이 사라진다.
+  const lifecycle = [...lifecycleChanges(state.docs.filter((d) => !d.review?.isNew), openChangeRequestDocs(state))];
+  const locker = lifecycle.find(([, change]) => change.oldPath === input.path);
+  if (locker) return invalid(LOCKED_MESSAGE(locker[0]));
   const authorField = doc.fields["x-pm-author"];
   const underReview = doc.review?.isNew === true && doc.review.changeRequestId === input.changeRequestId;
   const author = underReview && typeof authorField === "string" ? authorField : undefined;
@@ -97,6 +104,8 @@ export async function editDocument(
     }
     const file = await vcs.readFile(ref, branch, input.path);
     if (!file) return invalid("문서를 찾을 수 없습니다");
+    const current = parseDocument({ path: input.path, content: file.content });
+    if (current && isRetired(current)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
     // 새 브랜치를 만들기 전에 기준이 낡았는지 확인해 고아 브랜치를 남기지 않는다.
     if (file.blobSha !== input.baseBlobSha) throw new VcsConflictError("base blob changed");
     const content = setFields(replaceBody(file.content, input.body), {

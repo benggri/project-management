@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, loginAs, mockControl, pullStateOf, repoLog, shot, test } from "./helpers";
+import { expect, loginAs, mainFileStatus, mockControl, pullStateOf, repoLog, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
 test.afterEach(() => mockControl("reset"));
@@ -140,7 +140,8 @@ test("client cannot start; owner's REQ supersede can be rejected", async ({ page
   await loginAs(page, "erin");
   await page.goto(REQ_001);
   await expect(page.getByRole("link", { name: "대체·폐기" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "대체·폐기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "대체·폐기" })).toBeDisabled();
+  await expect(page.getByText("저장소 쓰기 권한이 없습니다").first()).toBeVisible();
 
   await switchTo(page, "alice");
   await page.goto(`${REQ_001}/lifecycle`);
@@ -158,11 +159,7 @@ test("client cannot start; owner's REQ supersede can be rejected", async ({ page
   await page.goto(REQ_001);
   await expect(page.getByText(/^대체됨/)).toHaveCount(0);
   expect(await repoLog(REPO)).toHaveLength(0);
-  const mock = `http://localhost:${process.env.MOCK_GITHUB_PORT ?? 4010}`;
-  const added = await fetch(`${mock}/repos/${REPO}/contents/docs/requirements/REQ-002-v2.md?ref=main`, {
-    headers: { Authorization: "Bearer mock-access-token" },
-  });
-  expect(added.status).toBe(404);
+  expect(await mainFileStatus(REPO, "docs/requirements/REQ-002-v2.md")).toBe(404);
   await page.goto(`/repos/${REPO}`);
   await expect(page.getByText("REQ-002")).toHaveCount(0);
 });
@@ -203,7 +200,8 @@ test("qa retires a bug and restores it", async ({ page }) => {
   await expect(page.getByText("폐기됨", { exact: true }).first()).toBeVisible();
   await shot(page, "89-lifecycle-retired-bug");
   await page.getByRole("link", { name: "되살리기" }).click();
-  await expect(page.getByText("대체 문서는 그대로 남습니다")).toBeVisible();
+  await expect(page.getByText("폐기된 문서입니다")).toBeVisible();
+  await expect(page.getByText("대체 문서는 그대로 남습니다")).toHaveCount(0);
   await page.getByRole("button", { name: "되살리기" }).click();
   await expect(page.getByText("BUG-001을(를) 되살렸습니다")).toBeVisible();
   await page.goto(BUG_001);
@@ -250,5 +248,6 @@ test("developer and client cannot supersede", async ({ page }) => {
   await switchTo(page, "erin");
   await page.goto(TASK_001);
   await expect(page.getByRole("link", { name: "대체·폐기" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "대체·폐기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "대체·폐기" })).toBeDisabled();
+  await expect(page.getByText("저장소 쓰기 권한이 없습니다").first()).toBeVisible();
 });

@@ -6,6 +6,7 @@ import {
   isRetired,
   lifecycleChangeOf,
   lifecycleChanges,
+  lifecycleEditLocked,
   lifecycleSentence,
   pendingLifecycle,
   pendingLifecycleOf,
@@ -291,6 +292,25 @@ describe("pendingLifecycle", () => {
     expect(pendingLifecycle("docs/development/TASK-002-x.md", mainOf(task("")), open)).toBeNull();
     expect(pendingLifecycle("docs/development/TASK-001-x.md", mainOf(), open)).toBeNull();
   });
+
+  it("sees a direct PR's per-doc change even when the PR also carries other edits", () => {
+    const paths = [P("001"), P("002"), P("003"), P("004")];
+    const open = [
+      {
+        changeRequest: crOf(paths, [], ["pm:direct"]),
+        docs: [
+          fr("001", "status: deprecated"),
+          fr("002", `status: deprecated\nsuperseded_by: ${frLink("004")}`),
+          fr("003", "title: restored"),
+          fr("004", "title: edited"),
+        ],
+      },
+    ];
+    const main = mainOf(fr("001"), fr("002"), fr("003", "status: deprecated"), fr("004"));
+    const verb = (n: string) => pendingLifecycle(P(n), main, open)?.verb ?? null;
+    expect(["001", "002", "003", "004"].map(verb)).toEqual(["폐기", "대체", "되살리기", null]);
+    expect(pendingLifecycle(P("001"), main, open)).toMatchObject({ direct: true, changeRequestId: "9" });
+  });
 });
 
 describe("revalidateLifecycle with pending PRs", () => {
@@ -327,5 +347,19 @@ describe("lifecycleSentence", () => {
     expect(lifecycleSentence({ kind: "restore", oldPath: "a" }, ids)).toBe(
       "이 변경이 병합되면 FR-001이(가) 되살아납니다",
     );
+  });
+});
+
+describe("lifecycleEditLocked", () => {
+  it("locks lifecycle PRs on the old doc but not the new doc of supersede-new", () => {
+    expect(lifecycleEditLocked(null)).toBe(false);
+    expect(lifecycleEditLocked({ kind: "supersede-new", oldPath: "a", newPath: "b" })).toBe(false);
+    for (const change of [
+      { kind: "supersede", oldPath: "a", targetPath: "b" },
+      { kind: "retire", oldPath: "a" },
+      { kind: "restore", oldPath: "a" },
+    ] as const) {
+      expect(lifecycleEditLocked(change)).toBe(true);
+    }
   });
 });

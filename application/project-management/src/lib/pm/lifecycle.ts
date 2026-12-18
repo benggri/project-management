@@ -3,7 +3,7 @@ import type { ChangeRequest } from "@/lib/vcs";
 import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { resolveLink } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { newDocPath, slugify } from "@/lib/pm/ids";
+import { newDocPath, slugify, type IdKind } from "@/lib/pm/ids";
 
 export const LIFECYCLE_TYPES: readonly string[] = [
   "requirement",
@@ -51,9 +51,18 @@ export function resolveChain(byPath: Map<string, ParsedDoc>, doc: ParsedDoc): Ch
   }
 }
 
+// 폐기 문서의 superseded_by가 실제 문서로 이어지면 그 문서(상세 배너와 표 배지의 "대체됨" 기준).
+export function supersessionTarget(byPath: Map<string, ParsedDoc>, doc: ParsedDoc): ParsedDoc | undefined {
+  const next = isRetired(doc) ? supersededByPath(doc) : null;
+  return next === null ? undefined : byPath.get(next);
+}
+
 const label = (d: ParsedDoc) => d.id ?? d.path;
 
-export function lifecycleWarnings(docs: ParsedDoc[], byPath: Map<string, ParsedDoc>): { path: string; message: string }[] {
+export function lifecycleWarnings(
+  docs: ParsedDoc[],
+  byPath: Map<string, ParsedDoc>,
+): { path: string; message: string }[] {
   const out: { path: string; message: string }[] = [];
   const reportedCycles = new Set<string>();
   const chains = new Map<string, Chain>();
@@ -159,14 +168,18 @@ export const retireContent = (content: string, supersededBy: string | null): str
 export const restoreContent = (content: string): string =>
   setFields(content, { status: undefined, superseded_by: undefined });
 
-const KIND_OF_TYPE: Record<string, "REQ" | "FR" | "NFR"> = {
+export const KIND_OF_TYPE: Record<string, IdKind> = {
   requirement: "REQ",
   "functional-requirement": "FR",
   "non-functional-requirement": "NFR",
+  task: "TASK",
+  "ops-task": "OPS",
+  bug: "BUG",
+  test: "TEST",
 };
 
 export function replacementPath(oldPath: string, type: string, id: string, title: string): string {
-  if (Object.hasOwn(KIND_OF_TYPE, type)) return newDocPath(KIND_OF_TYPE[type], id, title);
+  if (REVIEWED_TYPES.includes(type)) return newDocPath(KIND_OF_TYPE[type] as "REQ" | "FR" | "NFR", id, title);
   const slug = slugify(title);
   return `${oldPath.slice(0, oldPath.lastIndexOf("/") + 1)}${id}${slug ? `-${slug}` : ""}.md`;
 }
@@ -176,8 +189,8 @@ export function supersedeTargetProblem(
   doc: ParsedDoc,
   targetPath: string,
   pending: Map<string, string> = new Map(),
+  byPath: Map<string, ParsedDoc> = new Map(docs.map((d) => [d.path, d])),
 ): string | null {
-  const byPath = new Map(docs.map((d) => [d.path, d]));
   const target = byPath.get(targetPath);
   if (!target || target.type !== doc.type || target.review?.isNew || target.path === doc.path || isRetired(target)) {
     return LIFECYCLE_MESSAGES.badTarget;
@@ -194,8 +207,9 @@ export function supersedeTargetProblem(
 }
 
 export function candidateTargets(docs: ParsedDoc[], doc: ParsedDoc, pending?: Map<string, string>): ParsedDoc[] {
+  const byPath = new Map(docs.map((d) => [d.path, d]));
   return docs
-    .filter((d) => supersedeTargetProblem(docs, doc, d.path, pending) === null)
+    .filter((d) => supersedeTargetProblem(docs, doc, d.path, pending, byPath) === null)
     .sort((a, b) => (a.id ?? a.path).localeCompare(b.id ?? b.path));
 }
 
@@ -216,6 +230,10 @@ export type LifecycleChange =
   | { kind: "retire"; oldPath: string }
   | { kind: "restore"; oldPath: string };
 
+// 옛 문서를 바꾸는 수명 변경 요청은 일반 수정 대상이 아니다. 새 문서(supersede-new)만 고칠 수 있다.
+export const lifecycleEditLocked = (change: LifecycleChange | null): boolean =>
+  change !== null && change.kind !== "supersede-new";
+
 export const TARGET_CHANGED = (reason: string) =>
   `대체 대상이 바뀌었습니다: ${reason}. 이 변경 요청을 닫고 다시 만드세요`;
 
@@ -227,6 +245,9 @@ const stable = (v: unknown): string =>
       ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
       : x,
   );
+
+export const lifecycleFieldsDiffer = (a: ParsedDoc, b: ParsedDoc): boolean =>
+  LIFECYCLE_KEYS.some((k) => stable(a.fields[k]) !== stable(b.fields[k]));
 
 // 본문과 status·superseded_by 외 키가 모두 같은지.
 function sameApartFromLifecycle(a: ParsedDoc, b: ParsedDoc): boolean {
@@ -338,20 +359,32 @@ export function lifecycleSentence(change: LifecycleChange, ids: { old: string; n
   return `${head} ${ids.old}이(가) ${ids.new ?? ""}(으)로 대체됩니다`;
 }
 
+type PendingVerb = "대체" | "폐기" | "되살리기";
+
+// pm:direct PR은 다른 직접 수정도 함께 담으므로 문서별로 폐기 상태가 바뀌었는지 본다.
+function directVerbOf(path: string, head: ParsedDoc[], main: Map<string, ParsedDoc>): PendingVerb | null {
+  const h = head.find((d) => d.path === path);
+  const m = main.get(path);
+  if (!h || !m) return null;
+  if (isRetired(h) && !isRetired(m)) {
+    return h.fields.superseded_by !== undefined && h.fields.superseded_by !== null ? "대체" : "폐기";
+  }
+  return isRetired(m) && !isRetired(h) ? "되살리기" : null;
+}
+
 export function pendingLifecycle(
   path: string,
   main: Map<string, ParsedDoc>,
   open: { changeRequest: ChangeRequest; docs: ParsedDoc[] }[],
-): { changeRequestId: string; url: string; verb: "대체" | "폐기" | "되살리기"; direct: boolean } | null {
+): { changeRequestId: string; url: string; verb: PendingVerb; direct: boolean } | null {
   for (const { changeRequest, docs } of open) {
+    const direct = changeRequest.labels.includes("pm:direct");
     const change = lifecycleChangeOf(changeRequest, docs, main);
-    if (change?.oldPath !== path) continue;
-    return {
-      changeRequestId: changeRequest.id,
-      url: changeRequest.url,
-      verb: VERB_OF[change.kind],
-      direct: changeRequest.labels.includes("pm:direct"),
-    };
+    let verb: PendingVerb | null = null;
+    if (change) verb = change.oldPath === path ? VERB_OF[change.kind] : null;
+    else if (direct) verb = directVerbOf(path, docs, main);
+    if (!verb) continue;
+    return { changeRequestId: changeRequest.id, url: changeRequest.url, verb, direct };
   }
   return null;
 }

@@ -12,7 +12,7 @@ import { DocEditForm } from "@/components/write/doc-edit-form";
 import { ReviewActions } from "@/components/write/review-actions";
 import { ReviewThread } from "@/components/write/review-thread";
 import { docHrefIn } from "@/lib/pm/detail";
-import { lifecycleChangeOf, lifecycleSentence } from "@/lib/pm/lifecycle";
+import { lifecycleChangeOf, lifecycleEditLocked, lifecycleSentence } from "@/lib/pm/lifecycle";
 import { parseDocument } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { reviewBadge, serviceAuthorOf } from "@/lib/pm/review";
@@ -84,7 +84,11 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
 
   const decision = can(kind === "REQ" ? "request.decide" : "requirement.decide", ctx);
   const editable =
-    kind !== null && file !== null && path !== null && (cr.state === "open" ? problem === null : cr.state === "merged" && kind === "REQ");
+    !lifecycleEditLocked(change) &&
+    kind !== null &&
+    file !== null &&
+    path !== null &&
+    (cr.state === "open" ? problem === null : cr.state === "merged" && kind === "REQ");
   const pageAuthor = text(fields["x-pm-author"]) ?? undefined;
   const editDecision = kind
     ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor, pageAuthor))

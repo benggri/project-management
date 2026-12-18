@@ -3,6 +3,7 @@ import { parseDocument } from "@/lib/pm/okf";
 import { VcsChangeRequestPartialError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
 import { editDocument } from "@/lib/write/edit";
+import { LOCKED_MESSAGE } from "@/lib/write/result";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const FR = "docs/requirements/functional/FR-001.md";
@@ -157,5 +158,46 @@ describe("editDocument delegated author", () => {
     expect(own.ok).toBe(true);
     const other = await editDocument(f.client, state, { path: REQ, baseBlobSha: "x", body: "b", title: "t" });
     expect(other).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
+  });
+});
+
+describe("editDocument lifecycle protection", () => {
+  const RETIRED_DOC = FR_DOC.replace("x-pm-status: approved", "x-pm-status: approved\nstatus: deprecated");
+
+  it("refuses a retired document without creating a branch", async () => {
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["manager"] }), [FR]: RETIRED_DOC } });
+    const r = await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
+    expect(f.callsOf("createBranch")).toHaveLength(0);
+  });
+
+  it("refuses to edit the old document of an open lifecycle PR, directly or through that PR", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, ["pm:requirement"]);
+    await f.client.createBranch(s0.ref, "pm/fr-001-x", head);
+    await f.client.commitFiles(s0.ref, "pm/fr-001-x", {
+      message: "pm: FR-001 폐기",
+      files: [{ path: FR, content: RETIRED_DOC, baseBlobSha: await blob(f) }],
+    });
+    const pr = await f.client.createChangeRequest(s0.ref, {
+      head: "pm/fr-001-x",
+      base: "main",
+      title: "[FR-001] 폐기",
+      body: "",
+      labels: ["pm:requirement"],
+    });
+    const state = (await f.state())!;
+    const direct = await editDocument(f.client, state, { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" });
+    const viaPr = await editDocument(f.client, state, {
+      path: FR,
+      baseBlobSha: await blob(f, "pm/fr-001-x"),
+      body: "x",
+      title: "t",
+      changeRequestId: pr.id,
+    });
+    for (const r of [direct, viaPr]) expect(r).toMatchObject({ ok: false, code: "invalid", message: LOCKED_MESSAGE(pr.id) });
+    expect(f.callsOf("createBranch")).toHaveLength(1);
   });
 });
