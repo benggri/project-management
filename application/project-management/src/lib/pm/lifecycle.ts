@@ -331,6 +331,13 @@ const VERB_OF: Record<LifecycleChange["kind"], "대체" | "폐기" | "되살리�
   restore: "되살리기",
 };
 
+export function lifecycleSentence(change: LifecycleChange, ids: { old: string; new?: string }): string {
+  const head = "이 변경이 병합되면";
+  if (change.kind === "retire") return `${head} ${ids.old}이(가) 폐기됩니다`;
+  if (change.kind === "restore") return `${head} ${ids.old}이(가) 되살아납니다`;
+  return `${head} ${ids.old}이(가) ${ids.new ?? ""}(으)로 대체됩니다`;
+}
+
 export function pendingLifecycle(
   path: string,
   main: Map<string, ParsedDoc>,

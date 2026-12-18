@@ -6,6 +6,7 @@ import {
   isRetired,
   lifecycleChangeOf,
   lifecycleChanges,
+  lifecycleSentence,
   pendingLifecycle,
   pendingLifecycleOf,
   pendingSupersedes,
@@ -310,5 +311,21 @@ describe("revalidateLifecycle with pending PRs", () => {
   it("rejects supersede-new whose new doc is missing from head", () => {
     const change = { kind: "supersede-new", oldPath: P("001"), newPath: P("007") } as const;
     expect(revalidateLifecycle(change, [a])).toBe("대체 문서가 없습니다");
+  });
+});
+
+describe("lifecycleSentence", () => {
+  it("review page lifecycle description for supersede-new, supersede, retire and restore", () => {
+    const ids = { old: "FR-001", new: "FR-002" };
+    expect(lifecycleSentence({ kind: "supersede-new", oldPath: "a", newPath: "b" }, ids)).toBe(
+      "이 변경이 병합되면 FR-001이(가) FR-002(으)로 대체됩니다",
+    );
+    expect(lifecycleSentence({ kind: "supersede", oldPath: "a", targetPath: "b" }, ids)).toBe(
+      "이 변경이 병합되면 FR-001이(가) FR-002(으)로 대체됩니다",
+    );
+    expect(lifecycleSentence({ kind: "retire", oldPath: "a" }, ids)).toBe("이 변경이 병합되면 FR-001이(가) 폐기됩니다");
+    expect(lifecycleSentence({ kind: "restore", oldPath: "a" }, ids)).toBe(
+      "이 변경이 병합되면 FR-001이(가) 되살아납니다",
+    );
   });
 });

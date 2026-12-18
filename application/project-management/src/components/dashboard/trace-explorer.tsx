@@ -5,6 +5,7 @@ import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import { APPROVAL_LABEL, REVIEW_BADGE_LABEL, TAG_LABEL, failedLabel } from "@/components/dashboard/status-labels";
+import { RetiredBadge } from "@/components/dashboard/retired-badge";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { ProgressMeter } from "@/components/shared/progress-meter";
 import { StateMessage } from "@/components/shared/state-message";
@@ -21,6 +22,7 @@ import {
 } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { docHrefIn } from "@/lib/pm/detail";
+import { cn } from "@/lib/utils";
 import type { Decision } from "@/lib/pm/permissions";
 import {
   EMPTY_FILTER,
@@ -75,7 +77,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
     sortDescFirst: false,
     sortFn: (a, b) => compareTraceId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
-      <div className="flex items-start gap-2">
+      <div className={cn("flex items-start gap-2", v.retired && "text-muted-foreground")}>
         <div className="line-clamp-2 min-w-0 whitespace-normal">
           {v.id || v.title ? (
             <>
@@ -83,6 +85,12 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
                 {v.id ?? v.title}
               </Link>{" "}
               {v.id ? v.title : null}
+              {v.retired ? (
+                <>
+                  {" "}
+                  <RetiredBadge retired={v.retired} />
+                </>
+              ) : null}
             </>
           ) : (
             v.path
@@ -298,6 +306,14 @@ export function TraceExplorer({
                 onCheckedChange={(c) => onFilterChange({ ...filter, failedOnly: c === true })}
               />
               실패 테스트만
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                aria-label="대체·폐기 포함"
+                checked={filter.includeRetired}
+                onCheckedChange={(c) => onFilterChange({ ...filter, includeRetired: c === true })}
+              />
+              대체·폐기 포함
             </label>
             <span role="status" className="ml-auto text-sm text-muted-foreground">
               {views.length}건 중 {shown.length}건

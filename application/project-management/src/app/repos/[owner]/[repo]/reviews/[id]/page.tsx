@@ -11,10 +11,18 @@ import { DisabledReason } from "@/components/write/disabled-reason";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { ReviewActions } from "@/components/write/review-actions";
 import { ReviewThread } from "@/components/write/review-thread";
+import { docHrefIn } from "@/lib/pm/detail";
+import { lifecycleChangeOf, lifecycleSentence } from "@/lib/pm/lifecycle";
 import { parseDocument } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { reviewBadge, serviceAuthorOf } from "@/lib/pm/review";
-import { kindOfPath, loadRepoState, permissionContext, targetProblem } from "@/lib/write/context";
+import {
+  kindOfPath,
+  loadRepoState,
+  openChangeRequestDocs,
+  permissionContext,
+  targetProblem,
+} from "@/lib/write/context";
 import { MULTI_DOC_MESSAGE, SERVICE_NOTICE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
@@ -31,17 +39,24 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
     const cr = await vcs.getChangeRequest(state.ref, id);
     if (!cr) return null;
     const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
-    const path = docPaths[0] ?? null;
+    const headDocs = cr.state === "open" ? (openChangeRequestDocs(state).find((o) => o.changeRequest.id === id)?.docs ?? []) : [];
+    const mainByPath = new Map(state.docs.filter((d) => !d.review?.isNew).map((d) => [d.path, d]));
+    const change = cr.state === "open" ? lifecycleChangeOf(cr, headDocs, mainByPath) : null;
+    const path = change
+      ? change.kind === "supersede-new"
+        ? change.newPath
+        : change.oldPath
+      : (docPaths[0] ?? null);
     const branch = cr.state === "open" ? cr.headBranch : state.repo.defaultBranch;
     const [file, entries] = await Promise.all([
       path ? vcs.readFile(state.ref, branch, path) : Promise.resolve(null),
       vcs.listReviews(state.ref, id),
     ]);
     const isEdit = path ? !cr.addedPaths.includes(path) : false;
-    return { state, cr, docPaths, path, file, isEdit, entries };
+    return { state, cr, docPaths, path, file, isEdit, entries, change, mainByPath, headDocs };
   });
   if (!data) notFound();
-  const { state, cr, docPaths, path, file, isEdit, entries } = data;
+  const { state, cr, docPaths, path, file, isEdit, entries, change, mainByPath, headDocs } = data;
 
   const parsed = path && file ? parseDocument({ path, content: file.content }) : null;
   const stateDoc = state.docs.find((d) => d.review?.changeRequestId === id);
@@ -58,7 +73,12 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   const problem = targetProblem(cr, state.repo.defaultBranch);
   const ctx = permissionContext(state);
   const dashboard = `/repos/${owner}/${repo}`;
-  const singleDoc = docPaths.length === 1;
+  const singleDoc = docPaths.length === 1 || change !== null;
+  const repoPath = `${owner}/${repo}`;
+  const oldDoc = change ? mainByPath.get(change.oldPath) : undefined;
+  const newPath = change ? (change.kind === "supersede-new" ? change.newPath : change.kind === "supersede" ? change.targetPath : null) : null;
+  const newDoc = newPath ? (headDocs.find((d) => d.path === newPath) ?? mainByPath.get(newPath)) : undefined;
+  const docLabel = (d: typeof oldDoc, p: string) => d?.id ?? p;
 
   const decision = can(kind === "REQ" ? "request.decide" : "requirement.decide", ctx);
   const editable =
@@ -113,6 +133,27 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         ) : null}
       </header>
 
+      {change ? (
+        <div className="flex flex-col gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
+          <p>
+            {lifecycleSentence(change, {
+              old: docLabel(oldDoc, change.oldPath),
+              new: newPath ? docLabel(newDoc, newPath) : undefined,
+            })}
+          </p>
+          <p className="flex flex-wrap gap-3">
+            <Link href={docHrefIn(repoPath, change.oldPath)} className="underline">
+              {docLabel(oldDoc, change.oldPath)} {oldDoc?.title}
+            </Link>
+            {newPath ? (
+              <Link href={docHrefIn(repoPath, newPath)} className="underline">
+                {docLabel(newDoc, newPath)} {newDoc?.title}
+              </Link>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+
       {parsed ? <MarkdownView source={parsed.body} /> : <p className="text-sm text-muted-foreground">문서를 표시할 수 없습니다.</p>}
 
       {editable && path && file && parsed && editDecision ? (
@@ -159,6 +200,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
           decision={decision}
           action={decideAction}
           done={cr.state !== "open"}
+          lifecycle={change !== null}
         />
       ) : cr.state === "open" ? (
         <Alert>

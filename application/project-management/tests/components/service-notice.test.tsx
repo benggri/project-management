@@ -71,6 +71,7 @@ describe("review page service author line and edit notice", () => {
     ref: { owner: "o", name: "r" },
     repo: { defaultBranch: "main" },
     docs: [],
+    changeRequests: [],
   });
 
   it("shows the bot-created line and the edit notice for a delegated author", async () => {

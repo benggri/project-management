@@ -30,6 +30,7 @@ export function ReviewActions({
   decision,
   action,
   done = false,
+  lifecycle = false,
 }: {
   owner: string;
   repo: string;
@@ -41,8 +42,12 @@ export function ReviewActions({
   action: Action;
   // 결정 후 병합·닫힘 상태: 버튼 없이 결과 메시지만 남긴다
   done?: boolean;
+  // 수명 변경 요청(대체·폐기·되살리기)이면 변경 요청 닫기를 함께 보인다
+  lifecycle?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [closeComment, setCloseComment] = useState("");
   const [comment, setComment] = useState("");
   const reasonId = useId();
   const [result, formAction, pending] = useActionState(async (prev: WriteResult | null, form: FormData) => {
@@ -50,6 +55,8 @@ export function ReviewActions({
     if (r.ok) {
       setOpen(false);
       setComment("");
+      setCloseOpen(false);
+      setCloseComment("");
     }
     return r;
   }, null);
@@ -76,6 +83,11 @@ export function ReviewActions({
         <Button type="button" variant="outline">
           {negativeLabel}
         </Button>
+        {lifecycle ? (
+          <Button type="button" variant="outline">
+            변경 요청 닫기
+          </Button>
+        ) : null}
       </DisabledReason>
     );
   }
@@ -121,8 +133,48 @@ export function ReviewActions({
             </form>
           </DialogContent>
         </Dialog>
+        {lifecycle ? (
+          <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
+            <DialogTrigger render={<Button type="button" variant="outline" disabled={pending} />}>
+              변경 요청 닫기
+            </DialogTrigger>
+            <DialogContent>
+              <form action={formAction} className="flex flex-col gap-4">
+                {hidden}
+                <input type="hidden" name="verdict" value="close" />
+                <DialogHeader>
+                  <DialogTitle>변경 요청 닫기</DialogTitle>
+                  <DialogDescription>닫는 사유를 의견으로 남겨야 합니다.</DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={`${reasonId}-close`} className="text-sm font-medium">
+                    의견
+                  </label>
+                  <Textarea
+                    id={`${reasonId}-close`}
+                    name="comment"
+                    value={closeComment}
+                    onChange={(e) => setCloseComment(e.target.value)}
+                  />
+                </div>
+                <WriteResultView result={result} />
+                <DialogFooter>
+                  <DialogClose render={<Button type="button" variant="outline" />}>취소</DialogClose>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={pending || closeComment.trim() === ""}
+                    aria-busy={pending}
+                  >
+                    닫기
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        ) : null}
       </div>
-      {open ? null : <WriteResultView result={result} />}
+      {open || closeOpen ? null : <WriteResultView result={result} />}
     </div>
   );
 }

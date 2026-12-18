@@ -5,12 +5,15 @@ import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import { RetiredBadge } from "@/components/dashboard/retired-badge";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { docHrefIn } from "@/lib/pm/detail";
+import { cn } from "@/lib/utils";
 import { StateMessage } from "@/components/shared/state-message";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
   Button,
+  Checkbox,
   Input,
   Select,
   SelectContent,
@@ -60,11 +63,17 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     sortDescFirst: false,
     sortFn: (a, b) => compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
-      <div className="line-clamp-2 whitespace-normal">
+      <div className={cn("line-clamp-2 whitespace-normal", v.retired && "text-muted-foreground")}>
         <Link href={docHrefIn(repoPath, v.path)} className="font-mono text-[13px] font-medium tabular-nums underline">
           {v.id ?? v.title}
         </Link>{" "}
         {v.id ? v.title : null}
+        {v.retired ? (
+          <>
+            {" "}
+            <RetiredBadge retired={v.retired} />
+          </>
+        ) : null}
       </div>
     ),
   },
@@ -203,6 +212,14 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
                 ))}
               </SelectContent>
             </Select>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                aria-label="대체·폐기 포함"
+                checked={filter.includeRetired}
+                onCheckedChange={(c) => setFilter({ ...filter, includeRetired: c === true })}
+              />
+              대체·폐기 포함
+            </label>
             <span role="status" className="ml-auto text-sm text-muted-foreground">
               {items.length}건 중 {shown.length}건
             </span>
