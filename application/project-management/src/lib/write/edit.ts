@@ -1,4 +1,5 @@
 import { can } from "@/lib/pm/permissions";
+import { parseDocument } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
 import { VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import {
@@ -14,6 +15,13 @@ import {
 } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
+function editedAuthor(state: RepoState, path: string, changeRequestId: string | undefined, mergedField: unknown) {
+  if (!changeRequestId) return typeof mergedField === "string" ? mergedField : undefined;
+  const raw = state.changeRequests.find((c) => c.changeRequest.id === changeRequestId)?.docs.find((d) => d.path === path);
+  const field = raw ? parseDocument(raw)?.fields["x-pm-author"] : undefined;
+  return typeof field === "string" ? field : undefined;
+}
+
 export async function editDocument(
   vcs: VcsClient,
   state: RepoState,
@@ -27,7 +35,9 @@ export async function editDocument(
   const authorField = doc.fields["x-pm-author"];
   const underReview = doc.review?.isNew === true && doc.review.changeRequestId === input.changeRequestId;
   const author = underReview && typeof authorField === "string" ? authorField : undefined;
-  const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author, typeof authorField === "string" ? authorField : undefined));
+  // 대리 수정의 본인 판단은 실제로 고칠 문서(PR 브랜치 또는 기본 브랜치)의 작성자로 한다.
+  const docAuthor = editedAuthor(state, input.path, input.changeRequestId, authorField);
+  const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author, docAuthor));
   if (!d.allowed) return forbidden(d.reason);
   const title = input.title.trim();
   const problem = validateTitleBody(title, input.body);

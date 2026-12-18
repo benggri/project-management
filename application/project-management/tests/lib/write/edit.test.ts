@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { VcsChangeRequestPartialError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
@@ -134,5 +134,28 @@ describe("editDocument", () => {
       const r = await editDocument(f.client, (await f.state())!, { path, baseBlobSha: blobSha, body: "수정", title: "r", changeRequestId: pr.id });
       expect(r.ok).toBe(true);
     });
+  });
+});
+
+describe("editDocument delegated author", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const REQ = "docs/requests/REQ-001.md";
+  const reqDoc = (author: string) => `---\ntype: request\ntitle: 요청\nx-pm-author: ${author}\n---\n\n본문\n`;
+
+  it("judges ownership by the document actually edited (PR branch vs default branch)", async () => {
+    vi.stubEnv("GITHUB_APP_ID", "123");
+    const f = createFakeVcs({ permission: "read", files: { "docs/members.md": membersFile({ kim: ["client"] }), [REQ]: reqDoc("lee") } });
+    const head = (await f.client.getBranchHead(f.ref, "main"))!;
+    await f.client.createBranch(f.ref, "pm/req-001-abcd", head);
+    await f.client.commitFiles(f.ref, "pm/req-001-abcd", {
+      message: "m",
+      files: [{ path: REQ, content: reqDoc("kim"), baseBlobSha: (await f.client.readFile(f.ref, "main", REQ))!.blobSha }],
+    });
+    const pr = await f.client.createChangeRequest(f.ref, { head: "pm/req-001-abcd", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const state = (await f.state())!;
+    const own = await editDocument(f.client, state, { path: REQ, baseBlobSha: await f.client.readFile(f.ref, pr.headBranch, REQ).then((x) => x!.blobSha), body: "b", title: "t", changeRequestId: pr.id });
+    expect(own.ok).toBe(true);
+    const other = await editDocument(f.client, state, { path: REQ, baseBlobSha: "x", body: "b", title: "t" });
+    expect(other).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
   });
 });

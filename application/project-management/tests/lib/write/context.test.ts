@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { permissionContext, type RepoState } from "@/lib/write/context";
+import { permissionContext } from "@/lib/write/context";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 describe("loadRepoState members", () => {
@@ -20,8 +20,9 @@ describe("loadRepoState members", () => {
 
 describe("permissionContext", () => {
   afterEach(() => vi.unstubAllEnvs());
-  const state = { roles: ["client"], repo: { permission: "read" }, membersKnown: true, viewer: { login: "Kim" } } as unknown as RepoState;
-  it("sets isDocAuthor case-insensitively and serviceWriter from mode", () => {
+  it("sets isDocAuthor case-insensitively and serviceWriter from mode", async () => {
+    const f = createFakeVcs({ viewer: "Kim", permission: "read", files: { "docs/members.md": membersFile({ Kim: ["client"] }) } });
+    const state = (await f.state())!;
     vi.stubEnv("GITHUB_APP_ID", "");
     expect(permissionContext(state, undefined, "kim")).toMatchObject({ isDocAuthor: true, serviceWriter: false, isAuthor: false });
     expect(permissionContext(state, "KIM", "lee")).toMatchObject({ isDocAuthor: false, isAuthor: true });

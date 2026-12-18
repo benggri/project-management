@@ -141,6 +141,8 @@ describe("can() delegated path", () => {
     ["app client read requirement.edit", "requirement.edit", base, { allowed: false, reason: NO_WRITE }],
     ["app client read work.status", "work.status", base, { allowed: false, reason: NO_WRITE }],
     ["app client read request.proxy", "request.proxy", base, { allowed: false, reason: NO_WRITE }],
+    ["app developer+client read create", "request.create", { ...base, roles: ["developer", "client"] as Role[] }, { allowed: true, via: "service" }],
+    ["app stakeholder only read edit own", "request.edit", { ...base, roles: ["stakeholder"] as Role[], isDocAuthor: true }, { allowed: false, reason: NO_WRITE }],
     ["app client write edit other", "request.edit", { ...base, permission: "write" as const }, { allowed: true, via: "user" }],
   ] as const)("%s", (_n, action, ctx, expected) => {
     expect(can(action, { ...ctx, roles: [...ctx.roles] })).toEqual(expected);
