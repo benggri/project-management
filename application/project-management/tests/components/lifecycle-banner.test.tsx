@@ -62,3 +62,18 @@ describe("LifecycleBanner", () => {
     expect(renderToStaticMarkup(<LifecycleBanner lifecycle={base} pending={null} repoPath="o/r" reviewHref={null} />)).toBe("");
   });
 });
+
+describe("LifecycleBanner combined", () => {
+  it("retired doc with pending restore shows both lines", () => {
+    const html = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={{ ...base, retired: true }}
+        pending={{ changeRequestId: "9", url: "https://x/9", verb: "되살리기", direct: false }}
+        repoPath="o/r"
+        reviewHref="/repos/o/r/reviews/9"
+      />,
+    );
+    expect(html).toContain("폐기됨");
+    expect(html).toContain("되살리기 검토 중 (PR #9)");
+  });
+});

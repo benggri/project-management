@@ -13,12 +13,11 @@ import { LIFECYCLE_TYPES, pendingLifecycle } from "@/lib/pm/lifecycle";
 import { breakdownAction, breakdownOffered, isRequirement } from "@/lib/pm/breakdown";
 import { buildDocDetail, docHrefIn, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
-import { parseDocument } from "@/lib/pm/okf";
 import { withVcs } from "@/lib/with-vcs";
 import { editRefusal, tryLoadDocEdit } from "@/lib/write/doc-edit";
 import { bugFromTestHref } from "@/lib/write/tests";
 import { loadConversation } from "@/lib/write/conversation";
-import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
+import { issueIdOf, loadRepoState, openChangeRequestDocs, permissionContext, reviewPath } from "@/lib/write/context";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
@@ -86,9 +85,8 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       )
     ) : undefined;
   const refusal = edit ? null : editRefusal(state, doc.type);
-  const actions = retired ? (
-    lifecycleEntry
-  ) : breakdown || writeTest || lifecycleEntry || edit || refusal ? (
+  const workActions =
+    breakdown || writeTest || lifecycleEntry || edit || refusal ? (
       <>
         {breakdown}
         {writeTest}
@@ -107,6 +105,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         ) : null}
       </>
     ) : undefined;
+  const actions = retired ? lifecycleEntry : workActions;
   let testRecord: ReactNode;
   if (doc.type === "test" && !retired && breakdownOffered(ctx)) {
     const decision = !testWrite.allowed
@@ -168,11 +167,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
     }
   }
   const mainByPath = new Map(state.docs.filter((d) => !d.review?.isNew).map((d) => [d.path, d]));
-  const open = state.changeRequests.map(({ changeRequest, docs }) => ({
-    changeRequest,
-    docs: docs.flatMap((raw) => parseDocument(raw) ?? []),
-  }));
-  const pending = pendingLifecycle(doc.path, mainByPath, open);
+  const pending = pendingLifecycle(doc.path, mainByPath, openChangeRequestDocs(state));
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <DocDetailView

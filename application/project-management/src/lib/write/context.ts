@@ -139,6 +139,21 @@ export function branchLink(ref: RepoRef, branch: string): ResultLink {
   return { label: "브랜치", url: `${repoUrl(ref)}/tree/${branch}` };
 }
 
+const openDocsCache = new WeakMap<RepoState, { changeRequest: ChangeRequest; docs: ParsedDoc[] }[]>();
+
+// 열린 PR의 head 문서를 파싱해 돌려준다. state 객체마다 한 번만 계산한다.
+export function openChangeRequestDocs(state: RepoState): { changeRequest: ChangeRequest; docs: ParsedDoc[] }[] {
+  let out = openDocsCache.get(state);
+  if (!out) {
+    out = state.changeRequests.map(({ changeRequest, docs }) => ({
+      changeRequest,
+      docs: docs.flatMap((raw) => parseDocument(raw) ?? []),
+    }));
+    openDocsCache.set(state, out);
+  }
+  return out;
+}
+
 export const reviewPath = (ref: RepoRef, id: string) => `/repos/${ref.owner}/${ref.name}/reviews/${id}`;
 
 // 문서의 x-pm-issue URL 끝의 숫자 → Issue id
