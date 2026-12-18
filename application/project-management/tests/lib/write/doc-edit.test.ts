@@ -387,6 +387,15 @@ describe("document missing on the pm:direct branch", () => {
     expect(f.callsOf("commitFiles").filter((c) => c.args[1] === "pm/old")).toHaveLength(1);
   });
 
+  it("keeps the role refusal for a viewer without the role", async () => {
+    const f = await staleDirectBranch();
+    const state = (await f.state())!;
+    state.viewer = { ...state.viewer, login: "dave" };
+    state.roles = ["developer"];
+    const t = await loadDocEdit(f.client, state, NEW_TASK);
+    expect(t?.assignment?.decision).toMatchObject({ allowed: false, reason: expect.not.stringContaining("pm:direct") });
+  });
+
   it("disables the status and assignment forms up front", async () => {
     const f = await staleDirectBranch();
     const state = (await f.state())!;

@@ -35,6 +35,8 @@ export const DIRECT_TOO_MANY_FILES = (id: string) =>
 export const LOCKED_MESSAGE = (id: string) => `다른 변경 요청(PR #${id})에서 수정 중인 문서입니다`;
 export const NOT_ON_DIRECT_BRANCH_MESSAGE =
   "이어서 반영 중인 변경 요청(pm:direct) 브랜치에 이 문서가 없어 수정할 수 없습니다. 그 변경 요청을 처리한 뒤 다시 시도하세요";
+export const STORY_NOT_ON_DIRECT_BRANCH_MESSAGE =
+  "Story가 이어서 반영 중인 변경 요청(pm:direct) 브랜치에 없어 BUG를 만들 수 없습니다. 그 변경 요청을 처리한 뒤 다시 시도하세요";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 
 export const MEMBERS_BROKEN_MESSAGE =

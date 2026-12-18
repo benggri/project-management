@@ -113,8 +113,10 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
   // 직접 쓰는 브랜치에 파일이 없으면 상태·담당자 변경도 거부되므로 미리 막는다.
   if (base.baseBlobSha === null) {
     const off: Decision = { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE };
-    if (status) status = { ...status, options: status.options.map((o) => ({ ...o, decision: off })) };
-    if (assignment) assignment = { ...assignment, decision: off };
+    // 이미 거부된 항목은 원래 사유(역할 등)를 유지한다.
+    const only = (d: Decision) => (d.allowed ? off : d);
+    if (status) status = { ...status, options: status.options.map((o) => ({ ...o, decision: only(o.decision) })) };
+    if (assignment) assignment = { ...assignment, decision: only(assignment.decision) };
   }
 
   return {

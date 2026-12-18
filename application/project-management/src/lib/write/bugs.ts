@@ -12,7 +12,7 @@ import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblem, layerProblem, loadCandidatePool } from "./assignment";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, directTarget, viaSuffix, withNumberRetry } from "./direct";
-import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
+import { INVALID_REQUEST_MESSAGE, STORY_NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
 const NO_STORY = "Story를 선택하세요";
 
@@ -84,7 +84,7 @@ export async function createBug(
   if (story?.type !== "story") return invalid(NO_STORY);
   // Story 파일이 BUG를 쓸 브랜치에 있어야 한다(열린 PR에만 있는 Story는 거부). 새 파일만 쓰므로 잠금은 보지 않는다.
   if (!(await vcs.readFile(state.ref, directTarget(state).branch, story.path))) {
-    return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
+    return invalid(STORY_NOT_ON_DIRECT_BRANCH_MESSAGE);
   }
   if (input.test !== null && state.docs.find((doc) => doc.path === input.test)?.type !== "test") {
     return invalid(INVALID_REQUEST_MESSAGE);

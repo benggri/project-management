@@ -122,7 +122,7 @@ describe("createBug", () => {
     expect(await createBug(f.client, state, { ...input, story: ghost })).toMatchObject({
       ok: false,
       code: "invalid",
-      message: expect.stringContaining("pm:direct"),
+      message: expect.stringContaining("BUG를 만들 수 없습니다"),
     });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
