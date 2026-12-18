@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHANGED_FIRST_MESSAGE } from "@/lib/write/doc-edit";
 import { changeLifecycle, loadLifecycleForm } from "@/lib/write/lifecycle";
 import { LIFECYCLE_MESSAGES } from "@/lib/pm/lifecycle";
-import { LOCKED_MESSAGE } from "@/lib/write/result";
+import { LOCKED_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE } from "@/lib/write/result";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
@@ -14,6 +14,8 @@ const BUG = `${STORY}/bug/BUG-001-x.md`;
 const EPIC = "docs/development/epic/EPIC-001-auth/epic.md";
 const FR = "docs/requirements/functional/FR-001-login.md";
 const REF_TASK = `${STORY}/task/TASK-004-ref.md`;
+const LINK_T1 = "/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-001-old.md";
+const LINK_T2 = "/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-002-other.md";
 const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 const task = (extra = "") =>
   `---\ntype: task\ntitle: Old\nx-pm-status: review\nx-pm-assignee: dave\nx-custom: keep\n${extra}---\n\n# Old\n\n본문\n`;
@@ -34,7 +36,7 @@ const setup = (opts: { viewer?: string; protect?: boolean } = {}) =>
       [T3]: T3_BODY,
       [BUG]: bug,
       [FR]: "---\ntype: functional-requirement\ntitle: L\n---\n\n# L\n",
-      [REF_TASK]: task("x-pm-tests: []\n").replace("x-custom: keep", `x-pm-requirements: ["/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-001-old.md"]`),
+      [REF_TASK]: task("x-pm-tests: []\n").replace("x-custom: keep", `x-pm-requirements: ["${LINK_T1}"]`),
     },
   });
 const input = (path: string, extra: Record<string, unknown> = {}) =>
@@ -73,6 +75,11 @@ describe("changeLifecycle", () => {
     });
     const r = await changeLifecycle(f.client, state, input(T1));
     expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-006(으)로 대체했습니다" });
+    // 시드 커밋 1 + 실패한 시도 1 + 성공 1. 실패한 시도는 아무것도 남기지 않는다.
+    expect(commits(f)).toHaveLength(3);
+    expect(commitOf(f, 2).files.map((x) => x.path)).toEqual([`${STORY}/task/TASK-006-new.md`, T1]);
+    expect(f.file("main", `${STORY}/task/TASK-005-new.md`)).toBe("x");
+    expect(f.file("main", T1)).toContain("TASK-006-new.md");
   });
 
   it("existing target writes only old doc", async () => {
@@ -80,7 +87,7 @@ describe("changeLifecycle", () => {
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "existing", target: T2 }));
     expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-002(으)로 대체했습니다" });
     expect(commitOf(f).files.map((x) => x.path)).toEqual([T1]);
-    expect(f.file("main", T1)).toContain("superseded_by: /development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-002-other.md");
+    expect(f.file("main", T1)).toContain(`superseded_by: ${LINK_T2}`);
   });
 
   it("retire writes reason in commit body", async () => {
@@ -128,7 +135,13 @@ describe("changeLifecycle", () => {
       message: "x",
       files: [{ path: T1, content: task("x-a: 1\n"), baseBlobSha: sha(T1_BODY) }],
     });
-    const pr = await f.client.createChangeRequest(s0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const pr = await f.client.createChangeRequest(s0.ref, {
+      head: "pm/other",
+      base: "main",
+      title: "t",
+      body: "",
+      labels: ["pm:request"],
+    });
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire" }));
     expect(r).toMatchObject({ ok: false, message: LOCKED_MESSAGE(pr.id) });
     expect(commits(f)).toHaveLength(1);
@@ -146,7 +159,11 @@ describe("changeLifecycle", () => {
     const dev = setup({ viewer: "bob" });
     const denied = await changeLifecycle(dev.client, (await dev.state())!, input(T1, { method: "retire" }));
     expect(denied).toMatchObject({ ok: false, code: "forbidden" });
-    const ro = createFakeVcs({ viewer: "kim", permission: "read", files: { "docs/members.md": membersFile({ kim: ["manager"] }), [T1]: T1_BODY } });
+    const ro = createFakeVcs({
+      viewer: "kim",
+      permission: "read",
+      files: { "docs/members.md": membersFile({ kim: ["manager"] }), [T1]: T1_BODY },
+    });
     const rd = await changeLifecycle(ro.client, (await ro.state())!, input(T1, { method: "retire" }));
     expect(rd).toMatchObject({ ok: false, code: "forbidden" });
     for (const x of [f, dev, ro]) expect(commits(x)).toHaveLength(0);
@@ -155,7 +172,11 @@ describe("changeLifecycle", () => {
   it("reviewed types are not allowed yet", async () => {
     const f = setup();
     const body = "---\ntype: functional-requirement\ntitle: L\n---\n\n# L\n";
-    const r = await changeLifecycle(f.client, (await f.state())!, { path: FR, baseBlobSha: sha(body), method: "retire" });
+    const r = await changeLifecycle(f.client, (await f.state())!, {
+      path: FR,
+      baseBlobSha: sha(body),
+      method: "retire",
+    });
     expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.notAllowed });
     expect(commits(f)).toHaveLength(0);
   });
@@ -171,10 +192,79 @@ describe("changeLifecycle", () => {
       message: "x",
       files: [{ path: T1, content: retired, baseBlobSha: sha(T1_BODY) }],
     });
-    await f.client.createChangeRequest(s0.ref, { head: "pm/direct-x", base: "main", title: "t", body: "", labels: ["pm:direct"] });
-    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire", baseBlobSha: sha(retired) }));
+    await f.client.createChangeRequest(s0.ref, {
+      head: "pm/direct-x",
+      base: "main",
+      title: "t",
+      body: "",
+      labels: ["pm:direct"],
+    });
+    const r = await changeLifecycle(
+      f.client,
+      (await f.state())!,
+      input(T1, { method: "retire", baseBlobSha: sha(retired) }),
+    );
     expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.alreadyRetired });
     expect(commits(f)).toHaveLength(1);
+  });
+});
+
+describe("changeLifecycle input and branch state", () => {
+  it("bogus method commits nothing", async () => {
+    const f = setup();
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "bogus" }));
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(commits(f)).toHaveLength(0);
+  });
+
+  it("refuses a target already retired on the pm:direct branch", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, ["pm:direct"]);
+    await f.client.createBranch(s0.ref, "pm/direct-t", head);
+    const body = task().replace("title: Old", "title: Other");
+    await f.client.commitFiles(s0.ref, "pm/direct-t", {
+      message: "x",
+      files: [{ path: T2, content: task("status: deprecated\n"), baseBlobSha: sha(body) }],
+    });
+    await f.client.createChangeRequest(s0.ref, {
+      head: "pm/direct-t",
+      base: "main",
+      title: "t",
+      body: "",
+      labels: ["pm:direct"],
+    });
+    const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "existing", target: T2 }));
+    expect(r).toMatchObject({ ok: false, message: LIFECYCLE_MESSAGES.badTarget });
+    expect(commits(f)).toHaveLength(1);
+  });
+
+  it("refuses a doc missing on the pm:direct branch", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.ensureLabels(s0.ref, ["pm:direct"]);
+    await f.client.createBranch(s0.ref, "pm/old", head);
+    await f.client.commitFiles(s0.ref, "pm/old", {
+      message: "m",
+      files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }],
+    });
+    await f.client.createChangeRequest(s0.ref, {
+      head: "pm/old",
+      base: "main",
+      title: "t",
+      body: "",
+      labels: ["pm:direct"],
+    });
+    const later = `${STORY}/task/TASK-009-later.md`;
+    await f.client.commitFiles(s0.ref, "main", {
+      message: "m",
+      files: [{ path: later, content: T1_BODY, baseBlobSha: null }],
+    });
+    const r = await changeLifecycle(f.client, (await f.state())!, input(later, { method: "retire" }));
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: NOT_ON_DIRECT_BRANCH_MESSAGE });
+    expect(commits(f)).toHaveLength(2);
   });
 });
 

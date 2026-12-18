@@ -21,9 +21,17 @@ import type { FileChange, VcsClient } from "@/lib/vcs";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
 import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
-import { NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
+import {
+  INVALID_REQUEST_MESSAGE,
+  NOT_ON_DIRECT_BRANCH_MESSAGE,
+  forbidden,
+  invalid,
+  toWriteError,
+  type WriteResult,
+} from "./result";
 
-export type LifecycleMethod = "new" | "existing" | "retire" | "restore";
+const METHODS = ["new", "existing", "retire", "restore"] as const;
+export type LifecycleMethod = (typeof METHODS)[number];
 export interface LifecycleInput {
   path: string;
   baseBlobSha: string;
@@ -115,6 +123,7 @@ export async function loadLifecycleForm(
 }
 
 export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: LifecycleInput): Promise<WriteResult> {
+  if (!METHODS.includes(input.method)) return invalid(INVALID_REQUEST_MESSAGE);
   const doc = findDoc(state, input.path);
   if (!doc) return invalid(NOT_FOUND);
   const perm = lifecycleDecision(permissionContext(state), doc.type);
@@ -137,6 +146,10 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
   if (input.method === "existing") {
     const problem = supersedeTargetProblem(state.docs, doc, input.target ?? "", pendingOf(state));
     if (problem) return invalid(problem);
+    // 기본 브랜치 스냅샷이 아니라 쓸 브랜치 기준으로 대상이 아직 현재 문서인지 확인한다.
+    const targetBase = await readForWrite(vcs, state, input.target!);
+    const targetNow = targetBase ? parseDocument({ path: input.target!, content: targetBase.content }) : null;
+    if (!targetNow || isRetired(targetNow)) return invalid(LIFECYCLE_MESSAGES.badTarget);
   }
   const replacementTitle = (input.title ?? "").trim();
   if (input.method === "new") {
@@ -190,7 +203,7 @@ async function replaceWithNew(
 ): Promise<WriteResult> {
   const old = idOf(doc);
   const kind = KIND_OF_TYPE[doc.type];
-  const result = await withNumberRetry(async (extraUsed) => {
+  return withNumberRetry(async (extraUsed) => {
     const id = nextDocId(kind, [...state.allDocPaths, ...extraUsed]);
     const path = replacementPath(input.path, doc.type, id, title);
     const message = `pm: ${old} → ${id} 대체`;
@@ -225,5 +238,4 @@ async function replaceWithNew(
       },
     };
   });
-  return unify(result);
 }
