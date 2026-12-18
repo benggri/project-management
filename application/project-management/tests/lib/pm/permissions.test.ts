@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/pm/members";
-import { workEditDecision, can } from "@/lib/pm/permissions";
+import { workEditDecision, can, lifecycleDecision } from "@/lib/pm/permissions";
 
 describe("can()", () => {
   it("denies by role with message", () => {
@@ -146,5 +146,29 @@ describe("can() delegated path", () => {
     ["app client write edit other", "request.edit", { ...base, permission: "write" as const }, { allowed: true, via: "user" }],
   ] as const)("%s", (_n, action, ctx, expected) => {
     expect(can(action, { ...ctx, roles: [...ctx.roles] })).toEqual(expected);
+  });
+});
+
+describe("lifecycleDecision roles per type", () => {
+  const ctx = (role: Role, permission: "read" | "write" = "write") => ({ roles: [role], permission, membersKnown: true });
+  it.each([
+    ["requirement", "client", true],
+    ["functional-requirement", "owner", "manager 역할이 필요합니다"],
+    ["task", "qa", "manager 역할이 필요합니다"],
+    ["bug", "qa", true],
+    ["test", "manager", true],
+    ["epic", "manager", "이 문서는 대체·폐기할 수 없습니다"],
+    ["story", "manager", "이 문서는 대체·폐기할 수 없습니다"],
+    ["release", "owner", "이 문서는 대체·폐기할 수 없습니다"],
+  ] as [string, Role, true | string][])("%s × %s", (type, role, expected) => {
+    const d = lifecycleDecision(ctx(role), type);
+    if (expected === true) expect(d).toEqual({ allowed: true, via: "user" });
+    else expect(d).toEqual({ allowed: false, reason: expected });
+  });
+  it("client read is denied even with serviceWriter and author", () => {
+    expect(lifecycleDecision({ ...ctx("client", "read"), serviceWriter: true, isAuthor: true }, "requirement")).toEqual({
+      allowed: false,
+      reason: "저장소 쓰기 권한이 없습니다",
+    });
   });
 });

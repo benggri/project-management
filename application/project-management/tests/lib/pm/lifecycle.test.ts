@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { buildGraph, currentLinks } from "@/lib/pm/graph";
-import { isRetired, resolveChain, supersededByPath } from "@/lib/pm/lifecycle";
+import {
+  candidateTargets,
+  isRetired,
+  pendingSupersedes,
+  replacementContent,
+  replacementPath,
+  resolveChain,
+  restoreContent,
+  retireContent,
+  supersededByPath,
+  supersedeTargetProblem,
+} from "@/lib/pm/lifecycle";
 
 const doc = (path: string, front: string): ParsedDoc => parseDocument({ path, content: `---\n${front}\n---\n# t\n` })!;
 const fr = (n: string, front = "") => doc(`docs/requirements/functional/FR-${n}-x.md`, `type: functional-requirement\n${front}`);
@@ -89,5 +100,71 @@ describe("lifecycle", () => {
     expect(supersededByPath(fr("001", "status: deprecated\nsuperseded_by: [a, b]"))).toBeNull();
     expect(supersededByPath(fr("001", "status: deprecated\nsuperseded_by: https://example.com/x.md"))).toBeNull();
     expect(supersededByPath(retired("001", "002"))).toBe(fr("002").path);
+  });
+});
+
+describe("lifecycle write helpers", () => {
+  const old = `---\ntype: task\ntitle: Old\n# keep me\nx-custom: 1\nstatus: stable\nx-pm-status: done\nx-pm-review: abc\nverified: true\nx-pm-issue: o/r#1\nx-pm-author: kim\nparent: /development/E/epic.md\n---\n\nold body\n`;
+
+  it("replacementContent drops review keys, resets status, keeps unknown keys and links", () => {
+    const out = replacementContent(old, { type: "task", title: "New", body: "new body", author: "lee" });
+    expect(out).toBe(
+      `---\ntype: task\ntitle: New\n# keep me\nx-custom: 1\nx-pm-status: todo\nparent: /development/E/epic.md\n---\n\nnew body\n`,
+    );
+  });
+
+  it("replacementContent sets x-pm-author only for requirement", () => {
+    const base = "---\ntype: requirement\ntitle: A\n---\n\nb\n";
+    expect(replacementContent(base, { type: "requirement", title: "B", body: "n", author: "lee" })).toContain("x-pm-author: lee");
+    expect(replacementContent(old, { type: "task", title: "B", body: "n", author: "lee" })).not.toContain("x-pm-author");
+  });
+
+  it("retire then restore round-trips CRLF, comments and unknown keys", () => {
+    const src = "---\r\ntype: task\r\n# note\r\nx-custom: keep\r\ntitle: T\r\n---\r\n\r\nbody\r\n";
+    const retiredText = retireContent(src, "/development/TASK-002-x.md");
+    expect(retiredText).toBe(
+      "---\r\ntype: task\r\n# note\r\nx-custom: keep\r\ntitle: T\r\nstatus: deprecated\r\nsuperseded_by: /development/TASK-002-x.md\r\n---\r\n\r\nbody\r\n",
+    );
+    expect(retireContent(retiredText, null)).not.toContain("superseded_by");
+    expect(restoreContent(retiredText)).toBe(src);
+  });
+
+  it("replacementPath keeps task folder and uses requirement dirs", () => {
+    expect(replacementPath("docs/development/E/S/TASK-001-a.md", "task", "TASK-009", "Hello World")).toBe(
+      "docs/development/E/S/TASK-009-hello-world.md",
+    );
+    expect(replacementPath("docs/development/E/S/TASK-001-a.md", "task", "TASK-009", "한글")).toBe("docs/development/E/S/TASK-009.md");
+    expect(replacementPath("x.md", "functional-requirement", "FR-007", "A b")).toBe("docs/requirements/functional/FR-007-a-b.md");
+    expect(replacementPath("x.md", "requirement", "REQ-002", "A")).toBe("docs/requirements/REQ-002-a.md");
+  });
+
+  const pr = (d: ParsedDoc): ParsedDoc => ({ ...d, review: { isNew: true } as ParsedDoc["review"] });
+
+  it("candidateTargets excludes other types, self, retired, PR-only docs, and cycle-makers", () => {
+    const self = fr("001");
+    const docs = [
+      self,
+      fr("002"),
+      fr("003", "status: deprecated"),
+      pr(fr("004")),
+      fr("005", `status: deprecated\nsuperseded_by: ${frLink("001")}`),
+      doc("docs/development/TASK-002-x.md", "type: task"),
+    ];
+    expect(candidateTargets(docs, self).map((d) => d.id)).toEqual(["FR-002"]);
+  });
+
+  it("supersedeTargetProblem sees cycle through pending PR supersede", () => {
+    const a = fr("001");
+    const b = fr("002");
+    const docs = [a, b];
+    expect(supersedeTargetProblem(docs, a, b.path)).toBeNull();
+    const pending = new Map([[b.path, a.path]]);
+    expect(supersedeTargetProblem(docs, a, b.path, pending)).toBe("고른 문서로 대체하면 대체 순환이 생깁니다");
+    expect(supersedeTargetProblem(docs, a, "nope.md")).toBe("같은 유형의 현재 문서만 고를 수 있습니다");
+  });
+
+  it("pendingSupersedes maps retired heads to targets", () => {
+    const m = pendingSupersedes([{ docs: [retired("001", "002"), fr("003")] }]);
+    expect([...m]).toEqual([["docs/requirements/functional/FR-001-x.md", "docs/requirements/functional/FR-002-x.md"]]);
   });
 });

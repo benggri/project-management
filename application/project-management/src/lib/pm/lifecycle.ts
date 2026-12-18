@@ -1,6 +1,8 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { resolveLink } from "@/lib/pm/okf";
+import { replaceBody, setFields } from "@/lib/pm/okf-write";
+import { newDocPath, slugify } from "@/lib/pm/ids";
 
 export const LIFECYCLE_TYPES: readonly string[] = [
   "requirement",
@@ -101,6 +103,95 @@ export function lifecycleWarnings(docs: ParsedDoc[], byPath: Map<string, ParsedD
     } else if (problem === "type-mismatch") {
       const next = byPath.get(supersededByPath(steps.length ? steps[steps.length - 1] : d)!)!;
       out.push({ path: d.path, message: `다른 유형 문서로 대체됨: ${label(next)}` });
+    }
+  }
+  return out;
+}
+
+export const INITIAL_STATUS: Record<string, string> = {
+  requirement: "draft",
+  "functional-requirement": "in-review",
+  "non-functional-requirement": "in-review",
+  task: "todo",
+  "ops-task": "todo",
+  bug: "open",
+  test: "draft",
+};
+
+export const LIFECYCLE_MESSAGES = {
+  notAllowed: "이 문서는 대체·폐기할 수 없습니다",
+  alreadyRetired: "이미 대체·폐기된 문서입니다",
+  notRetired: "폐기된 문서가 아닙니다",
+  badTarget: "같은 유형의 현재 문서만 고를 수 있습니다",
+  cycle: "고른 문서로 대체하면 대체 순환이 생깁니다",
+};
+
+const DROPPED_KEYS = ["status", "superseded_by", "x-pm-review", "verified", "x-pm-change-request", "x-pm-issue", "x-pm-author"];
+
+export function replacementContent(
+  oldContent: string,
+  input: { type: string; title: string; body: string; author: string },
+): string {
+  const drop = Object.fromEntries(DROPPED_KEYS.map((k) => [k, undefined]));
+  const fields = setFields(oldContent, {
+    ...drop,
+    title: input.title,
+    "x-pm-status": INITIAL_STATUS[input.type],
+    ...(input.type === "requirement" ? { "x-pm-author": input.author } : {}),
+  });
+  const crlf = /^\uFEFF?---[ \t]*\r\n/.test(oldContent);
+  const body = `\n${input.body.replace(/\n+$/, "")}\n`;
+  return replaceBody(fields, crlf ? body.replace(/\n/g, "\r\n") : body);
+}
+
+export const retireContent = (content: string, supersededBy: string | null): string =>
+  setFields(content, { status: "deprecated", superseded_by: supersededBy ?? undefined });
+
+export const restoreContent = (content: string): string =>
+  setFields(content, { status: undefined, superseded_by: undefined });
+
+const KIND_OF_TYPE = { requirement: "REQ", "functional-requirement": "FR", "non-functional-requirement": "NFR" } as const;
+
+export function replacementPath(oldPath: string, type: string, id: string, title: string): string {
+  if (Object.hasOwn(KIND_OF_TYPE, type)) return newDocPath(KIND_OF_TYPE[type as keyof typeof KIND_OF_TYPE], id, title);
+  const slug = slugify(title);
+  return `${oldPath.slice(0, oldPath.lastIndexOf("/") + 1)}${id}${slug ? `-${slug}` : ""}.md`;
+}
+
+export function supersedeTargetProblem(
+  docs: ParsedDoc[],
+  doc: ParsedDoc,
+  targetPath: string,
+  pending: Map<string, string> = new Map(),
+): string | null {
+  const byPath = new Map(docs.map((d) => [d.path, d]));
+  const target = byPath.get(targetPath);
+  if (!target || target.type !== doc.type || target.review?.isNew || target.path === doc.path || isRetired(target)) {
+    return LIFECYCLE_MESSAGES.badTarget;
+  }
+  const seen = new Set<string>();
+  let cur: string | null = target.path;
+  while (cur !== null && !seen.has(cur)) {
+    if (cur === doc.path) return LIFECYCLE_MESSAGES.cycle;
+    seen.add(cur);
+    const d = byPath.get(cur);
+    cur = pending.get(cur) ?? (d && isRetired(d) ? supersededByPath(d) : null);
+  }
+  return null;
+}
+
+export function candidateTargets(docs: ParsedDoc[], doc: ParsedDoc, pending?: Map<string, string>): ParsedDoc[] {
+  return docs
+    .filter((d) => supersedeTargetProblem(docs, doc, d.path, pending) === null)
+    .sort((a, b) => (a.id ?? a.path).localeCompare(b.id ?? b.path));
+}
+
+export function pendingSupersedes(open: { docs: ParsedDoc[] }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const pr of open) {
+    for (const d of pr.docs) {
+      const to = isRetired(d) ? supersededByPath(d) : null;
+      if (to !== null) out.set(d.path, to);
     }
   }
   return out;
