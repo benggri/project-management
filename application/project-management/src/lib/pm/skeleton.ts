@@ -101,5 +101,5 @@ export const NO_FIRST_COMMIT_REASON = "첫 커밋이 없는 저장소입니다. 
 export function skeletonDecision(permission: Permission, commitSha: string | null): Decision {
   const decision = can("skeleton.init", { roles: [], permission, membersKnown: false });
   if (!decision.allowed) return decision;
-  return commitSha === null ? { allowed: false, reason: NO_FIRST_COMMIT_REASON } : { allowed: true };
+  return commitSha === null ? { allowed: false, reason: NO_FIRST_COMMIT_REASON } : { allowed: true, via: "user" };
 }

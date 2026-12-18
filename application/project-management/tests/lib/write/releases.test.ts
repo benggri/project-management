@@ -35,7 +35,7 @@ describe("loadReleaseForm", () => {
     expect(data.requirements.map((r) => r.path)).toEqual([FR, NFR]);
     expect(data.tasks).toEqual([{ path: T1, id: "TASK-001", title: "로그인 버튼", requirements: [FR] }]);
     expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(data.decision).toEqual({ allowed: true });
+    expect(data.decision).toEqual({ allowed: true, via: "user" });
   });
 });
 

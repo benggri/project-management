@@ -19,7 +19,7 @@ export interface TransitionInput {
 }
 
 const deny = (reason: string): Decision => ({ allowed: false, reason });
-const ALLOW: Decision = { allowed: true };
+const ALLOW: Decision = { allowed: true, via: "user" };
 
 export function canTransition(i: TransitionInput): Decision {
   const statuses = STATUSES[i.type];

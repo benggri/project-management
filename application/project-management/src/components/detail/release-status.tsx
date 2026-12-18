@@ -32,7 +32,7 @@ export function ReleaseStatus({
   return (
     <div className="flex flex-col gap-2">
       {shown.map((b) => {
-        const decision = locked ? { allowed: false as const, reason: data.lock ?? "" } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const });
+        const decision = locked ? { allowed: false as const, reason: data.lock ?? "" } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const, via: "user" });
         const button = (
           <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
             {b.label}

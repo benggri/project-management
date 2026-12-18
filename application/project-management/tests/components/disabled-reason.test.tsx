@@ -34,7 +34,7 @@ describe("DisabledReason", () => {
 
   it("renders children untouched when allowed", () => {
     const html = renderToStaticMarkup(
-      <DisabledReason decision={{ allowed: true }}>
+      <DisabledReason decision={{ allowed: true, via: "user" }}>
         <button type="button">수락</button>
       </DisabledReason>,
     );

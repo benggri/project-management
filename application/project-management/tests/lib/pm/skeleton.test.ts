@@ -105,6 +105,6 @@ describe("skeletonDecision", () => {
     });
   });
   it("allows write with a commit", () => {
-    expect(skeletonDecision("write", "abc")).toEqual({ allowed: true });
+    expect(skeletonDecision("write", "abc")).toEqual({ allowed: true, via: "user" });
   });
 });

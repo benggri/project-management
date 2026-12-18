@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/pm/members";
 import { canTransition, finalStatus, type BoardType } from "@/lib/pm/transitions";
 
-const OK = { allowed: true };
+const OK = { allowed: true, via: "user" };
 const no = (reason: string) => ({ allowed: false, reason });
 const t = (type: BoardType, from: string | null, to: string, roles: Role[], assignee: string | null = "dev1", viewer = "dev1") =>
   canTransition({ type, from, to, assignee, viewer, roles });

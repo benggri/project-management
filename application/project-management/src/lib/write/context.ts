@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { authMode } from "@/lib/env";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
 import { docIdFromPath, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { MAX_TITLE, TITLE_PROBLEM } from "@/lib/pm/breakdown";
@@ -79,12 +80,15 @@ export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: s
   };
 });
 
-export function permissionContext(state: RepoState, authorLogin?: string): PermissionContext {
+export function permissionContext(state: RepoState, reviewAuthor?: string, docAuthor?: string): PermissionContext {
+  const same = (login?: string) => login !== undefined && login.toLowerCase() === state.viewer.login.toLowerCase();
   return {
     roles: state.roles,
     permission: state.repo.permission,
     membersKnown: state.membersKnown,
-    isAuthor: authorLogin !== undefined && authorLogin.toLowerCase() === state.viewer.login.toLowerCase(),
+    isAuthor: same(reviewAuthor),
+    isDocAuthor: same(docAuthor),
+    serviceWriter: authMode() === "app",
   };
 }
 

@@ -233,7 +233,7 @@ describe("loadBreakdown", () => {
   it("lists choices and candidates", async () => {
     const f = setup();
     const data = (await loadBreakdown(f.client, (await f.state())!, "FR-001"))!;
-    expect(data.decision).toEqual({ allowed: true });
+    expect(data.decision).toEqual({ allowed: true, via: "user" });
     expect(data.start).toEqual({ id: "FR-001", title: "로그인", path: FR });
     expect(data.requirementChoices.map((c) => c.id)).toEqual(["FR-001"]);
     expect(data.epics.map((e) => e.id)).toEqual(["EPIC-001"]);

@@ -47,7 +47,7 @@ describe("loadBugForm", () => {
       { path: STORY_2, label: "EPIC-001 인증 ▸ STORY-002 로그아웃" },
     ]);
     expect(data.candidates[""]).toEqual(["dave", "erin"]);
-    expect(data.decision).toEqual({ allowed: true });
+    expect(data.decision).toEqual({ allowed: true, via: "user" });
   });
 
   it("no default when no overlap", async () => {

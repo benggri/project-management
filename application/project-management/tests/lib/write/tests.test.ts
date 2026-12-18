@@ -31,7 +31,7 @@ describe("loadTestForm", () => {
     const data = await loadTestForm(f.client, (await f.state())!, FR);
     expect(data.requirements.map((r) => r.id)).toEqual(["FR-001", "NFR-001"]);
     expect(data.start).toEqual({ path: FR, id: "FR-001", title: "로그인" });
-    expect(data.decision).toEqual({ allowed: true });
+    expect(data.decision).toEqual({ allowed: true, via: "user" });
     expect((await loadTestForm(f.client, (await f.state())!, "docs/x.md")).start).toBeNull();
   });
 });

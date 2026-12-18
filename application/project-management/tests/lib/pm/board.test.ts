@@ -72,7 +72,7 @@ describe("board domain", () => {
 describe("nextAllowedColumn", () => {
   const columns = [null, "todo", "in-progress", "review", "testing", "done"];
   const card = { ...buildBoardCards(graph(), opts).find((c) => c.id === "TASK-001")!, status: "in-progress" };
-  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const } : { allowed: false as const, reason: "x" });
+  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const, via: "user" as const } : { allowed: false as const, reason: "x" });
 
   it("skips disallowed columns", () => {
     expect(nextAllowedColumn(columns, card, 1, allow(["testing", "done"]))).toBe("testing");

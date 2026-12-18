@@ -39,5 +39,5 @@ export function releaseStatusDecision(
       return { allowed: false, reason: `태그 ${tag.name}가 ${tag.repo}에 없습니다. 태그를 만든 뒤 다시 시도하세요` };
     }
   }
-  return { allowed: true };
+  return { allowed: true, via: "user" };
 }

@@ -92,7 +92,7 @@ describe("loadDashboard", () => {
       d.path === "docs/members.md" ? { ...d, content: "---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [owner]\n---\n" } : d,
     );
     const ok = await loadDashboard(fake("write", owner), ref);
-    expect(ok.kind === "ok" && ok.membersEdit).toEqual({ allowed: true });
+    expect(ok.kind === "ok" && ok.membersEdit).toEqual({ allowed: true, via: "user" });
     const noRole = await loadDashboard(fake("write"), ref);
     expect(noRole.kind === "ok" && noRole.membersEdit.allowed).toBe(false);
     const read = await loadDashboard(fake("read", owner), ref);

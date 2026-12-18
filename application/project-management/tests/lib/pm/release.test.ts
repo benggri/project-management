@@ -27,8 +27,8 @@ describe("releaseStatusDecision", () => {
   const ctx = (r: "owner" | "manager" | "qa") => ({ roles: [r], permission: "write" as const, membersKnown: true });
   const tag = { name: "v9", repo: "acme/work", exists: true };
   it("is owner/manager only", () => {
-    expect(releaseStatusDecision(ctx("owner"), "planned", "released", tag)).toEqual({ allowed: true });
-    expect(releaseStatusDecision(ctx("manager"), "planned", "released", tag)).toEqual({ allowed: true });
+    expect(releaseStatusDecision(ctx("owner"), "planned", "released", tag)).toEqual({ allowed: true, via: "user" });
+    expect(releaseStatusDecision(ctx("manager"), "planned", "released", tag)).toEqual({ allowed: true, via: "user" });
     expect(releaseStatusDecision(ctx("qa"), "planned", "released", tag).allowed).toBe(false);
   });
   it("requires an existing tag for released", () => {
@@ -42,7 +42,7 @@ describe("releaseStatusDecision", () => {
     });
   });
   it("allows revert regardless of tag; rejects same/unknown", () => {
-    expect(releaseStatusDecision(ctx("owner"), "released", "planned", { ...tag, exists: false })).toEqual({ allowed: true });
+    expect(releaseStatusDecision(ctx("owner"), "released", "planned", { ...tag, exists: false })).toEqual({ allowed: true, via: "user" });
     expect(releaseStatusDecision(ctx("owner"), "planned", "planned", tag)).toEqual({ allowed: false, reason: "같은 상태입니다" });
     expect(releaseStatusDecision(ctx("owner"), "planned", "bogus", tag)).toEqual({ allowed: false, reason: "이 유형에 없는 상태입니다" });
   });

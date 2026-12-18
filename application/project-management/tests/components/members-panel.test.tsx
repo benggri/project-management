@@ -6,7 +6,7 @@ import type { ChangeRequest } from "@/lib/vcs";
 const cr = (id: string, author: string) => ({ id, url: `https://example.test/pr/${id}`, author }) as ChangeRequest;
 const render = (pending: ChangeRequest[]) =>
   renderToStaticMarkup(
-    <MembersPanel owner="o" repo="r" members={null} editDecision={{ allowed: true }} pendingMembers={pending} />,
+    <MembersPanel owner="o" repo="r" members={null} editDecision={{ allowed: true, via: "user" }} pendingMembers={pending} />,
   );
 
 describe("MembersPanel pending pm:members PRs", () => {

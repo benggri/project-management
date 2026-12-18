@@ -27,7 +27,7 @@ export async function editDocument(
   const authorField = doc.fields["x-pm-author"];
   const underReview = doc.review?.isNew === true && doc.review.changeRequestId === input.changeRequestId;
   const author = underReview && typeof authorField === "string" ? authorField : undefined;
-  const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author));
+  const d = can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, author, typeof authorField === "string" ? authorField : undefined));
   if (!d.allowed) return forbidden(d.reason);
   const title = input.title.trim();
   const problem = validateTitleBody(title, input.body);

@@ -82,8 +82,8 @@ describe("lastRunMemo", () => {
 
 describe("testStatusDecision", () => {
   it("allows draft <-> ready for qa/manager", () => {
-    expect(testStatusDecision(ctx(["qa"]), "draft", "ready")).toEqual({ allowed: true });
-    expect(testStatusDecision(ctx(["manager"]), "ready", "draft")).toEqual({ allowed: true });
+    expect(testStatusDecision(ctx(["qa"]), "draft", "ready")).toEqual({ allowed: true, via: "user" });
+    expect(testStatusDecision(ctx(["manager"]), "ready", "draft")).toEqual({ allowed: true, via: "user" });
   });
   it("rejects result states and same state", () => {
     const no = { allowed: false, reason: "이 상태에서는 바꿀 수 없습니다" };

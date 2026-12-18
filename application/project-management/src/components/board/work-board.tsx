@@ -34,7 +34,7 @@ import type { BoardData, BoardSaveResult } from "@/lib/write/board";
 type Note = { path: string; message: string };
 
 const label = (s: string | null) => statusLabel(s)?.label ?? s ?? "상태 없음";
-const ALLOW: Decision = { allowed: true };
+const ALLOW: Decision = { allowed: true, via: "user" };
 const NO_STATUS_REASON = "상태 없음 열로는 옮길 수 없습니다";
 const NONE_KEY = "__none__";
 

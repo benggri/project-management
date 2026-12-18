@@ -76,5 +76,5 @@ export function testStatusDecision(ctx: PermissionContext, from: string | null, 
   if (from === to) return { allowed: false, reason: "같은 상태입니다" };
   const manual = (s: string | null) => s === null || s === "draft" || s === "ready";
   if (!manual(from) || !manual(to)) return { allowed: false, reason: "이 상태에서는 바꿀 수 없습니다" };
-  return { allowed: true };
+  return { allowed: true, via: "user" };
 }

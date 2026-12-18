@@ -24,8 +24,8 @@ describe("can()", () => {
     });
   });
   it("allows developer create and author edit", () => {
-    expect(can("request.create", { roles: ["developer"], permission: "write", membersKnown: true })).toEqual({ allowed: true });
-    expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true, isAuthor: true })).toEqual({ allowed: true });
+    expect(can("request.create", { roles: ["developer"], permission: "write", membersKnown: true })).toEqual({ allowed: true, via: "user" });
+    expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true, isAuthor: true })).toEqual({ allowed: true, via: "user" });
     expect(can("request.edit", { roles: ["developer"], permission: "write", membersKnown: true }).allowed).toBe(false);
   });
   it("review.comment without a members file asks for the roles file instead of blaming stakeholder", () => {
@@ -47,21 +47,21 @@ describe("can()", () => {
   });
 
   it("review.comment", () => {
-    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: true })).toEqual({ allowed: true });
+    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: true })).toEqual({ allowed: true, via: "user" });
     expect(can("review.comment", { roles: ["stakeholder"], permission: "read", membersKnown: true }).allowed).toBe(false);
     expect(can("review.comment", { roles: ["qa"], permission: "none", membersKnown: true }).allowed).toBe(false);
-    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: false })).toEqual({ allowed: true });
+    expect(can("review.comment", { roles: ["qa"], permission: "read", membersKnown: false })).toEqual({ allowed: true, via: "user" });
   });
 
   it("skeleton.init needs only write permission, even without members file", () => {
-    expect(can("skeleton.init", { roles: [], permission: "write", membersKnown: false })).toEqual({ allowed: true });
+    expect(can("skeleton.init", { roles: [], permission: "write", membersKnown: false })).toEqual({ allowed: true, via: "user" });
     expect(can("skeleton.init", { roles: [], permission: "read", membersKnown: false })).toEqual({
       allowed: false,
       reason: "저장소 쓰기 권한이 없습니다",
     });
   });
   it("members.edit requires owner or manager", () => {
-    expect(can("members.edit", { roles: ["manager"], permission: "write", membersKnown: true })).toEqual({ allowed: true });
+    expect(can("members.edit", { roles: ["manager"], permission: "write", membersKnown: true })).toEqual({ allowed: true, via: "user" });
     expect(can("members.edit", { roles: ["client"], permission: "write", membersKnown: true })).toEqual({
       allowed: false,
       reason: "다음 역할 중 하나가 필요합니다: owner, manager",
@@ -73,13 +73,13 @@ describe("can()", () => {
   });
   it("work actions", () => {
     const ctx = (roles: Role[]) => ({ roles, permission: "write" as const, membersKnown: true });
-    expect(can("work.create", ctx(["manager"]))).toEqual({ allowed: true });
+    expect(can("work.create", ctx(["manager"]))).toEqual({ allowed: true, via: "user" });
     expect(can("work.assign", ctx(["developer"]))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
     expect(can("work.create", ctx(["owner"]))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
-    expect(can("work.status", ctx(["developer"]))).toEqual({ allowed: true });
-    expect(can("work.status", ctx(["qa"]))).toEqual({ allowed: true });
+    expect(can("work.status", ctx(["developer"]))).toEqual({ allowed: true, via: "user" });
+    expect(can("work.status", ctx(["qa"]))).toEqual({ allowed: true, via: "user" });
     for (const r of ["owner", "client", "business-unit"] as const) {
-      expect(can("work.status", ctx([r]))).toEqual({ allowed: true });
+      expect(can("work.status", ctx([r]))).toEqual({ allowed: true, via: "user" });
     }
     expect(can("work.status", ctx(["stakeholder"])).allowed).toBe(false);
     expect(can("work.create", { roles: [], permission: "write", membersKnown: false })).toEqual({
@@ -96,19 +96,19 @@ describe("can()", () => {
   it("test/bug/release actions and workEditDecision", () => {
     const ctx = (roles: Role[], membersKnown = true) => ({ roles, permission: "write" as const, membersKnown });
     for (const a of ["test.write", "bug.create"] as const) {
-      expect(can(a, ctx(["qa"]))).toEqual({ allowed: true });
-      expect(can(a, ctx(["manager"]))).toEqual({ allowed: true });
+      expect(can(a, ctx(["qa"]))).toEqual({ allowed: true, via: "user" });
+      expect(can(a, ctx(["manager"]))).toEqual({ allowed: true, via: "user" });
       expect(can(a, ctx(["developer"]))).toEqual({ allowed: false, reason: "다음 역할 중 하나가 필요합니다: qa, manager" });
     }
-    expect(can("release.write", ctx(["owner"]))).toEqual({ allowed: true });
+    expect(can("release.write", ctx(["owner"]))).toEqual({ allowed: true, via: "user" });
     expect(can("release.write", ctx(["qa"])).allowed).toBe(false);
     for (const t of ["task", "epic", "story", "ops-task"]) {
-      expect(workEditDecision(ctx(["manager"]), t)).toEqual({ allowed: true });
+      expect(workEditDecision(ctx(["manager"]), t)).toEqual({ allowed: true, via: "user" });
       expect(workEditDecision(ctx(["qa"]), t)).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
     }
-    expect(workEditDecision(ctx(["qa"]), "bug")).toEqual({ allowed: true });
+    expect(workEditDecision(ctx(["qa"]), "bug")).toEqual({ allowed: true, via: "user" });
     expect(workEditDecision(ctx(["owner"]), "bug").allowed).toBe(false);
-    expect(workEditDecision(ctx(["owner"]), "release")).toEqual({ allowed: true });
+    expect(workEditDecision(ctx(["owner"]), "release")).toEqual({ allowed: true, via: "user" });
     expect(workEditDecision(ctx(["qa"]), "release")).toEqual({
       allowed: false,
       reason: "다음 역할 중 하나가 필요합니다: owner, manager",
@@ -119,5 +119,30 @@ describe("can()", () => {
     });
     expect(workEditDecision(ctx(["manager"], false), "task")).toEqual({ allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" });
     expect(workEditDecision({ ...ctx(["manager"]), permission: "read" }, "task")).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
+  });
+});
+
+const NO_WRITE = "저장소 쓰기 권한이 없습니다";
+const NEED_ROLES = "역할 파일이 필요합니다(골격 초기화)";
+
+describe("can() delegated path", () => {
+  const base = { roles: ["client"] as Role[], permission: "read" as const, membersKnown: true, serviceWriter: true };
+  it.each([
+    ["app client read create", "request.create", base, { allowed: true, via: "service" }],
+    ["app business-unit read create", "request.create", { ...base, roles: ["business-unit"] as Role[] }, { allowed: true, via: "service" }],
+    ["app developer read create", "request.create", { ...base, roles: ["developer"] as Role[] }, { allowed: false, reason: NO_WRITE }],
+    ["app stakeholder read create", "request.create", { ...base, roles: ["stakeholder"] as Role[] }, { allowed: false, reason: NO_WRITE }],
+    ["app client write create", "request.create", { ...base, permission: "write" as const }, { allowed: true, via: "user" }],
+    ["oauth client read create", "request.create", { ...base, serviceWriter: false }, { allowed: false, reason: NO_WRITE }],
+    ["app client none create", "request.create", { ...base, permission: "none" as const }, { allowed: false, reason: NO_WRITE }],
+    ["app client read members unknown", "request.create", { ...base, membersKnown: false }, { allowed: false, reason: NEED_ROLES }],
+    ["app client read edit own", "request.edit", { ...base, isDocAuthor: true }, { allowed: true, via: "service" }],
+    ["app client read edit other", "request.edit", base, { allowed: false, reason: "본인이 작성한 요청만 수정할 수 있습니다" }],
+    ["app client read requirement.edit", "requirement.edit", base, { allowed: false, reason: NO_WRITE }],
+    ["app client read work.status", "work.status", base, { allowed: false, reason: NO_WRITE }],
+    ["app client read request.proxy", "request.proxy", base, { allowed: false, reason: NO_WRITE }],
+    ["app client write edit other", "request.edit", { ...base, permission: "write" as const }, { allowed: true, via: "user" }],
+  ] as const)("%s", (_n, action, ctx, expected) => {
+    expect(can(action, { ...ctx, roles: [...ctx.roles] })).toEqual(expected);
   });
 });

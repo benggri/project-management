@@ -107,7 +107,7 @@ describe("breakdownAction", () => {
   const fr: ParsedDoc = { path: FR, id: "FR-001", type: "functional-requirement", title: "t", status: "approved", fields: {}, body: "", warnings: [] };
   const ctx = { roles: ["manager" as const], permission: "write" as const, membersKnown: true };
   it("is hidden without members.md, write permission, an id or a requirement type", () => {
-    expect(breakdownAction(ctx, fr)).toEqual({ allowed: true });
+    expect(breakdownAction(ctx, fr)).toEqual({ allowed: true, via: "user" });
     expect(breakdownAction({ ...ctx, membersKnown: false }, fr)).toBeNull();
     expect(breakdownAction({ ...ctx, permission: "read" }, fr)).toBeNull();
     expect(breakdownAction(ctx, { ...fr, id: null })).toBeNull();

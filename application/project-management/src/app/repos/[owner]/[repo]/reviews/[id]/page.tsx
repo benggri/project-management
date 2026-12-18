@@ -64,7 +64,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   const editable =
     kind !== null && file !== null && path !== null && (cr.state === "open" ? problem === null : cr.state === "merged" && kind === "REQ");
   const editDecision = kind
-    ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor))
+    ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor, text(fields["x-pm-author"]) ?? undefined))
     : null;
   const finalStatus = parsed?.status ? FINAL_STATUS[parsed.status] : undefined;
 

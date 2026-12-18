@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { permissionContext, type RepoState } from "@/lib/write/context";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 describe("loadRepoState members", () => {
@@ -14,5 +15,17 @@ describe("loadRepoState members", () => {
     const state = (await f.state())!;
     expect(state.membersKnown).toBe(false);
     expect(state.roles).not.toContain("owner");
+  });
+});
+
+describe("permissionContext", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const state = { roles: ["client"], repo: { permission: "read" }, membersKnown: true, viewer: { login: "Kim" } } as unknown as RepoState;
+  it("sets isDocAuthor case-insensitively and serviceWriter from mode", () => {
+    vi.stubEnv("GITHUB_APP_ID", "");
+    expect(permissionContext(state, undefined, "kim")).toMatchObject({ isDocAuthor: true, serviceWriter: false, isAuthor: false });
+    expect(permissionContext(state, "KIM", "lee")).toMatchObject({ isDocAuthor: false, isAuthor: true });
+    vi.stubEnv("GITHUB_APP_ID", "123");
+    expect(permissionContext(state, undefined, "KIM")).toMatchObject({ isDocAuthor: true, serviceWriter: true });
   });
 });
