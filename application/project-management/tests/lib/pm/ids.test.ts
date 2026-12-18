@@ -35,6 +35,10 @@ describe("ids", () => {
     expect(nextDocId("TEST", ["docs/test/TEST-001-ok.md"])).toBe("TEST-002");
   });
 
+  it("nextDocId uses only the leading id of a file name", () => {
+    expect(nextDocId("REQ", ["docs/requirements/REQ-007-REQ-099.md"])).toBe("REQ-008");
+  });
+
   it("bundleLink", () => {
     expect(bundleLink("docs/requirements/functional/FR-001-a.md")).toBe("/requirements/functional/FR-001-a.md");
   });

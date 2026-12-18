@@ -78,6 +78,9 @@ describe("can()", () => {
     expect(can("work.create", ctx(["owner"]))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
     expect(can("work.status", ctx(["developer"]))).toEqual({ allowed: true });
     expect(can("work.status", ctx(["qa"]))).toEqual({ allowed: true });
+    for (const r of ["owner", "client", "business-unit"] as const) {
+      expect(can("work.status", ctx([r]))).toEqual({ allowed: true });
+    }
     expect(can("work.status", ctx(["stakeholder"])).allowed).toBe(false);
     expect(can("work.create", { roles: [], permission: "write", membersKnown: false })).toEqual({
       allowed: false,

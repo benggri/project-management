@@ -48,6 +48,10 @@ describe("canTransition", () => {
   it("non-assignee developer is refused", () => {
     expect(t("task", "todo", "in-progress", ["developer"], "other")).toEqual(no("담당자만 상태를 바꿀 수 있습니다"));
   });
+  it("non-assignee and unassigned ops-task are refused", () => {
+    expect(t("ops-task", "in-progress", "done", ["developer"], "other")).toEqual(no("담당자만 상태를 바꿀 수 있습니다"));
+    expect(t("ops-task", "todo", "in-progress", ["developer"], null)).toEqual(no("담당자가 없는 항목은 manager만 바꿀 수 있습니다"));
+  });
   it("assignee compared case-insensitively", () => {
     expect(t("task", "todo", "in-progress", ["developer"], "Dev1", "dev1")).toEqual(OK);
   });
