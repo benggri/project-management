@@ -116,7 +116,7 @@ export async function recordTestRun(
   const id = doc.id ?? doc.type;
   const result = input.passed ? RUN_HISTORY[state.locale].pass : RUN_HISTORY[state.locale].fail;
   const message = contentT(state).t("content.testRunCommit", { id, result });
-  const label = input.passed ? "통과" : "실패";
+  const label = RUN_HISTORY.ko[input.passed ? "pass" : "fail"];
   try {
     const r = await commitOrPropose(vcs, state, {
       message,

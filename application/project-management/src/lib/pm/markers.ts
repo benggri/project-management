@@ -39,6 +39,7 @@ const PROXY_RES = [
   /^Author: @([A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?) \(written via GitHub App\)$/,
 ];
 
+// 끝의 줄바꿈만 허용한다. 뒤따르는 공백이 있으면 정확 일치가 깨져 대리 작성 줄로 인정하지 않는 것이 의도다.
 // 앱은 대리 작성 줄을 항상 본문 맨 끝 단락에 붙인다. 앞쪽 내용으로 위조할 수 없게 마지막 단락만 본다.
 export function parseProxyAuthor(body: string): string | null {
   const last = body.replace(/[\r\n]+$/, "").split(/\r?\n\r?\n/).at(-1) ?? "";

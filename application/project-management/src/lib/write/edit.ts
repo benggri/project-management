@@ -115,9 +115,10 @@ export async function editDocument(
     });
     const files = [{ path: input.path, content, baseBlobSha: input.baseBlobSha }];
     const id = doc.id ?? kind;
+    const t = contentT(state);
 
     if (existingId) {
-      await vcs.commitFiles(ref, branch, { message: trailer(contentT(state).t("content.docEditCommit", { id })), files });
+      await vcs.commitFiles(ref, branch, { message: trailer(t.t("content.docEditCommit", { id })), files });
       return { ok: true, message: `${id} 문서를 저장했습니다`, links, redirectTo: reviewPath(ref, existingId) };
     }
 
@@ -129,12 +130,12 @@ export async function editDocument(
     await vcs.createBranch(ref, branch, head);
     newBranch = branch;
     links = [branchLink(ref, branch)];
-    await vcs.commitFiles(ref, branch, { message: trailer(contentT(state).t("content.docEditCommit", { id })), files });
+    await vcs.commitFiles(ref, branch, { message: trailer(t.t("content.docEditCommit", { id })), files });
     const issue = doc.fields["x-pm-issue"];
     const pr = await vcs.createChangeRequest(ref, {
       head: branch,
       base: repo.defaultBranch,
-      title: contentT(state).t("content.editPrTitle", { id, title }),
+      title: t.t("content.editPrTitle", { id, title }),
       body: [typeof issue === "string" ? `Refs ${issue.replace(/\s+/g, " ").trim()}` : "", delegated ? proxyAuthorLine(state.locale, viewer.login) : ""]
         .filter(Boolean)
         .join("\n\n"),

@@ -168,10 +168,11 @@ export async function editMembers(
     const violation = validateMemberEdits(file.content, after, input.edits);
     if (violation) return invalid(violation);
     const files = [{ path, content: after, baseBlobSha: file.blobSha }];
+    const t = contentT(state);
 
     if (open) {
       await vcs.commitFiles(ref, target, {
-        message: contentT(state).t("content.rolesCommit"),
+        message: t.t("content.rolesCommit"),
         files,
         expectedHeadSha: open.headSha,
       });
@@ -188,12 +189,12 @@ export async function editMembers(
     branch = branchName("members");
     await vcs.createBranch(ref, branch, head);
     created.push(branchLink(ref, branch));
-    await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.rolesCommit"), files });
+    await vcs.commitFiles(ref, branch, { message: t.t("content.rolesCommit"), files });
     try {
       const pr = await vcs.createChangeRequest(ref, {
         head: branch,
         base: repo.defaultBranch,
-        title: contentT(state).t("content.rolesTitle"),
+        title: t.t("content.rolesTitle"),
         body: summarize(state, input.edits),
         labels: ["pm:members"],
       });

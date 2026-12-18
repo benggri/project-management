@@ -182,10 +182,11 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
     baseBlobSha: base.baseBlobSha,
   });
   try {
+    const t = contentT(state);
     if (input.method === "new") return await replaceWithNew(vcs, state, input, doc, base.content, replacementTitle);
     if (input.method === "existing") {
       const to = state.docs.find((d) => d.path === input.target)!;
-      const message = contentT(state).t("content.supersedeCommit", { old, new: idOf(to) });
+      const message = t.t("content.supersedeCommit", { old, new: idOf(to) });
       const r = await commitOrPropose(vcs, state, {
         title: message,
         message,
@@ -193,7 +194,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
       });
       return r.ok ? { ...r, message: `${old}을(를) ${idOf(to)}(으)로 대체했습니다${viaSuffix(r)}` } : unify(r);
     }
-    const title = contentT(state).t(input.method === "retire" ? "content.retireCommit" : "content.restoreCommit", { old });
+    const title = t.t(input.method === "retire" ? "content.retireCommit" : "content.restoreCommit", { old });
     const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
     const content = input.method === "retire" ? retireContent(base.content, null) : restoreContent(base.content);
     const r = await commitOrPropose(vcs, state, {

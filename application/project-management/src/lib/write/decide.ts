@@ -197,11 +197,12 @@ async function run(
   const issueId = kind === "REQ" && !isEditPr ? issueIdOf(fields) : null;
   if (issueId) {
     try {
+      const t = contentT(state);
       if (verdict === "accept") {
-        const accepted = contentT(state).t("content.issueAccepted");
+        const accepted = t.t("content.issueAccepted");
         await vcs.commentConversation(ref, issueId, comment ? `${accepted}\n\n${comment}` : accepted);
       } else {
-        await vcs.commentConversation(ref, issueId, `${contentT(state).t("content.issueRejected")}\n\n${comment}`);
+        await vcs.commentConversation(ref, issueId, `${t.t("content.issueRejected")}\n\n${comment}`);
         await vcs.updateConversation(ref, issueId, { state: "closed", closeReason: "not-planned" });
       }
     } catch (e) {
