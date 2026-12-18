@@ -71,10 +71,13 @@ export function DocDetailView({
             {ancestors.map((a) => (
               <span key={a.path} className="flex items-center gap-1">
                 <RefLink repoPath={repoPath} doc={a} />
-                <span aria-hidden>›</span>
+                {a.id ? <span>{a.title}</span> : null}
+                <span aria-hidden>▸</span>
               </span>
             ))}
-            <span>{doc.id ?? doc.title}</span>
+            <span>
+              {doc.id ?? ""} {doc.title ?? doc.path}
+            </span>
           </nav>
         ) : null}
         <h1 className="text-xl font-semibold">
@@ -101,7 +104,7 @@ export function DocDetailView({
         {actions}
       </header>
 
-      <MarkdownView source={doc.body} />
+      <MarkdownView source={doc.body} demoteHeadings />
 
       <Section title="front-matter">
         <table className="w-full border-collapse text-sm">
@@ -130,11 +133,11 @@ export function DocDetailView({
                   <div key={o.field} className="mt-1">
                     <p className="text-muted-foreground">{fieldLabel(o.field)}</p>
                     <ul className="list-disc pl-5">
-                      {o.links.map((l) =>
+                      {o.links.map((l, idx) =>
                         l.target ? (
-                          <RefItem key={l.raw} repoPath={repoPath} doc={l.target} />
+                          <RefItem key={`${idx}:${l.raw}`} repoPath={repoPath} doc={l.target} />
                         ) : (
-                          <li key={l.raw}>
+                          <li key={`${idx}:${l.raw}`}>
                             <code>{l.raw}</code> <span className="text-muted-foreground">(끊어진 링크)</span>
                           </li>
                         ),

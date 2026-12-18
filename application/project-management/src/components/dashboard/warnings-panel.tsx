@@ -9,10 +9,12 @@ export function WarningsPanel({
   warnings,
   truncated,
   repoPath,
+  knownPaths,
 }: {
   warnings: { path: string; message: string }[];
   truncated: boolean;
   repoPath: string;
+  knownPaths: ReadonlySet<string>;
 }) {
   const count = warnings.length;
   return (
@@ -44,7 +46,7 @@ export function WarningsPanel({
             <ul className="mt-2 flex flex-col gap-2 text-sm">
               {warnings.map((w, i) => (
                 <li key={i} className="flex flex-col gap-0.5 rounded-md border p-2">
-                  {w.path.startsWith("docs/") && w.path.endsWith(".md") ? (
+                  {knownPaths.has(w.path) ? (
                     <Link href={docHrefIn(repoPath, w.path)} className="break-all text-xs underline">
                       <code>{w.path}</code>
                     </Link>

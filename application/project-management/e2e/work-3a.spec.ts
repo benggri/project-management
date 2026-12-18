@@ -11,7 +11,7 @@ const FR_001 = `${BASE}/requirements/functional/FR-001-kakao-login.md`;
 test("task detail shows hierarchy, front-matter and links", async ({ page }) => {
   await loginAs(page, "alice");
   await page.goto(TASK_001);
-  await expect(page.getByRole("heading", { level: 1 }).first()).toContainText("TASK-001");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-001");
   const path = page.getByRole("navigation", { name: "계층 경로" });
   await expect(path.getByRole("link", { name: "EPIC-001" })).toBeVisible();
   await expect(path.getByRole("link", { name: "STORY-001" })).toBeVisible();
@@ -25,7 +25,7 @@ test("task detail shows hierarchy, front-matter and links", async ({ page }) => 
 test("FR detail shows backlinks", async ({ page }) => {
   await loginAs(page, "alice");
   await page.goto(FR_001);
-  await expect(page.getByRole("heading", { level: 1 }).first()).toContainText("FR-001");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("FR-001");
   const incoming = page.locator("div", { has: page.getByRole("heading", { name: "이 문서를 가리키는 문서" }) }).last();
   for (const id of ["EPIC-001", "STORY-001", "TASK-001", "TEST-001", "RELEASE-2026-12-01"]) {
     await expect(incoming.getByRole("link", { name: id })).toBeVisible();
@@ -50,5 +50,5 @@ test("dashboard work table links to detail", async ({ page }) => {
   await loginAs(page, "alice");
   await page.goto("/repos/acme/work");
   await page.locator("#work").getByRole("link", { name: "TASK-002" }).click();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toContainText("TASK-002");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-002");
 });

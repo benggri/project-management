@@ -29,6 +29,7 @@ export type DashboardResult =
       charts: ChartData;
       work: WorkItemView[];
       warnings: { path: string; message: string }[];
+      docPaths: string[];
       members: ReconciledMember[] | null;
       membersEdit: Decision;
       truncated: boolean;
@@ -138,6 +139,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     summary: summarize(graph),
     rows: buildTraceRows(graph, tagExists, defaultRepo),
     unsplit: unsplitReqs(graph),
+    docPaths: parsed.map((d) => d.path),
     charts: buildChartData(parsed),
     work: buildWorkItems(graph),
     warnings,

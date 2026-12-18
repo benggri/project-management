@@ -133,6 +133,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
       <Separator />
       <WarningsPanel
         warnings={result.warnings}
+        knownPaths={new Set(result.docPaths)}
         truncated={result.truncated}
         repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
       />
