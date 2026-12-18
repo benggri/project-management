@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const destroy = vi.fn();
-const session: { tokens?: { accessToken: string }; destroy: typeof destroy } = { destroy };
+const session: { tokens?: { accessToken: string }; authMode?: "oauth" | "app"; destroy: typeof destroy } = { destroy };
+let pmPath: string | null = null;
 const redirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
 });
 
 vi.mock("next/navigation", () => ({ redirect: (u: string) => redirect(u) }));
-vi.mock("@/lib/session", () => ({ getSession: async () => session }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(pmPath ? { "x-pm-path": pmPath } : {}) }));
+vi.mock("@/lib/session", async (orig) => ({
+  ...(await orig<typeof import("@/lib/session")>()),
+  getSession: async () => session,
+}));
 vi.mock("@/lib/vcs", async (orig) => ({
   ...(await orig<typeof import("@/lib/vcs")>()),
   createVcsClient: () => ({}),
@@ -20,14 +25,31 @@ beforeEach(() => {
   destroy.mockClear();
   redirect.mockClear();
   session.tokens = { accessToken: "t" };
+  session.authMode = undefined;
+  pmPath = null;
+  delete process.env.GITHUB_APP_ID;
 });
 
 describe("withVcs", () => {
-  it("redirects to /api/auth/session-expired on VcsAuthError", async () => {
+  it("redirects to /api/auth/session-expired?next=<x-pm-path> on VcsAuthError", async () => {
+    pmPath = "/repos/acme/app?tab=x";
     await expect(withVcs(async () => { throw new VcsAuthError("401"); })).rejects.toThrow(
-      "NEXT_REDIRECT:/api/auth/session-expired",
+      `NEXT_REDIRECT:/api/auth/session-expired?next=${encodeURIComponent("/repos/acme/app?tab=x")}`,
     );
     expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it("falls back to /repos when x-pm-path is missing", async () => {
+    await expect(withVcs(async () => { throw new VcsAuthError("401"); })).rejects.toThrow(
+      "NEXT_REDIRECT:/api/auth/session-expired?next=%2Frepos",
+    );
+  });
+
+  it("withVcs redirects to /login on mode mismatch", async () => {
+    session.authMode = "app";
+    const fn = vi.fn();
+    await expect(withVcs(fn)).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(fn).not.toHaveBeenCalled();
   });
 
   it("passes redirects thrown inside fn through untouched", async () => {

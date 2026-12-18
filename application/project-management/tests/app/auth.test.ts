@@ -27,12 +27,14 @@ import { GET as sessionExpired } from "@/app/api/auth/session-expired/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { env, githubApiUrl, githubOAuthUrl } from "@/lib/env";
 import { getSession, sessionOptions } from "@/lib/session";
+import { __resetRefreshForTests } from "@/lib/auth/refresh";
 
 const BASE = "http://localhost:3000";
 
 beforeEach(() => {
   jar.clear();
   maxAges.length = 0;
+  __resetRefreshForTests();
   process.env.GITHUB_CLIENT_ID = "cid";
   process.env.GITHUB_CLIENT_SECRET = "csecret";
   process.env.AUTH_SECRET = "x".repeat(32);
@@ -317,10 +319,46 @@ describe("auth routes", () => {
         ),
       );
 
+    const expiredReq = (next?: string) =>
+      new Request(`${BASE}/api/auth/session-expired${next === undefined ? "" : `?next=${encodeURIComponent(next)}`}`);
+    const appTokens = (over = {}) => ({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresAt: Date.now() + 60_000,
+      refreshExpiresAt: Date.now() + 3_600_000,
+      ...over,
+    });
+    const seedApp = async (tokens: object) => {
+      appMode();
+      const session = await getSession();
+      session.authMode = "app";
+      session.login = "alice";
+      session.tokens = tokens as never;
+      await session.save();
+    };
+    const refreshEndpoint = (body: object, status = 200) => {
+      const calls: string[] = [];
+      server.use(
+        http.post(`${githubOAuthUrl()}/login/oauth/access_token`, async ({ request }) => {
+          calls.push(await request.text());
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      return calls;
+    };
+    const probeByToken = () =>
+      server.use(
+        http.get("https://api.github.com/user", ({ request }) =>
+          request.headers.get("authorization")?.endsWith("old")
+            ? new HttpResponse("x", { status: 401 })
+            : HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" }),
+        ),
+      );
+
     it("destroys session when probe returns 401", async () => {
       await seed(true);
       probe(401);
-      const res = await sessionExpired();
+      const res = await sessionExpired(expiredReq());
       expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
       expect((await getSession()).tokens).toBeUndefined();
     });
@@ -328,23 +366,108 @@ describe("auth routes", () => {
     it("keeps session and goes to /repos when token is still valid", async () => {
       await seed(true);
       probe(200);
-      const res = await sessionExpired();
+      const res = await sessionExpired(expiredReq());
       expect(res.headers.get("location")).toBe(`${BASE}/repos`);
       expect((await getSession()).tokens?.accessToken).toBe("tok");
     });
 
     it("goes to /login without tokens", async () => {
       await seed(false);
-      const res = await sessionExpired();
+      const res = await sessionExpired(expiredReq());
       expect(res.headers.get("location")).toBe(`${BASE}/login`);
     });
 
     it("keeps session and goes to error=auth on non-auth probe failure", async () => {
       await seed(true);
       probe(500);
-      const res = await sessionExpired();
+      const res = await sessionExpired(expiredReq());
       expect(res.headers.get("location")).toBe(`${BASE}/login?error=auth`);
       expect((await getSession()).tokens?.accessToken).toBe("tok");
+    });
+
+    it("keeps session and redirects to safe next when token is still valid", async () => {
+      await seed(true);
+      probe(200);
+      const res = await sessionExpired(expiredReq("/repos/acme/app?tab=x"));
+      expect(res.headers.get("location")).toBe(`${BASE}/repos/acme/app?tab=x`);
+      probe(200);
+      for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "/api/auth/logout"]) {
+        const r = await sessionExpired(expiredReq(bad));
+        expect(r.headers.get("location")).toBe(`${BASE}/repos`);
+      }
+    });
+
+    it("app mode refreshes after confirming 401 and redirects to next", async () => {
+      await seedApp(appTokens());
+      probeByToken();
+      const calls = refreshEndpoint({
+        access_token: "ghu_new",
+        refresh_token: "ghr_new",
+        expires_in: 28800,
+        refresh_token_expires_in: 15811200,
+      });
+      const res = await sessionExpired(expiredReq("/repos/acme/app"));
+      expect(res.headers.get("location")).toBe(`${BASE}/repos/acme/app`);
+      expect(calls).toHaveLength(1);
+      const s = await getSession();
+      expect(s.tokens?.accessToken).toBe("ghu_new");
+      expect(s.tokens?.refreshToken).toBe("ghr_new");
+      expect(s.login).toBe("alice");
+      expect(maxAges.at(-1)).toBe(15811200 - 60);
+    });
+
+    it("app mode does not refresh when the token is still valid", async () => {
+      await seedApp(appTokens());
+      probe(200);
+      const calls = refreshEndpoint({ access_token: "x" });
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/repos`);
+      expect(calls).toHaveLength(0);
+      expect((await getSession()).tokens?.accessToken).toBe("old");
+    });
+
+    it("refresh auth failure destroys session → /login?error=expired", async () => {
+      await seedApp(appTokens());
+      probeByToken();
+      refreshEndpoint({ error: "bad_refresh_token" });
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
+      expect((await getSession()).tokens).toBeUndefined();
+    });
+
+    it("refresh transient failure keeps session → /login?error=auth", async () => {
+      await seedApp(appTokens());
+      probeByToken();
+      refreshEndpoint({}, 502);
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=auth`);
+      expect((await getSession()).tokens?.accessToken).toBe("old");
+    });
+
+    it("passed refreshExpiresAt destroys session without refreshing", async () => {
+      await seedApp(appTokens({ refreshExpiresAt: Date.now() - 1 }));
+      probeByToken();
+      const calls = refreshEndpoint({ access_token: "x" });
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
+      expect(calls).toHaveLength(0);
+      expect((await getSession()).tokens).toBeUndefined();
+    });
+
+    it("oauth mode unchanged: no refresh even with a refresh-like token", async () => {
+      await seed(true);
+      probe(401);
+      const calls = refreshEndpoint({ access_token: "x" });
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/login?error=expired`);
+      expect(calls).toHaveLength(0);
+    });
+
+    it("mode mismatch goes to /login", async () => {
+      await seed(true);
+      appMode();
+      const res = await sessionExpired(expiredReq("/repos"));
+      expect(res.headers.get("location")).toBe(`${BASE}/login`);
     });
   });
 });
