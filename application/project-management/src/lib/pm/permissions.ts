@@ -32,7 +32,8 @@ export interface PermissionContext {
 
 export type Decision = { allowed: true; via: "user" | "service" } | { allowed: false; reason: string };
 
-const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init" | "work.edit" | "doc.supersede">, Role[]> = {
+type RoleListed = "work.edit" | "doc.supersede";
+const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init" | RoleListed>, Role[]> = {
   "members.edit": ["owner", "manager"],
   "request.create": ["client", "business-unit", "owner", "manager", "developer", "qa"],
   "request.edit": ["client", "business-unit", "owner", "manager"],
@@ -112,8 +113,9 @@ export function can(action: WriteAction, ctx: PermissionContext, editRoles?: Rol
   }
   if (action === "request.edit" && ctx.isAuthor) return { allowed: true, via: "user" };
   if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
-  if ((action === "work.edit" || action === "doc.supersede") && !editRoles) return { allowed: false, reason: "문서 유형을 알 수 없습니다" };
-  const needed = action === "work.edit" || action === "doc.supersede" ? editRoles! : ROLES_FOR[action];
+  const roleListed = action === "work.edit" || action === "doc.supersede";
+  if (roleListed && !editRoles) return { allowed: false, reason: "문서 유형을 알 수 없습니다" };
+  const needed = roleListed ? editRoles! : ROLES_FOR[action];
   if (ctx.roles.some((r) => needed.includes(r))) return { allowed: true, via: "user" };
   return {
     allowed: false,

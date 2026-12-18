@@ -126,7 +126,15 @@ export const LIFECYCLE_MESSAGES = {
   cycle: "고른 문서로 대체하면 대체 순환이 생깁니다",
 };
 
-const DROPPED_KEYS = ["status", "superseded_by", "x-pm-review", "verified", "x-pm-change-request", "x-pm-issue", "x-pm-author"];
+const DROPPED_KEYS = [
+  "status",
+  "superseded_by",
+  "x-pm-review",
+  "verified",
+  "x-pm-change-request",
+  "x-pm-issue",
+  "x-pm-author",
+];
 
 export function replacementContent(
   oldContent: string,
@@ -150,10 +158,14 @@ export const retireContent = (content: string, supersededBy: string | null): str
 export const restoreContent = (content: string): string =>
   setFields(content, { status: undefined, superseded_by: undefined });
 
-const KIND_OF_TYPE = { requirement: "REQ", "functional-requirement": "FR", "non-functional-requirement": "NFR" } as const;
+const KIND_OF_TYPE: Record<string, "REQ" | "FR" | "NFR"> = {
+  requirement: "REQ",
+  "functional-requirement": "FR",
+  "non-functional-requirement": "NFR",
+};
 
 export function replacementPath(oldPath: string, type: string, id: string, title: string): string {
-  if (Object.hasOwn(KIND_OF_TYPE, type)) return newDocPath(KIND_OF_TYPE[type as keyof typeof KIND_OF_TYPE], id, title);
+  if (Object.hasOwn(KIND_OF_TYPE, type)) return newDocPath(KIND_OF_TYPE[type], id, title);
   const slug = slugify(title);
   return `${oldPath.slice(0, oldPath.lastIndexOf("/") + 1)}${id}${slug ? `-${slug}` : ""}.md`;
 }

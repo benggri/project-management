@@ -167,4 +167,11 @@ describe("lifecycle write helpers", () => {
     const m = pendingSupersedes([{ docs: [retired("001", "002"), fr("003")] }]);
     expect([...m]).toEqual([["docs/requirements/functional/FR-001-x.md", "docs/requirements/functional/FR-002-x.md"]]);
   });
+
+  it("pendingSupersedes skips restore heads and non-string or external superseded_by", () => {
+    const restored = fr("001", `superseded_by: ${frLink("002")}`);
+    const external = fr("003", "status: deprecated\nsuperseded_by: https://example.com/x.md");
+    const numeric = fr("004", "status: deprecated\nsuperseded_by: 5");
+    expect(pendingSupersedes([{ docs: [restored, external, numeric] }]).size).toBe(0);
+  });
 });
