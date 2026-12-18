@@ -10,7 +10,7 @@ describe("initSkeleton", () => {
   it("opens one pm:init PR with all 7 skeleton files for an empty repository", async () => {
     const f = createFakeVcs();
     const r = await initSkeleton(f.client, (await f.state())!);
-    expect(r).toMatchObject({ ok: true, links: [{ label: "PR ↗" }] });
+    expect(r).toMatchObject({ ok: true, links: [{ label: "PR" }] });
     expect(f.prs.size).toBe(1);
     const pr = [...f.prs.values()][0];
     expect(pr.labels).toEqual(["pm:init"]);

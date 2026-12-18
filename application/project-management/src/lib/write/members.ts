@@ -137,7 +137,7 @@ export async function editMembers(
       return {
         ok: true,
         message: `열린 PR #${open.id}에 커밋했습니다`,
-        links: [{ label: "PR ↗", url: open.url }],
+        links: [{ label: "PR", url: open.url }],
       };
     }
 
@@ -159,12 +159,12 @@ export async function editMembers(
       return {
         ok: true,
         message: MEMBERS_PR_CREATED_MESSAGE,
-        links: [{ label: "PR ↗", url: pr.url }],
+        links: [{ label: "PR", url: pr.url }],
       };
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
       console.error("editMembers partial failure", e);
-      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR ↗", url: e.changeRequest.url });
+      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR", url: e.changeRequest.url });
       return {
         ok: false,
         code: "partial",

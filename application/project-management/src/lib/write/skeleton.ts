@@ -25,7 +25,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
     return {
       ok: true,
       message: SKELETON_OPEN_MESSAGE,
-      links: [{ label: "PR ↗", url: open.url }],
+      links: [{ label: "PR", url: open.url }],
     };
 
   const created: ResultLink[] = [];
@@ -69,13 +69,13 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
       return {
         ok: true,
         message: SKELETON_CREATED_MESSAGE,
-        links: [{ label: "PR ↗", url: pr.url }],
+        links: [{ label: "PR", url: pr.url }],
         redirectTo: `/repos/${ref.owner}/${ref.name}`,
       };
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
       console.error("initSkeleton partial failure", e);
-      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR ↗", url: e.changeRequest.url });
+      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR", url: e.changeRequest.url });
       return {
         ok: false,
         code: "partial",
