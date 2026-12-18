@@ -29,6 +29,9 @@ export const REVIEW_BADGE_TEXT: Record<Exclude<ReviewBadge, null>, string> = {
   "approved-pending-merge": "승인됨 · 병합 대기",
   "change-in-review": "변경 검토 중",
   "approval-stale": "마지막 변경 전에 승인됨",
+  "supersede-in-review": "대체 검토 중",
+  "retire-in-review": "폐기 검토 중",
+  "restore-in-review": "되살리기 검토 중",
 };
 
 export const statusText = (status: string | null): string | undefined =>

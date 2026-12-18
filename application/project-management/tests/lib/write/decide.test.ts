@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
+import { retireContent } from "@/lib/pm/lifecycle";
 import { bodyHash } from "@/lib/pm/okf-write";
 import { VcsConflictError, VcsMergeConflictError, VcsProtectedError } from "@/lib/vcs";
 import { decide } from "@/lib/write/decide";
@@ -273,5 +274,126 @@ describe("decide", () => {
     const r = await run(f, cr, "approve");
     expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
     expect(f.callsOf("reviewChangeRequest")).toHaveLength(1);
+  });
+});
+
+describe("decide lifecycle change requests", () => {
+  const FR2 = "docs/requirements/functional/FR-002-new.md";
+  const LINK2 = "/requirements/functional/FR-002-new.md";
+  const REQ1 = "docs/requirements/REQ-001.md";
+  const REQ2 = "docs/requirements/REQ-002.md";
+  const REQ_DOC = "---\ntype: requirement\ntitle: 옛 요청\nx-pm-status: accepted\n---\n\n본문\n";
+  const NEW_FR = "---\ntype: functional-requirement\ntitle: 새 로그인\nx-pm-status: in-review\n---\n\n새 본문\n";
+  const NEW_REQ = "---\ntype: requirement\ntitle: 새 요청\nx-pm-status: draft\n---\n\n새 본문\n";
+
+  async function openMulti(f: FakeVcs, files: { path: string; content: string }[], labels: string[]) {
+    const head = (await f.client.getBranchHead(f.ref, "main"))!;
+    const branch = `pm/lc-${f.prs.size}`;
+    await f.client.createBranch(f.ref, branch, head);
+    const withBase = await Promise.all(
+      files.map(async (x) => ({ ...x, baseBlobSha: (await f.client.readFile(f.ref, branch, x.path))?.blobSha ?? null })),
+    );
+    await f.client.commitFiles(f.ref, branch, { message: "m", files: withBase });
+    return f.client.createChangeRequest(f.ref, { head: branch, base: "main", title: "lifecycle", body: "", labels });
+  }
+  const supersedeNewFr = (f: FakeVcs) =>
+    openMulti(f, [{ path: FR2, content: NEW_FR }, { path: FR, content: retireContent(FR_DOC, LINK2) }], ["pm:requirement"]);
+  const mainFiles = { [FR]: FR_DOC, [REQ1]: REQ_DOC };
+
+  it("approve supersede-new FR merges with review on new doc only", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await supersedeNewFr(f);
+    const r = await run(f, cr, "approve", "OK");
+    expect(r).toMatchObject({ ok: true });
+    expect(f.prs.get(cr.id)!.state).toBe("merged");
+    expect(mainDoc(f, FR2).fields["x-pm-review"]).toMatchObject({ result: "approved", by: "kim" });
+    const old = mainDoc(f, FR);
+    expect(old.fields.status).toBe("deprecated");
+    expect(old.fields["x-pm-review"]).toBeUndefined();
+  });
+
+  it("REQ reject on supersede-new closes without merge", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openMulti(f, [{ path: REQ2, content: NEW_REQ }, { path: REQ1, content: retireContent(REQ_DOC, "/requirements/REQ-002.md") }], ["pm:request"]);
+    const before = f.callsOf("commitFiles").length;
+    expect(await run(f, cr, "reject")).toMatchObject({ ok: false, code: "invalid" });
+    expect(await run(f, cr, "reject", "범위 밖")).toMatchObject({ ok: true });
+    expect(f.prs.get(cr.id)!.state).toBe("closed");
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.file("main", REQ2)).toBeUndefined();
+  });
+
+  it("request-changes keeps PR open", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await supersedeNewFr(f);
+    expect(await run(f, cr, "request-changes", "보완")).toMatchObject({ ok: true });
+    expect(f.prs.get(cr.id)!.state).toBe("open");
+  });
+
+  it("close closes lifecycle PR and requires comment", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await supersedeNewFr(f);
+    expect(await run(f, cr, "close")).toMatchObject({ ok: false, code: "invalid", message: "의견을 입력하세요" });
+    const r = await run(f, cr, "close", "필요 없음");
+    expect(r).toMatchObject({ ok: true, message: "FR-002 변경 요청을 닫았습니다" });
+    expect(f.prs.get(cr.id)!.state).toBe("closed");
+    expect(f.prs.get(cr.id)!.reviews[0].body).toBe("필요 없음");
+  });
+
+  it("close on non-lifecycle PR is refused", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openPr(f, FR, FR_DOC.replace("본문", "수정"));
+    expect(await run(f, cr, "close", "x")).toMatchObject({ ok: false, code: "invalid", message: "문서 유형에 맞지 않는 결정입니다" });
+    expect(f.prs.get(cr.id)!.state).toBe("open");
+  });
+
+  it("renumber also rewrites old superseded_by", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await supersedeNewFr(f);
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: "docs/requirements/functional/FR-002-other.md", content: NEW_FR, baseBlobSha: null }],
+    });
+    const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
+    expect(await run(f, fresh, "approve")).toMatchObject({ ok: true });
+    expect(f.prs.get(cr.id)!.state).toBe("merged");
+    expect(mainDoc(f, FR).fields.superseded_by).toBe("/requirements/functional/FR-003.md");
+    expect(f.file("main", FR2)).toBeUndefined();
+  });
+
+  it("one-doc retire accept merges without commit", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openMulti(f, [{ path: REQ1, content: retireContent(REQ_DOC, null) }], ["pm:request"]);
+    const before = f.callsOf("commitFiles").length;
+    expect(await run(f, cr, "accept")).toMatchObject({ ok: true });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.prs.get(cr.id)!.state).toBe("merged");
+    expect(mainDoc(f, REQ1).fields.status).toBe("deprecated");
+  });
+
+  it("one-doc retire request-changes closes with review", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openMulti(f, [{ path: FR, content: retireContent(FR_DOC, null) }], ["pm:requirement"]);
+    expect(await run(f, cr, "request-changes", "안 됨")).toMatchObject({ ok: true });
+    expect(f.prs.get(cr.id)!.state).toBe("closed");
+  });
+
+  it("revalidation failure (old already retired on main) does not merge", async () => {
+    const f = setup(["owner"], {}, mainFiles);
+    const cr = await openMulti(f, [{ path: REQ1, content: retireContent(REQ_DOC, null) }], ["pm:request"]);
+    const cur = await f.client.readFile(f.ref, "main", REQ1);
+    await f.client.commitFiles(f.ref, "main", {
+      message: "m",
+      files: [{ path: REQ1, content: retireContent(REQ_DOC, "/requirements/REQ-009.md"), baseBlobSha: cur!.blobSha }],
+    });
+    const before = f.callsOf("commitFiles").length;
+    const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
+    expect(await run(f, fresh, "accept")).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "대체 대상이 바뀌었습니다: 옛 문서가 이미 폐기됐습니다. 이 변경 요청을 닫고 다시 만드세요",
+    });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+    expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 });

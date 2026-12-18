@@ -4,15 +4,20 @@ import { buildGraph, currentLinks } from "@/lib/pm/graph";
 import {
   candidateTargets,
   isRetired,
+  lifecycleChangeOf,
+  lifecycleChanges,
+  pendingLifecycle,
   pendingSupersedes,
   replacementContent,
   replacementPath,
   resolveChain,
   restoreContent,
   retireContent,
+  revalidateLifecycle,
   supersededByPath,
   supersedeTargetProblem,
 } from "@/lib/pm/lifecycle";
+import type { ChangeRequest } from "@/lib/vcs";
 
 const doc = (path: string, front: string): ParsedDoc => parseDocument({ path, content: `---\n${front}\n---\n# t\n` })!;
 const fr = (n: string, front = "") => doc(`docs/requirements/functional/FR-${n}-x.md`, `type: functional-requirement\n${front}`);
@@ -173,5 +178,97 @@ describe("lifecycle write helpers", () => {
     const external = fr("003", "status: deprecated\nsuperseded_by: https://example.com/x.md");
     const numeric = fr("004", "status: deprecated\nsuperseded_by: 5");
     expect(pendingSupersedes([{ docs: [restored, external, numeric] }]).size).toBe(0);
+  });
+});
+
+const crOf = (changedPaths: string[], addedPaths: string[] = [], labels = ["pm:requirement"]): ChangeRequest =>
+  ({ id: "9", url: "https://x/pr/9", labels, changedPaths, addedPaths }) as unknown as ChangeRequest;
+const P = (n: string) => `docs/requirements/functional/FR-${n}-x.md`;
+const mainOf = (...docs: ParsedDoc[]) => new Map(docs.map((d) => [d.path, d]));
+
+describe("lifecycleChangeOf", () => {
+  it("recognizes supersede-new, supersede, retire, restore", () => {
+    const old = fr("001", "title: A");
+    const oldRetired = fr("001", `title: A\nstatus: deprecated\nsuperseded_by: ${frLink("007")}`);
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("007")]), [oldRetired, fr("007")], mainOf(old))).toEqual({
+      kind: "supersede-new", oldPath: P("001"), newPath: P("007"),
+    });
+    expect(lifecycleChangeOf(crOf([P("001")]), [oldRetired], mainOf(old))).toEqual({
+      kind: "supersede", oldPath: P("001"), targetPath: P("007"),
+    });
+    const bare = fr("001", "title: A\nstatus: deprecated");
+    expect(lifecycleChangeOf(crOf([P("001")]), [bare], mainOf(old))).toEqual({ kind: "retire", oldPath: P("001") });
+    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(bare))).toEqual({ kind: "restore", oldPath: P("001") });
+  });
+
+  it("two-doc PR that also edits the old body is not a lifecycle PR", () => {
+    const old = fr("001", "title: A");
+    const edited = parseDocument({
+      path: P("001"),
+      content: `---\ntype: functional-requirement\ntitle: A\nstatus: deprecated\nsuperseded_by: ${frLink("007")}\n---\n# changed\n`,
+    })!;
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("007")]), [edited, fr("007")], mainOf(old))).toBeNull();
+    const otherKey = fr("001", `title: B\nstatus: deprecated\nsuperseded_by: ${frLink("007")}`);
+    expect(lifecycleChangeOf(crOf([P("001")]), [otherKey], mainOf(old))).toBeNull();
+  });
+
+  it("superseded_by pointing elsewhere is not lifecycle", () => {
+    const old = fr("001", "title: A");
+    const elsewhere = fr("001", `title: A\nstatus: deprecated\nsuperseded_by: ${frLink("009")}`);
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("007")]), [elsewhere, fr("007")], mainOf(old))).toBeNull();
+    expect(lifecycleChangeOf(crOf([P("001"), P("007")], [P("001"), P("007")]), [elsewhere, fr("007")], mainOf(old))).toBeNull();
+  });
+
+  it("lifecycleChanges keys by change request id", () => {
+    const old = fr("001", "title: A");
+    const bare = fr("001", "title: A\nstatus: deprecated");
+    const m = lifecycleChanges([old], [{ changeRequest: crOf([P("001")]), docs: [bare] }]);
+    expect(m.get("9")).toEqual({ kind: "retire", oldPath: P("001") });
+  });
+});
+
+describe("revalidateLifecycle reasons", () => {
+  const main = (...d: ParsedDoc[]) => d;
+  const base = fr("001", "title: A");
+  it.each([
+    ["target missing", { kind: "supersede", oldPath: P("001"), targetPath: P("009") } as const, main(base), "대체 문서가 없습니다"],
+    ["old already retired", { kind: "retire", oldPath: P("001") } as const, main(fr("001", "status: deprecated")), "옛 문서가 이미 폐기됐습니다"],
+    ["restore of a current doc", { kind: "restore", oldPath: P("001") } as const, main(base), "옛 문서가 폐기 상태가 아닙니다"],
+    ["target retired", { kind: "supersede", oldPath: P("001"), targetPath: P("002") } as const, main(base, retired("002", "003"), fr("003")), "대체 문서가 폐기됐습니다"],
+    [
+      "type differs",
+      { kind: "supersede", oldPath: P("001"), targetPath: "docs/development/TASK-001-x.md" } as const,
+      main(base, doc("docs/development/TASK-001-x.md", "type: task")),
+      "유형이 다릅니다",
+    ],
+  ])("%s", (_n, change, docs, reason) => {
+    expect(revalidateLifecycle(change, docs)).toBe(reason);
+  });
+
+  it("rejects self-targets and retired targets, passes valid changes", () => {
+    const a = fr("001", "title: A");
+    const b = retired("002", "001");
+    expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("002") }, [a, b])).toBe("대체 문서가 폐기됐습니다");
+    const c = fr("003");
+    expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("003") }, [a, c])).toBeNull();
+    expect(revalidateLifecycle({ kind: "supersede", oldPath: P("001"), targetPath: P("001") }, [a])).toBe("대체 순환이 생깁니다");
+    expect(revalidateLifecycle({ kind: "supersede-new", oldPath: P("001"), newPath: P("007") }, [a], fr("007"))).toBeNull();
+    expect(
+      revalidateLifecycle({ kind: "supersede-new", oldPath: P("001"), newPath: P("007") }, [a], doc("docs/a.md", "type: task")),
+    ).toBe("유형이 다릅니다");
+  });
+});
+
+describe("pendingLifecycle", () => {
+  it("reports direct PR deprecation as 반영 대기", () => {
+    const task = (front: string) => doc("docs/development/TASK-001-x.md", `type: task\n${front}`);
+    const open = [
+      { changeRequest: crOf(["docs/development/TASK-001-x.md"], [], ["pm:direct"]), docs: [task("status: deprecated")] },
+    ];
+    expect(pendingLifecycle("docs/development/TASK-001-x.md", task(""), open)).toEqual({
+      changeRequestId: "9", url: "https://x/pr/9", verb: "폐기", direct: true,
+    });
+    expect(pendingLifecycle("docs/development/TASK-002-x.md", task(""), open)).toBeNull();
+    expect(pendingLifecycle("docs/development/TASK-001-x.md", undefined, open)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { docIdFromPath, parseDocument } from "@/lib/pm/okf";
-import { nextDocId, newDocPath } from "@/lib/pm/ids";
+import { bundleLink, nextDocId, newDocPath } from "@/lib/pm/ids";
+import { TARGET_CHANGED, lifecycleChangeOf, revalidateLifecycle } from "@/lib/pm/lifecycle";
 import { bodyHash, kstIso, setFields } from "@/lib/pm/okf-write";
 import {
   VcsAuthError,
@@ -8,6 +9,7 @@ import {
   VcsForbiddenError,
   VcsProtectedError,
   type ChangeRequest,
+  type FileChange,
   type VcsClient,
 } from "@/lib/vcs";
 import { issueIdOf, kindOfPath, permissionContext, targetProblem, type DocKind, type RepoState } from "./context";
@@ -22,19 +24,21 @@ import {
   type WriteResult,
 } from "./result";
 
-export type Verdict = "accept" | "reject" | "approve" | "request-changes";
+export type Verdict = "accept" | "reject" | "approve" | "request-changes" | "close";
 
 const RESULT: Record<Verdict, string> = {
   accept: "accepted",
   reject: "rejected",
   approve: "approved",
   "request-changes": "changes-requested",
+  close: "closed",
 };
 const VERBS: Record<Verdict, string> = {
   accept: "수락",
   reject: "반려",
   approve: "승인",
   "request-changes": "수정 요청",
+  close: "닫기",
 };
 
 export async function decide(
@@ -67,17 +71,37 @@ async function run(
   if (cr.headSha !== input.expectedHeadSha) throw new VcsConflictError("head moved");
 
   const docPaths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
-  if (docPaths.length !== 1) return invalid(MULTI_DOC_MESSAGE, links);
-  const path = docPaths[0];
+  if (docPaths.length < 1 || docPaths.length > 2) return invalid(MULTI_DOC_MESSAGE, links);
+  const headDocs = (
+    await Promise.all(
+      docPaths.map(async (p) => {
+        const file = await vcs.readFile(ref, cr.headBranch, p);
+        return file ? parseDocument({ path: p, content: file.content }) : null;
+      }),
+    )
+  ).flatMap((d) => d ?? []);
+  // 기존 문서는 병합된 목록에서도 기본 브랜치 내용을 유지한다.
+  const mainDocs = state.docs.filter((d) => !d.review?.isNew);
+  const change = lifecycleChangeOf(cr, headDocs, new Map(mainDocs.map((d) => [d.path, d])));
+  if (docPaths.length === 2 && !change) return invalid(MULTI_DOC_MESSAGE, links);
+  const path = change ? (change.kind === "supersede-new" ? change.newPath : change.oldPath) : docPaths[0];
   const kind = kindOfPath(path);
   if (!kind) return invalid("요구사항 문서(REQ·FR·NFR)만 결정할 수 있습니다", links);
   const allowedVerdicts: Verdict[] = kind === "REQ" ? ["accept", "reject"] : ["approve", "request-changes"];
+  if (change) allowedVerdicts.push("close");
   if (!allowedVerdicts.includes(verdict)) return invalid("문서 유형에 맞지 않는 결정입니다", links);
 
   const d = can(kind === "REQ" ? "request.decide" : "requirement.decide", permissionContext(state));
   if (!d.allowed) return forbidden(d.reason, links);
   const comment = input.comment?.trim() || undefined;
-  if ((verdict === "reject" || verdict === "request-changes") && !comment) return invalid("의견을 입력하세요", links);
+  if ((verdict === "reject" || verdict === "request-changes" || verdict === "close") && !comment) {
+    return invalid("의견을 입력하세요", links);
+  }
+  if (change && (verdict === "accept" || verdict === "approve")) {
+    const newDoc = change.kind === "supersede-new" ? headDocs.find((x) => x.path === change.newPath) : undefined;
+    const reason = revalidateLifecycle(change, mainDocs, newDoc);
+    if (reason) return invalid(TARGET_CHANGED(reason), links);
+  }
 
   const headFile = await vcs.readFile(ref, cr.headBranch, path);
   if (!headFile) return invalid("문서를 찾을 수 없습니다", links);
@@ -86,10 +110,22 @@ async function run(
   const isSelf = cr.author.toLowerCase() === viewer.login.toLowerCase();
   const id = docIdFromPath(path) ?? kind;
 
-  if (isEditPr && (verdict === "reject" || verdict === "request-changes")) {
+  // 새 문서로 대체하는 REQ를 반려하면 병합 시 옛 문서가 폐기되므로 닫기와 같게 처리한다.
+  const closing =
+    verdict === "close" ||
+    (isEditPr && (verdict === "reject" || verdict === "request-changes")) ||
+    (change?.kind === "supersede-new" && verdict === "reject");
+  if (closing) {
     await vcs.reviewChangeRequest(ref, cr.id, { verdict: isSelf ? "comment" : "request-changes", body: comment! });
     await vcs.updateChangeRequest(ref, cr.id, { state: "closed" });
-    return { ok: true, message: `${id} 변경을 반려하고 변경 요청을 닫았습니다`, links };
+    const message = verdict === "close" ? `${id} 변경 요청을 닫았습니다` : `${id} 변경을 반려하고 변경 요청을 닫았습니다`;
+    return { ok: true, message, links };
+  }
+
+  if (change && isEditPr) {
+    const blocked = await mergeWithProtection(vcs, state, cr, cr.headSha, isSelf, verdict);
+    if (blocked) return blocked;
+    return { ok: true, message: `${id} 문서를 ${VERBS[verdict]}하고 병합했습니다.`, links };
   }
 
   const parsed = parseDocument({ path, content: headFile.content });
@@ -123,7 +159,7 @@ async function run(
   let note = "";
   let finalId = id;
   if (!isEditPr) {
-    const moved = await renumberIfCollides(vcs, state, cr, path, kind, headSha, fields);
+    const moved = await renumberIfCollides(vcs, state, cr, path, kind, headSha, fields, change?.oldPath);
     headSha = moved.headSha;
     if (moved.newId) {
       note = ` 번호가 ${id}에서 ${moved.newId}로 바뀌었습니다.`;
@@ -195,6 +231,7 @@ async function renumberIfCollides(
   kind: DocKind,
   headSha: string,
   fields: Record<string, unknown>,
+  oldPath?: string,
 ): Promise<{ headSha: string; newId?: string }> {
   const { ref, repo } = state;
   const id = docIdFromPath(path);
@@ -211,12 +248,22 @@ async function renumberIfCollides(
   const newPath = newDocPath(kind, newId, title);
   const file = await vcs.readFile(ref, cr.headBranch, path);
   if (!file) throw new Error("문서를 읽을 수 없습니다");
+  const files: FileChange[] = [
+    { path, content: null, baseBlobSha: file.blobSha },
+    { path: newPath, content: file.content, baseBlobSha: null },
+  ];
+  if (oldPath) {
+    const old = await vcs.readFile(ref, cr.headBranch, oldPath);
+    if (!old) throw new Error("문서를 읽을 수 없습니다");
+    files.push({
+      path: oldPath,
+      content: setFields(old.content, { superseded_by: bundleLink(newPath) }),
+      baseBlobSha: old.blobSha,
+    });
+  }
   const result = await vcs.commitFiles(ref, cr.headBranch, {
     message: `docs: ${id} → ${newId} 번호 변경`,
-    files: [
-      { path, content: null, baseBlobSha: file.blobSha },
-      { path: newPath, content: file.content, baseBlobSha: null },
-    ],
+    files,
     expectedHeadSha: headSha,
   });
   await vcs.updateChangeRequest(ref, cr.id, { title: cr.title.replace(`[${id}]`, `[${newId}]`) });

@@ -35,4 +35,23 @@ describe("buildReviewRows", () => {
     const rows = buildReviewRows((await f.state())!);
     expect(rows.map((r) => [r.docId, r.labels])).toEqual([["FR-001", ["pm:requirement"]]]);
   });
+
+  it("shows a lifecycle change request as one row with a lifecycle badge", async () => {
+    const A = "docs/requirements/functional/FR-001.md";
+    const B = "docs/requirements/functional/FR-002.md";
+    const f = createFakeVcs({ files: { "docs/members.md": membersFile({ kim: ["owner"] }), [A]: FR_A } });
+    const head = (await f.client.getBranchHead(f.ref, "main"))!;
+    await f.client.createBranch(f.ref, "pm/x", head);
+    const old = await f.client.readFile(f.ref, "main", A);
+    await f.client.commitFiles(f.ref, "pm/x", {
+      message: "m",
+      files: [
+        { path: B, content: FR_A.replace("title: A", "title: B"), baseBlobSha: null },
+        { path: A, content: FR_A.replace("---\n\n", "status: deprecated\nsuperseded_by: /requirements/functional/FR-002.md\n---\n\n"), baseBlobSha: old!.blobSha },
+      ],
+    });
+    await f.client.createChangeRequest(f.ref, { head: "pm/x", base: "main", title: "[FR-002] B (FR-001 대체)", body: "", labels: ["pm:requirement"] });
+    const rows = buildReviewRows((await f.state())!);
+    expect(rows.map((r) => [r.docId, r.badge])).toEqual([["FR-002", "supersede-in-review"]]);
+  });
 });

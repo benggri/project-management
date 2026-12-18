@@ -3,6 +3,7 @@ import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
 import { parseMembers, reconcileMembers, rolesOf, type ReconciledMember } from "@/lib/pm/members";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
+import { lifecycleChanges } from "@/lib/pm/lifecycle";
 import { buildMyWork, type MyWorkList } from "@/lib/pm/my-work";
 import { mergeOpenChangeRequests, reviewRowsOf } from "@/lib/pm/review";
 import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
@@ -65,14 +66,12 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   );
   if (snapshot.docs.length === 0) return { kind: "empty", repo, commitSha: snapshot.commitSha, skeleton, ops };
 
-  const merged = mergeOpenChangeRequests(
-    mainDocs,
-    snapshot.changeRequests.map((cr) => ({
-      changeRequest: cr.changeRequest,
-      docs: cr.docs.flatMap((raw) => parseDocument(raw) ?? []),
-      filesTruncated: cr.filesTruncated,
-    })),
-  );
+  const openParsed = snapshot.changeRequests.map((cr) => ({
+    changeRequest: cr.changeRequest,
+    docs: cr.docs.flatMap((raw) => parseDocument(raw) ?? []),
+    filesTruncated: cr.filesTruncated,
+  }));
+  const merged = mergeOpenChangeRequests(mainDocs, openParsed);
   const parsed = merged.docs;
   const graph = buildGraph(parsed);
   const warnings = [...graph.warnings, ...merged.warnings];
@@ -152,6 +151,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
           reviews: reviewRowsOf(
             parsed,
             snapshot.changeRequests.map((c) => c.changeRequest),
+            lifecycleChanges(mainDocs, openParsed),
           ),
         })
       : [];

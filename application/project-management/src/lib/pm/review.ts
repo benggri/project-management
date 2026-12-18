@@ -1,4 +1,5 @@
 import { bodyHash } from "@/lib/pm/okf-write";
+import type { LifecycleChange } from "@/lib/pm/lifecycle";
 import type { DocReview, ParsedDoc } from "@/lib/pm/okf";
 import { MAX_CR_FILES, type ChangeRequest } from "@/lib/vcs/types";
 
@@ -70,6 +71,9 @@ export type ReviewBadge =
   | "approved-pending-merge"
   | "change-in-review"
   | "approval-stale"
+  | "supersede-in-review"
+  | "retire-in-review"
+  | "restore-in-review"
   | null;
 
 export function reviewBadge(doc: ParsedDoc): ReviewBadge {
@@ -104,11 +108,25 @@ export function serviceAuthorOf(cr: Pick<ChangeRequest, "byService" | "body">): 
   return SERVICE_AUTHOR_LINE.exec(last)?.[1] ?? null;
 }
 
-export function reviewRowsOf(docs: ParsedDoc[], changeRequests: ChangeRequest[]): ReviewRow[] {
+const LIFECYCLE_BADGE: Record<LifecycleChange["kind"], Exclude<ReviewBadge, null>> = {
+  "supersede-new": "supersede-in-review",
+  supersede: "supersede-in-review",
+  retire: "retire-in-review",
+  restore: "restore-in-review",
+};
+
+export function reviewRowsOf(
+  docs: ParsedDoc[],
+  changeRequests: ChangeRequest[],
+  lifecycles: Map<string, LifecycleChange> = new Map(),
+): ReviewRow[] {
   const rows = docs.flatMap((doc): ReviewRow[] => {
     const review = doc.review;
     const cr = changeRequests.find((c) => c.id === review?.changeRequestId);
-    const badge = reviewBadge(doc);
+    const lifecycle = cr ? lifecycles.get(cr.id) : undefined;
+    // 새 문서로 대체하는 PR은 새 문서 한 줄만 보여 준다.
+    if (lifecycle?.kind === "supersede-new" && doc.path !== lifecycle.newPath) return [];
+    const badge = lifecycle ? LIFECYCLE_BADGE[lifecycle.kind] : reviewBadge(doc);
     if (!review || !cr || !badge) return [];
     if (!cr.labels.some((l) => l === "pm:request" || l === "pm:requirement")) return [];
     const author =

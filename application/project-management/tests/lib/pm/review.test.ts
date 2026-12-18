@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { bodyHash } from "@/lib/pm/okf-write";
 import { isApprovalStale, mergeOpenChangeRequests, reviewBadge, reviewRowsOf, serviceAuthorOf } from "@/lib/pm/review";
+import type { LifecycleChange } from "@/lib/pm/lifecycle";
 import type { ChangeRequest } from "@/lib/vcs/types";
 
 const cr = (id: string): ChangeRequest => ({
@@ -99,5 +100,21 @@ describe("serviceAuthorOf", () => {
     const cr = { id: "1", url: "u", title: "t", body: line, byService: true, author: "app[bot]", labels: ["pm:request"], createdAt: "a", updatedAt: "b" } as unknown as ChangeRequest;
     const rows = reviewRowsOf([{ ...doc, review: { changeRequestId: "1", url: "u", isNew: true, headSha: "s" } }], [cr]);
     expect(rows[0].author).toBe("kim");
+  });
+});
+
+describe("reviewRowsOf lifecycle", () => {
+  const rev = (d: ParsedDoc, isNew: boolean): ParsedDoc => ({ ...d, review: { changeRequestId: "5", url: "u", isNew, headSha: "s" } });
+  const lcr = { ...cr("5"), labels: ["pm:requirement"] };
+
+  it("shows one row per lifecycle PR with badge", () => {
+    const twoDoc: LifecycleChange = { kind: "supersede-new", oldPath: FR1, newPath: FR2 };
+    const rows = reviewRowsOf([rev(parse(FR1, "approved"), false), rev(parse(FR2, "in-review"), true)], [lcr], new Map([["5", twoDoc]]));
+    expect(rows.map((r) => [r.docId, r.badge])).toEqual([["FR-002", "supersede-in-review"]]);
+    for (const [kind, badge] of [["supersede", "supersede-in-review"], ["retire", "retire-in-review"], ["restore", "restore-in-review"]] as const) {
+      const change = { kind, oldPath: FR1, targetPath: FR2 } as LifecycleChange;
+      const one = reviewRowsOf([rev(parse(FR1, "approved"), false)], [lcr], new Map([["5", change]]));
+      expect(one.map((r) => [r.docId, r.badge])).toEqual([["FR-001", badge]]);
+    }
   });
 });

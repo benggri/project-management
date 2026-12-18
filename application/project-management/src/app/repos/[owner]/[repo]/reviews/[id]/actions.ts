@@ -10,7 +10,7 @@ import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import type { VcsClient } from "@/lib/vcs";
 
-const VERDICTS: readonly string[] = ["accept", "reject", "approve", "request-changes"];
+const VERDICTS: readonly string[] = ["accept", "reject", "approve", "request-changes", "close"];
 
 function reader(form: FormData) {
   return (key: string) => {

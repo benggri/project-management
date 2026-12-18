@@ -56,6 +56,9 @@ export const REVIEW_BADGE_LABEL: Record<Exclude<ReviewBadge, null>, StatusLabel>
   "approved-pending-merge": { label: REVIEW_BADGE_TEXT["approved-pending-merge"], tone: "info", icon: CircleCheck },
   "change-in-review": { label: REVIEW_BADGE_TEXT["change-in-review"], tone: "info", icon: Eye },
   "approval-stale": { label: REVIEW_BADGE_TEXT["approval-stale"], tone: "warning", icon: Clock },
+  "supersede-in-review": { label: REVIEW_BADGE_TEXT["supersede-in-review"], tone: "info", icon: Eye },
+  "retire-in-review": { label: REVIEW_BADGE_TEXT["retire-in-review"], tone: "info", icon: Eye },
+  "restore-in-review": { label: REVIEW_BADGE_TEXT["restore-in-review"], tone: "info", icon: Eye },
 };
 
 export const STATUS_LABEL: Record<string, StatusLabel> = {
