@@ -31,7 +31,14 @@ describe("authMode", () => {
 
 describe("env in app mode", () => {
   it("env() is unchanged in oauth mode", () => {
-    expect(env().githubClientId).toBe("cid");
+    expect(() => env()).not.toThrow();
+    expect(env()).toEqual({
+      githubClientId: "cid",
+      githubClientSecret: "csecret",
+      authSecret: "x".repeat(32),
+      appBaseUrl: "http://localhost:3000",
+      vcsProvider: "github",
+    });
     expect(() => appConfig()).toThrow();
   });
 
@@ -74,6 +81,14 @@ describe("env in app mode", () => {
 });
 
 describe("appInstallUrl", () => {
+  it("does not need the private key", () => {
+    vi.stubEnv("GITHUB_APP_ID", "12345");
+    vi.stubEnv("GITHUB_APP_SLUG", "my-app");
+    expect(appInstallUrl()).toBe("https://github.com/apps/my-app/installations/new");
+    vi.stubEnv("GITHUB_APP_SLUG", "Bad Slug");
+    expect(() => appInstallUrl()).toThrow("GITHUB_APP_SLUG is invalid");
+  });
+
   it("is null in oauth mode", () => {
     expect(appInstallUrl()).toBeNull();
   });

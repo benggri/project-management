@@ -66,9 +66,10 @@ describe("cookie size", () => {
         refreshExpiresAt: now + 15_811_200_000,
       },
       oauthState: crypto.randomUUID(),
+      pkceVerifier: "A".repeat(43),
     };
     const sealed = await sealData(data, { password: "x".repeat(32), ttl: 15_811_200 });
     const cookie = `pm_session=${sealed}; Max-Age=15811140; Path=/; HttpOnly; Secure; SameSite=lax`;
-    expect(cookie.length).toBeLessThan(4096);
+    expect(Buffer.byteLength(cookie)).toBeLessThan(4096);
   });
 });

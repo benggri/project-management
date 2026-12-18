@@ -44,21 +44,25 @@ export const githubOAuthUrl = () => httpUrl("GITHUB_OAUTH_URL", "https://github.
 
 export const authMode = (): AuthMode => (process.env.GITHUB_APP_ID ? "app" : "oauth");
 
+function appSlug(): string {
+  const slug = required("GITHUB_APP_SLUG");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error("GITHUB_APP_SLUG is invalid");
+  return slug;
+}
+
 export function appConfig(): AppConfig {
   if (authMode() !== "app") throw new Error("GitHub App mode is not enabled");
   const appId = required("GITHUB_APP_ID");
   if (!/^\d+$/.test(appId)) throw new Error("GITHUB_APP_ID is invalid");
   const privateKey = required("GITHUB_APP_PRIVATE_KEY");
-  const slug = required("GITHUB_APP_SLUG");
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error("GITHUB_APP_SLUG is invalid");
-  return { appId, privateKey, slug };
+  return { appId, privateKey, slug: appSlug() };
 }
 
 export function appInstallUrl(): string | null {
   if (authMode() !== "app") return null;
   const base = githubOAuthUrl();
   const prefix = new URL(base).hostname === "github.com" ? "apps" : "github-apps";
-  return `${base}/${prefix}/${appConfig().slug}/installations/new`;
+  return `${base}/${prefix}/${appSlug()}/installations/new`;
 }
 
 export function env(): Env {
