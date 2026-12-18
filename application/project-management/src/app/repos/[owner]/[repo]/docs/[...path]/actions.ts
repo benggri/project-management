@@ -2,9 +2,11 @@
 
 import { statusLabel } from "@/components/dashboard/status-labels";
 import { changeDocStatus, editWorkDocument, updateAssignment } from "@/lib/write/doc-edit";
+import { changeLifecycle, type LifecycleMethod } from "@/lib/write/lifecycle";
 import { commentOnConversation } from "@/lib/write/conversation";
 import { loadRepoState, type RepoState } from "@/lib/write/context";
 import { invalid, type WriteResult } from "@/lib/write/result";
+import { redirect } from "next/navigation";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { recordTestRun } from "@/lib/write/tests";
 import type { VcsClient } from "@/lib/vcs";
@@ -78,4 +80,25 @@ export async function recordTestRunAction(_prev: WriteResult | null, form: FormD
       memo: text(form, "memo"),
     }),
   );
+}
+
+const optional = (form: FormData, key: string) => {
+  const v = form.get(key);
+  return typeof v === "string" ? v : undefined;
+};
+
+export async function changeLifecycleAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
+  const result = await run(form, (vcs, state) =>
+    changeLifecycle(vcs, state, {
+      path: text(form, "path"),
+      baseBlobSha: text(form, "baseBlobSha"),
+      method: text(form, "method") as LifecycleMethod,
+      title: optional(form, "title"),
+      body: optional(form, "body"),
+      target: optional(form, "target"),
+      reason: optional(form, "reason"),
+    }),
+  );
+  if (result.ok && result.redirectTo) redirect(result.redirectTo);
+  return result;
 }

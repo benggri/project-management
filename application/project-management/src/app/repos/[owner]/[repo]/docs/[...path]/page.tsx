@@ -18,10 +18,14 @@ import { editRefusal, tryLoadDocEdit } from "@/lib/write/doc-edit";
 import { bugFromTestHref } from "@/lib/write/tests";
 import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, openChangeRequestDocs, permissionContext, reviewPath } from "@/lib/write/context";
+import { LIFECYCLE_SEGMENT, LifecycleContent } from "./lifecycle-content";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
   const { owner, repo, path: segments } = await params;
+  if (segments.length > 1 && segments[segments.length - 1] === LIFECYCLE_SEGMENT) {
+    return <LifecycleContent owner={owner} repo={repo} segments={segments.slice(0, -1)} />;
+  }
   const path = pathFromSegments(segments);
   if (!path) notFound();
   const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
