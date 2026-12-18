@@ -339,6 +339,8 @@ describe("editWorkDocument", () => {
 
 describe("document missing on the pm:direct branch", () => {
   const NEW_TASK = `${STORY}/task/TASK-002-b.md`;
+  const NEW_TEST = "docs/test/TEST-002-new.md";
+  const NEW_REL = "docs/release/RELEASE-2026-12-31.md";
   // pm:direct 브랜치를 딴 뒤 기본 브랜치에 새로 생긴 문서는 그 브랜치에 없다.
   const staleDirectBranch = async () => {
     const f = setup();
@@ -347,7 +349,14 @@ describe("document missing on the pm:direct branch", () => {
     await f.client.createBranch(s0.ref, "pm/old", head);
     await f.client.commitFiles(s0.ref, "pm/old", { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] });
     await f.client.createChangeRequest(s0.ref, { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] });
-    await f.client.commitFiles(s0.ref, "main", { message: "m", files: [{ path: NEW_TASK, content: task("todo"), baseBlobSha: null }] });
+    await f.client.commitFiles(s0.ref, "main", {
+      message: "m",
+      files: [
+        { path: NEW_TASK, content: task("todo"), baseBlobSha: null },
+        { path: NEW_TEST, content: testDoc("draft"), baseBlobSha: null },
+        { path: NEW_REL, content: release("planned"), baseBlobSha: null },
+      ],
+    });
     return f;
   };
 
@@ -365,6 +374,27 @@ describe("document missing on the pm:direct branch", () => {
     });
     expect(a).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
     expect(f.callsOf("commitFiles").filter((c) => c.args[1] === "pm/old")).toHaveLength(1);
+  });
+
+  it("refuses test/release status changes with the same reason", async () => {
+    const f = await staleDirectBranch();
+    const state = (await f.state())!;
+    f.client.tagExists = async () => true;
+    const t = await changeDocStatus(f.client, state, { path: NEW_TEST, from: "draft", to: "ready" }, label);
+    expect(t).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    const r = await changeDocStatus(f.client, state, { path: NEW_REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    expect(f.callsOf("commitFiles").filter((c) => c.args[1] === "pm/old")).toHaveLength(1);
+  });
+
+  it("disables the status and assignment forms up front", async () => {
+    const f = await staleDirectBranch();
+    const state = (await f.state())!;
+    const t = await loadDocEdit(f.client, state, NEW_TASK);
+    expect(t?.status?.options.every((o) => !o.decision.allowed)).toBe(true);
+    expect(t?.assignment?.decision).toMatchObject({ allowed: false, reason: expect.stringContaining("pm:direct") });
+    const x = await loadDocEdit(f.client, state, NEW_TEST);
+    expect(x?.status?.options.every((o) => !o.decision.allowed)).toBe(true);
   });
 });
 

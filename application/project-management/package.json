@@ -36,7 +36,6 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",

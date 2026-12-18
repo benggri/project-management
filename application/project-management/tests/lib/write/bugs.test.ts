@@ -122,7 +122,7 @@ describe("createBug", () => {
     expect(await createBug(f.client, state, { ...input, story: ghost })).toMatchObject({
       ok: false,
       code: "invalid",
-      message: "Story를 선택하세요",
+      message: expect.stringContaining("pm:direct"),
     });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });

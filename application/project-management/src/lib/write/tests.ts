@@ -10,7 +10,7 @@ import type { VcsClient } from "@/lib/vcs";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
-import { INVALID_REQUEST_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
+import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
 const NO_REQUIREMENT = "연결 요구사항을 1개 이상 고르세요";
 const NOT_READY = "준비(ready) 상태로 바꾼 뒤 기록하세요";
@@ -101,6 +101,7 @@ export async function recordTestRun(
 
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const parsed = parseDocument({ path: input.path, content: base.content });
   if (!parsed || !["ready", "passed", "failed"].includes(parsed.status ?? "")) return invalid(NOT_READY);
   const row = formatRunRow({ at: input.now ?? new Date(), login: state.viewer.login, passed: input.passed, memo: input.memo });

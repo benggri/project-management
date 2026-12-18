@@ -130,6 +130,21 @@ describe("recordTestRun", () => {
     expect((commits[0].args[2] as { message: string }).message).toBe("pm: TEST-001 실행 결과 기록(실패)");
   });
 
+  it("refuses when the test is missing on an outdated pm:direct branch", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.createBranch(s0.ref, "pm/old", head);
+    await f.client.commitFiles(s0.ref, "pm/old", { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] });
+    await f.client.createChangeRequest(s0.ref, { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    const NEW = "docs/test/TEST-009-new.md";
+    await f.client.commitFiles(s0.ref, "main", { message: "m", files: [{ path: NEW, content: testDoc("ready"), baseBlobSha: null }] });
+    const before = f.callsOf("commitFiles").length;
+    const r = await run(f, { path: NEW });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+  });
+
   it("records a pass without a bug link", async () => {
     const f = setup({ extra: { [TEST_1]: testDoc("failed") } });
     const r = await run(f, { passed: true, memo: "" });

@@ -19,7 +19,7 @@ import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, loadCandidatePool } from "./assignment";
 import { permissionContext, type RepoState } from "./context";
 import { commitOrPropose, directTarget, lockReason, readForWrite } from "./direct";
-import { INVALID_REQUEST_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
+import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
 export const MAX_BOARD_CHANGES = 50;
 export const TOO_MANY_CHANGES_MESSAGE = `한 번에 ${MAX_BOARD_CHANGES}건까지 저장할 수 있습니다`;
@@ -174,7 +174,7 @@ export async function saveBoard(
       const to = change.assignee.to;
       const problem = to === change.assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, to);
       if (problem) {
-        reject(change.path, problem, false);
+        reject(change.path, `${card.id}: ${problem}`, false);
         continue;
       }
     }
@@ -193,6 +193,10 @@ export async function saveBoard(
       stale.push({ path: change.path, message: missingMessage(change.path) });
       return;
     }
+    if (base.baseBlobSha === null) {
+      reject(change.path, `${card.id}: ${NOT_ON_DIRECT_BRANCH_MESSAGE}`, false);
+      return;
+    }
     const doc = parseDocument({ path: change.path, content: base.content });
     const current = {
       status: doc?.status ?? null,
@@ -208,6 +212,7 @@ export async function saveBoard(
     if (change.assignee) patch["x-pm-assignee"] = change.assignee.to ?? undefined;
     files.push({ path: change.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha });
   });
+  if (rejected.length > 0) return fail(invalid(rejected[0].message), stale, rejected);
   if (stale.length > 0) {
     const order = (path: string) => changes.findIndex((c) => c.path === path);
     stale.sort((a, b) => order(a.path) - order(b.path));

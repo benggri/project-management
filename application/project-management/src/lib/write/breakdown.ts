@@ -72,6 +72,7 @@ export async function createBreakdown(
   if (!d.allowed) return forbidden(d.reason);
   const requirements = [...new Set(input.requirements)];
   // 시작 FR/NFR은 해제할 수 없다(WORK §5.2). 폼을 조작해 빼면 거부한다.
+  if (requirements.length === 0) return invalid(NOT_APPROVED_MESSAGE);
   if (!requirements.includes(startPath)) return invalid(INVALID_REQUEST_MESSAGE);
   const reqDocs = requirements.map((p) => state.docs.find((doc) => doc.path === p));
   if (reqDocs.length === 0 || reqDocs.some((doc) => !doc || !isApprovedMerged(doc))) return invalid(NOT_APPROVED_MESSAGE);

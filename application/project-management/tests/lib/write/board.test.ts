@@ -34,6 +34,25 @@ const label = (s: string | null) => (s === null ? "상태 없음" : (LABELS[s] ?
 const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 const move = (path: string, from: string | null, to: string): BoardChange => ({ path, status: { from, to } });
 
+describe("saveBoard on an outdated pm:direct branch", () => {
+  it("refuses a card whose file is missing on the write branch instead of creating it", async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.createBranch(s0.ref, "pm/old", head);
+    await f.client.commitFiles(s0.ref, "pm/old", { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] });
+    await f.client.createChangeRequest(s0.ref, { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    const T3 = `${STORY}/task/TASK-003-c.md`;
+    await f.client.commitFiles(s0.ref, "main", { message: "m", files: [{ path: T3, content: task("todo"), baseBlobSha: null }] });
+    const state = (await f.state())!;
+    const before = f.callsOf("commitFiles").length;
+    const r = await saveBoard(f.client, state, [move(T3, "todo", "in-progress")], label);
+    expect(r.result).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    expect(r.rejected[0].message).toMatch(/^TASK-003: /);
+    expect(f.callsOf("commitFiles")).toHaveLength(before);
+  });
+});
+
 describe("saveBoard", () => {
   it("loadBoard builds cards and candidates", async () => {
     const f = setup();
@@ -94,7 +113,8 @@ describe("saveBoard", () => {
   it("rejects assignee outside candidates", async () => {
     const f = setup();
     const r = await saveBoard(f.client, (await f.state())!, [{ path: T2, assignee: { from: null, to: "bob" } }], label);
-    expect(r.result).toMatchObject({ ok: false, code: "invalid", message: "담당자를 후보에서 고르세요" });
+    expect(r.result).toMatchObject({ ok: false, code: "invalid", message: "TASK-002: 담당자를 후보에서 고르세요" });
+    expect(r.rejected).toEqual([{ path: T2, message: "TASK-002: 담당자를 후보에서 고르세요" }]);
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
   });
 

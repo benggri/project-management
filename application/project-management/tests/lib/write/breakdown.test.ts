@@ -125,6 +125,16 @@ describe("createBreakdown", () => {
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
   });
 
+  it("rejects an empty requirement list with the required message", async () => {
+    const f = setup();
+    expect(await createBreakdown(f.client, (await f.state())!, input({ requirements: [] }), FR)).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "승인된 요구사항에서만 분해할 수 있습니다",
+    });
+    expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
+  });
+
   it("rejects unapproved or in-review start", async () => {
     const draft = setup({ status: "in-review" });
     expect(await createBreakdown(draft.client, (await draft.state())!, input(), FR)).toMatchObject({
