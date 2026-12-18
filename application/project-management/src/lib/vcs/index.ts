@@ -1,4 +1,4 @@
-import { env } from "@/lib/env";
+import { authMode, env } from "@/lib/env";
 import { createGithubClient } from "./github/client";
 import { createGithubOAuth } from "./github/oauth";
 import type { OAuthProvider, TokenSet, VcsClient } from "./types";
@@ -12,6 +12,7 @@ export function getOAuthProvider(): OAuthProvider {
       return createGithubOAuth({
         clientId: e.githubClientId,
         clientSecret: e.githubClientSecret,
+        mode: authMode(),
       });
     default:
       throw new Error("Unsupported VCS_PROVIDER");

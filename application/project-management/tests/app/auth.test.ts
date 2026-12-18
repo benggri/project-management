@@ -1,12 +1,17 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../msw/server";
 
 const jar = new Map<string, string>();
+const maxAges: (number | undefined)[] = [];
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => void jar.set(name, value),
+    set: (name: string, value: string, opts?: { maxAge?: number }) => {
+      maxAges.push(opts?.maxAge);
+      jar.set(name, value);
+    },
     delete: (name: string) => void jar.delete(name),
   }),
 }));
@@ -32,7 +37,14 @@ beforeEach(() => {
   process.env.AUTH_SECRET = "x".repeat(32);
   process.env.APP_BASE_URL = BASE;
   delete process.env.VCS_PROVIDER;
+  delete process.env.GITHUB_APP_ID;
 });
+
+const appMode = () => {
+  process.env.GITHUB_APP_ID = "12345";
+  process.env.GITHUB_APP_PRIVATE_KEY = "pem";
+  process.env.GITHUB_APP_SLUG = "my-app";
+};
 
 const cb = (qs: string) => callback(new Request(`${BASE}/api/auth/callback/github?${qs}`));
 
@@ -103,6 +115,98 @@ describe("auth routes", () => {
     expect(loc.searchParams.get("redirect_uri")).toBe(`${BASE}/api/auth/callback/github`);
     const session = await getSession();
     expect(session.oauthState).toBe(loc.searchParams.get("state"));
+  });
+
+  it("login stores pkceVerifier in app mode", async () => {
+    appMode();
+    const res = await login();
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.searchParams.has("scope")).toBe(false);
+    const session = await getSession();
+    expect(session.pkceVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(loc.searchParams.get("code_challenge")).toBe(
+      createHash("sha256").update(session.pkceVerifier!).digest("base64url"),
+    );
+    expect(loc.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("login does not use PKCE in oauth mode", async () => {
+    const loc = new URL((await login()).headers.get("location")!);
+    expect(loc.searchParams.has("code_challenge")).toBe(false);
+    expect((await getSession()).pkceVerifier).toBeUndefined();
+  });
+
+  it("callback passes verifier, stores authMode app and tokens, clears verifier", async () => {
+    appMode();
+    await login();
+    const s0 = await getSession();
+    const state = s0.oauthState!;
+    const verifier = s0.pkceVerifier!;
+    let body: Record<string, string> = {};
+    server.use(
+      http.post("https://github.com/login/oauth/access_token", async ({ request }) => {
+        body = (await request.json()) as Record<string, string>;
+        return HttpResponse.json({
+          access_token: "ghu_a",
+          refresh_token: "ghr_a",
+          expires_in: 28800,
+          refresh_token_expires_in: 15811200,
+        });
+      }),
+      http.get("https://api.github.com/user", () =>
+        HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" }),
+      ),
+    );
+    const res = await cb(`state=${state}&code=c`);
+    expect(res.headers.get("location")).toBe(`${BASE}/repos`);
+    expect(body.code_verifier).toBe(verifier);
+    const session = await getSession();
+    expect(session.authMode).toBe("app");
+    expect(session.tokens?.accessToken).toBe("ghu_a");
+    expect(session.tokens?.refreshToken).toBe("ghr_a");
+    expect(session.tokens?.expiresAt).toBeGreaterThan(Date.now());
+    expect(session.tokens?.refreshExpiresAt).toBeGreaterThan(Date.now());
+    expect(session.pkceVerifier).toBeUndefined();
+    expect(session.oauthState).toBeUndefined();
+  });
+
+  it("callback in app mode sets cookie lifetime from refresh token expiry", async () => {
+    appMode();
+    await login();
+    const state = (await getSession()).oauthState!;
+    server.use(
+      http.post("https://github.com/login/oauth/access_token", () =>
+        HttpResponse.json({
+          access_token: "ghu_a",
+          refresh_token: "ghr_a",
+          expires_in: 28800,
+          refresh_token_expires_in: 1000,
+        }),
+      ),
+      http.get("https://api.github.com/user", () =>
+        HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" }),
+      ),
+    );
+    await cb(`state=${state}&code=c`);
+    expect(maxAges.at(-1)).toBeGreaterThan(900);
+    expect(maxAges.at(-1)).toBeLessThanOrEqual(940);
+  });
+
+  it("callback in oauth mode stores authMode oauth", async () => {
+    await login();
+    const state = (await getSession()).oauthState!;
+    server.use(
+      http.post("https://github.com/login/oauth/access_token", () =>
+        HttpResponse.json({ access_token: "tok" }),
+      ),
+      http.get("https://api.github.com/user", () =>
+        HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" }),
+      ),
+    );
+    await cb(`state=${state}&code=c`);
+    const session = await getSession();
+    expect(session.authMode).toBe("oauth");
+    expect(session.tokens).toEqual({ accessToken: "tok" });
   });
 
   it("callback rejects mismatched state without token exchange", async () => {

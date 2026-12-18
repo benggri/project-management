@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { env } from "@/lib/env";
-import { getSession } from "@/lib/session";
+import { authMode, env } from "@/lib/env";
+import { getSession, sessionOptions, sessionTtl } from "@/lib/session";
 import { createVcsClient, getOAuthProvider } from "@/lib/vcs";
 
 export async function GET(req: Request) {
@@ -14,6 +14,8 @@ export async function GET(req: Request) {
   const session = await getSession();
   const expected = session.oauthState;
   session.oauthState = undefined;
+  const codeVerifier = session.pkceVerifier;
+  session.pkceVerifier = undefined;
 
   if (!state || !expected || state !== expected) {
     await session.save();
@@ -28,9 +30,12 @@ export async function GET(req: Request) {
     const tokens = await getOAuthProvider().exchangeCode({
       code,
       redirectUri: `${appBaseUrl}/api/auth/callback/github`,
+      codeVerifier,
     });
     const viewer = await createVcsClient(tokens).getViewer();
+    session.updateConfig(sessionOptions(sessionTtl(tokens)));
     session.provider = "github";
+    session.authMode = authMode();
     session.tokens = tokens;
     session.login = viewer.login;
   } catch {

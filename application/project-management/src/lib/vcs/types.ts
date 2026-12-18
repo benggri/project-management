@@ -192,8 +192,10 @@ export interface VcsClient {
 
 export interface OAuthProvider {
   id: "github";
-  authorizeUrl(params: { state: string; redirectUri: string }): string;
-  exchangeCode(params: { code: string; redirectUri: string }): Promise<TokenSet>;
+  authorizeUrl(params: { state: string; redirectUri: string; codeChallenge?: string }): string;
+  exchangeCode(params: { code: string; redirectUri: string; codeVerifier?: string }): Promise<TokenSet>;
+  // 거부(error 필드, 400/401) → VcsAuthError. 네트워크·5xx·JSON 아님 → 일반 Error. OAuth 모드 → Error("refresh not supported")
+  refresh(refreshToken: string): Promise<TokenSet>;
 }
 
 // 401
