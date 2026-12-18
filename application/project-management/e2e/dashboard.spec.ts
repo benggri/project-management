@@ -215,6 +215,20 @@ test("15 모바일에서는 표 래퍼만 가로 스크롤된다", async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(page.getByRole("link", { name: "저장소", exact: true })).toBeVisible();
   await shot(page, "15-dashboard-mobile-320");
+  const trace = page.locator("#trace [role=grid], #trace table").first();
+  const sticky = await trace.locator("tbody tr").first().locator("td").first().evaluate((el) => getComputedStyle(el).position);
+  expect(sticky).toBe("static");
+});
+
+test("15b 태블릿(768px)에서 진행 단계 노드가 겹치지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await login(page);
+  await page.goto("/repos/acme/app");
+  const items = page.getByRole("list", { name: "진행 단계" }).getByRole("listitem");
+  await expect(items).toHaveCount(6);
+  const boxes = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right - 0.5);
+  await shot(page, "15-dashboard-tablet-768");
 });
 
 test("16 저장소 검색은 일치하는 저장소만 남긴다", async ({ page }) => {

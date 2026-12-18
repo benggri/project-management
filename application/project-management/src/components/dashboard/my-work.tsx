@@ -67,7 +67,7 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
 
 export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
   return (
-    <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-24 flex-col gap-3">
+    <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       <h2 id="my-work-heading" className="text-section font-semibold">
         내 할 일
       </h2>

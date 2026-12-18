@@ -86,7 +86,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
 export function RepoSidebar(props: Props) {
   return (
     <>
-      <div className="flex h-12 items-center px-4 md:hidden">
+      <div className="sticky top-12 z-10 flex h-12 items-center border-b bg-background px-4 md:hidden">
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" />}>
             <Menu aria-hidden="true" />

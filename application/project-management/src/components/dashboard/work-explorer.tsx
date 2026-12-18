@@ -121,7 +121,7 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     header: "Epic",
     enableSorting: false,
     accessorFn: (v) => v.epic,
-    cell: ({ row: { original: v } }) => v.epic ?? "-",
+    cell: ({ row: { original: v } }) => <span className="font-mono text-[13px] whitespace-nowrap">{v.epic ?? "-"}</span>,
   },
   {
     id: "story",
@@ -130,7 +130,7 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     header: "Story",
     enableSorting: false,
     accessorFn: (v) => v.story,
-    cell: ({ row: { original: v } }) => v.story ?? "-",
+    cell: ({ row: { original: v } }) => <span className="font-mono text-[13px] whitespace-nowrap">{v.story ?? "-"}</span>,
   },
   {
     id: "requirements",

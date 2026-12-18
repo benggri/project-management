@@ -40,10 +40,10 @@ export function DashboardSections({
       <SectionNav myWork={Boolean(myWork)} work={workCount} warnings={attention.warnings} members={memberCount} />
       {myWork}
       <TraceExplorer views={views} repoPath={repoPath} filter={filter} onFilterChange={setFilter} split={split} />
-      <section id="work" aria-labelledby="work-heading" className="flex scroll-mt-24 flex-col gap-3">
+      <section id="work" aria-labelledby="work-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
         {work}
       </section>
-      <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-24 flex-col gap-3">
+      <section id="charts" aria-labelledby="charts-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
         {charts}
       </section>
     </>

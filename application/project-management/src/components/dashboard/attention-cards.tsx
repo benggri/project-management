@@ -30,7 +30,7 @@ function AttentionCard({
     </>
   );
   const cls = cn(
-    "flex items-center gap-3 rounded-xl border bg-card p-4 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "flex items-center gap-3 rounded-xl border bg-card p-4 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
     value === 0 && "text-muted-foreground",
   );
   return href ? (

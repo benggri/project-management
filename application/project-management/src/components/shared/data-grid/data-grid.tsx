@@ -97,8 +97,8 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
       aria-sort={sortable ? (!sorted ? "none" : sorted === "asc" ? "ascending" : "descending") : undefined}
       className={cn(
         "group/head sticky top-0 h-9 bg-background text-xs font-medium text-muted-foreground",
-        pinned && "left-0",
-        isDragging ? "z-20 opacity-80" : pinned ? "z-20" : "z-10",
+        pinned && "sm:left-0",
+        isDragging ? "z-20 opacity-80" : pinned ? "z-10 sm:z-20" : "z-10",
       )}
     >
       <div className="flex items-center gap-1">
@@ -224,7 +224,7 @@ export function DataGrid<T extends RowData>({
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="max-h-[min(70vh,640px)] overflow-auto rounded-md border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="max-h-[min(70vh,640px)] overflow-auto rounded-md border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
       >
         <DndContext
           id={`grid-${gridId}`}
@@ -260,7 +260,7 @@ export function DataGrid<T extends RowData>({
                 return (
                   <TableRow key={row.id} aria-rowindex={item.index + 2} style={{ height: rowHeight }} className="group/row">
                     {row.getAllCells().map((cell, ci) => (
-                      <TableCell key={cell.id} className={cn("overflow-hidden py-2.5", ci === 0 && "sticky left-0 z-[1] bg-card group-hover/row:bg-[color-mix(in_oklab,var(--card),var(--muted)_50%)]")}>
+                      <TableCell key={cell.id} className={cn("overflow-hidden py-2.5", ci === 0 && "sm:sticky sm:left-0 sm:z-[1] bg-card group-hover/row:bg-[color-mix(in_oklab,var(--card),var(--muted)_50%)]")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}

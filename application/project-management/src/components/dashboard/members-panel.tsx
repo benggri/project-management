@@ -92,7 +92,7 @@ export function MembersPanel({
   const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} />;
   if (members === null) {
     return (
-      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-24 flex-col gap-3">
+      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
         {header}
         <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
       </section>
@@ -110,10 +110,16 @@ export function MembersPanel({
       .map(([l, n]) => `${l} ${n}`),
   ];
   return (
-    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-24 flex-col gap-3">
+    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       {header}
       <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p>
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        style={{
+          background:
+            "linear-gradient(to right, var(--background) 30%, transparent) left / 2rem 100% no-repeat local, linear-gradient(to left, var(--background) 30%, transparent) right / 2rem 100% no-repeat local, linear-gradient(to right, oklch(0 0 0 / 15%), transparent) left / 0.75rem 100% no-repeat scroll, linear-gradient(to left, oklch(0 0 0 / 15%), transparent) right / 0.75rem 100% no-repeat scroll",
+        }}
+      >
         <Table>
           <TableHeader>
             <TableRow>

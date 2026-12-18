@@ -139,7 +139,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
     accessorFn: (v) => v.req,
     cell: ({ row: { original: v } }) => (
       <div className="flex flex-col items-start gap-0.5">
-        <span>{v.req ?? "-"}</span>
+        <span className="font-mono text-[13px] whitespace-nowrap">{v.req ?? "-"}</span>
         {v.splitReq && split ? (
           split.allowed ? (
             <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(v.splitReq)}/split`} className="text-sm underline">
@@ -243,7 +243,7 @@ export function TraceExplorer({
   const reset = () => onFilterChange(EMPTY_FILTER);
 
   return (
-    <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-24 flex-col gap-3">
+    <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       <h2 id="trace-heading" className="text-section font-semibold">
         추적표
       </h2>
