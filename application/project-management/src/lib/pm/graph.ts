@@ -68,12 +68,16 @@ export function resolvedLinks(g: DocGraph, doc: ParsedDoc, field: string): strin
   });
 }
 
-const LINK_FIELDS: Record<string, string[]> = {
+export const LINK_FIELDS: Record<string, string[]> = {
   "functional-requirement": ["x-pm-requirement"],
   "non-functional-requirement": ["x-pm-requirement"],
-  task: ["x-pm-requirements"],
+  epic: ["x-pm-requirements"],
+  story: ["x-pm-requirements"],
+  "ops-task": ["x-pm-requirements"],
+  task: ["x-pm-requirements", "x-pm-tests"],
+  bug: ["x-pm-tests"],
   test: ["x-pm-requirements"],
-  release: ["x-pm-requirements"],
+  release: ["x-pm-requirements", "x-pm-tasks"],
 };
 
 export function buildGraph(docs: ParsedDoc[]): DocGraph {

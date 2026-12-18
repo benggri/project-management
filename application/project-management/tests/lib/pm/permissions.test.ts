@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Role } from "@/lib/pm/members";
 import { can } from "@/lib/pm/permissions";
 
 describe("can()", () => {
@@ -66,6 +67,19 @@ describe("can()", () => {
       reason: "다음 역할 중 하나가 필요합니다: owner, manager",
     });
     expect(can("members.edit", { roles: ["owner"], permission: "write", membersKnown: false })).toEqual({
+      allowed: false,
+      reason: "역할 파일이 필요합니다(골격 초기화)",
+    });
+  });
+  it("work actions", () => {
+    const ctx = (roles: Role[]) => ({ roles, permission: "write" as const, membersKnown: true });
+    expect(can("work.create", ctx(["manager"]))).toEqual({ allowed: true });
+    expect(can("work.assign", ctx(["developer"]))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(can("work.create", ctx(["owner"]))).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(can("work.status", ctx(["developer"]))).toEqual({ allowed: true });
+    expect(can("work.status", ctx(["qa"]))).toEqual({ allowed: true });
+    expect(can("work.status", ctx(["stakeholder"])).allowed).toBe(false);
+    expect(can("work.create", { roles: [], permission: "write", membersKnown: false })).toEqual({
       allowed: false,
       reason: "역할 파일이 필요합니다(골격 초기화)",
     });

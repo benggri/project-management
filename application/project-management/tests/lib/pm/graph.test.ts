@@ -120,4 +120,14 @@ describe("doc graph", () => {
     expect(row.releases.map((r) => r.tagExists)).toEqual([true, false]);
     expect(g.warnings.some((w) => w.message.includes("x-pm-repo"))).toBe(true);
   });
+
+  it("bug x-pm-tests broken link warns", () => {
+    const g = buildGraph(parse({ "docs/bug/BUG-001-x.md": "---\ntype: bug\nx-pm-tests: [/test/TEST-404.md]\n---\n" }));
+    expect(g.warnings).toEqual([{ path: "docs/bug/BUG-001-x.md", message: "끊어진 링크: /test/TEST-404.md" }]);
+  });
+
+  it("release x-pm-tasks broken link warns", () => {
+    const g = buildGraph(parse({ "docs/release/RELEASE-2026-12-01.md": "---\ntype: release\nx-pm-tasks: [/development/TASK-404.md]\n---\n" }));
+    expect(g.warnings).toEqual([{ path: "docs/release/RELEASE-2026-12-01.md", message: "끊어진 링크: /development/TASK-404.md" }]);
+  });
 });

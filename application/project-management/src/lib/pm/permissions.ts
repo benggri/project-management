@@ -11,7 +11,10 @@ export type WriteAction =
   | "requirement.decide"
   | "review.comment"
   | "skeleton.init"
-  | "members.edit";
+  | "members.edit"
+  | "work.create"
+  | "work.assign"
+  | "work.status";
 
 export interface PermissionContext {
   roles: Role[];
@@ -31,6 +34,9 @@ const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init">
   "requirement.split": ["manager"],
   "requirement.edit": ["manager"],
   "requirement.decide": ["owner"],
+  "work.create": ["manager"],
+  "work.assign": ["manager"],
+  "work.status": ["owner", "manager", "developer", "qa", "client", "business-unit"],
 };
 
 const NO_ROLE_REASON = "역할이 지정되지 않았습니다(members.md에 추가 필요)";

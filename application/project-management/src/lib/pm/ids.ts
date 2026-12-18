@@ -1,16 +1,19 @@
-export type IdKind = "REQ" | "FR" | "NFR";
+import { docIdFromPath } from "@/lib/pm/okf";
 
-const DIRS: Record<IdKind, string> = {
+export type IdKind = "REQ" | "FR" | "NFR" | "EPIC" | "STORY" | "TASK" | "OPS" | "BUG" | "TEST";
+type RequirementKind = "REQ" | "FR" | "NFR";
+
+const DIRS: Record<RequirementKind, string> = {
   REQ: "docs/requirements",
   FR: "docs/requirements/functional",
   NFR: "docs/requirements/non-functional",
 };
 
 export function nextDocId(kind: IdKind, paths: string[]): string {
-  const re = new RegExp(`^${kind}-(\\d+)`);
+  const re = new RegExp(`^${kind}-(\\d+)$`);
   let max = 0;
   for (const p of paths) {
-    const m = re.exec(p.split("/").pop() ?? "");
+    const m = re.exec(docIdFromPath(p) ?? "");
     if (m) max = Math.max(max, Number(m[1]));
   }
   return `${kind}-${String(max + 1).padStart(3, "0")}`;
@@ -25,7 +28,12 @@ export function slugify(title: string): string {
     .replace(/-+$/, "");
 }
 
-export function newDocPath(kind: IdKind, id: string, title: string): string {
+export function newDocPath(kind: RequirementKind, id: string, title: string): string {
   const slug = slugify(title);
   return `${DIRS[kind]}/${id}${slug ? `-${slug}` : ""}.md`;
+}
+
+// "docs/a/b.md" → "/a/b.md" (OKF 번들 루트 기준 링크)
+export function bundleLink(path: string): string {
+  return `/${path.replace(/^docs\//, "")}`;
 }
