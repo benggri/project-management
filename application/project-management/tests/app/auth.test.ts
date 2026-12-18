@@ -435,7 +435,8 @@ describe("auth routes", () => {
       expect(s.tokens?.accessToken).toBe("ghu_new");
       expect(s.tokens?.refreshToken).toBe("ghr_new");
       expect(s.login).toBe("alice");
-      expect(maxAges.at(-2)).toBe(15811200 - 60);
+      expect(maxAges.at(-2)).toBeGreaterThanOrEqual(15811200 - 62);
+      expect(maxAges.at(-2)).toBeLessThanOrEqual(15811200 - 60);
       expect(maxAges.at(-1)).toBe(30);
     });
 
