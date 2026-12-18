@@ -81,7 +81,11 @@ export function DocDetailView({
                 <span aria-hidden>▸</span>
               </span>
             ))}
-            <span>{docLabel(doc)}</span>
+            <span>
+              {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
+              {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
+              {!doc.id ? docLabel(doc) : null}
+            </span>
           </nav>
         ) : null}
         <h1 className="text-title font-semibold">

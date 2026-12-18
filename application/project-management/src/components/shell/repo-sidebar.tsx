@@ -52,7 +52,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
           새 요청
         </Link>
       ) : (
-        <div className="flex flex-col gap-0.5 px-3 py-2 text-sm text-muted-foreground">
+        <div className="flex min-h-9 flex-col justify-center gap-0.5 px-3 text-sm text-muted-foreground">
           <span aria-disabled="true" aria-describedby={`${reasonId}-create`}>
             새 요청
           </span>
@@ -66,7 +66,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
           새 RELEASE
         </Link>
       ) : (
-        <div className="flex flex-col gap-0.5 px-3 py-2 text-sm text-muted-foreground">
+        <div className="flex min-h-9 flex-col justify-center gap-0.5 px-3 text-sm text-muted-foreground">
           <span aria-disabled="true" aria-describedby={`${reasonId}-release`}>
             새 RELEASE
           </span>

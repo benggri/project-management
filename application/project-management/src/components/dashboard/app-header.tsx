@@ -12,7 +12,7 @@ export async function AppHeader() {
       <div className="flex min-w-0 items-center gap-x-3">
         <Link href="/repos" className="flex shrink-0 items-center gap-2 rounded-sm font-semibold break-keep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <LayoutDashboard aria-hidden="true" className="size-5" />
-          프로젝트 관리 대시보드
+          <span className="sr-only sm:not-sr-only">프로젝트 관리 대시보드</span>
         </Link>
         <HeaderBreadcrumb />
       </div>

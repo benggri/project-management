@@ -22,7 +22,7 @@ export function UnsplitReqs({
         {items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
             <span>
-              <span className="font-medium">{r.id}</span> {r.title}
+              <span className="font-mono text-[13px] font-medium tabular-nums">{r.id}</span> {r.title}
             </span>
             <DisabledReason decision={split}>
               {split.allowed ? (
