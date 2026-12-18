@@ -1,4 +1,5 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
+import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { resolveLink } from "@/lib/pm/okf";
 
 export const LIFECYCLE_TYPES: readonly string[] = [
@@ -49,11 +50,7 @@ export function resolveChain(byPath: Map<string, ParsedDoc>, doc: ParsedDoc): Ch
 
 const label = (d: ParsedDoc) => d.id ?? d.path;
 
-export function lifecycleWarnings(
-  docs: ParsedDoc[],
-  byPath: Map<string, ParsedDoc>,
-  linkFields: Record<string, string[]> = {},
-): { path: string; message: string }[] {
+export function lifecycleWarnings(docs: ParsedDoc[], byPath: Map<string, ParsedDoc>): { path: string; message: string }[] {
   const out: { path: string; message: string }[] = [];
   const reportedCycles = new Set<string>();
   const chains = new Map<string, Chain>();
@@ -69,12 +66,9 @@ export function lifecycleWarnings(
         out.push({ path: d.path, message: "superseded_by는 status: deprecated일 때만 쓰입니다" });
       }
       if (d.type === "release") continue;
-      for (const field of linkFields[d.type] ?? []) {
-        const v = d.fields[field];
-        const list = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v];
+      for (const field of LINK_FIELDS[d.type] ?? []) {
         const seen = new Set<string>();
-        for (const link of list) {
-          if (typeof link !== "string") continue;
+        for (const link of linkValues(d, field)) {
           const p = resolveLink(d.path, link);
           const target = p === null ? undefined : byPath.get(p);
           if (!target || !isRetired(target) || seen.has(target.path)) continue;
@@ -102,6 +96,7 @@ export function lifecycleWarnings(
         out.push({ path: d.path, message: `대체 순환: ${ring.map(label).join(" → ")}` });
       }
     } else if (problem === "too-long") {
+      // 문서마다 자기 체인을 따로 세므로 끝에서 MAX_CHAIN 단계 이내인 문서는 경고하지 않는다.
       out.push({ path: d.path, message: "대체 체인이 너무 깁니다" });
     } else if (problem === "type-mismatch") {
       const next = byPath.get(supersededByPath(steps.length ? steps[steps.length - 1] : d)!)!;

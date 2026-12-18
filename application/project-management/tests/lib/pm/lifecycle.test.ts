@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { buildGraph, currentLinks } from "@/lib/pm/graph";
-import { isRetired, resolveChain } from "@/lib/pm/lifecycle";
+import { isRetired, resolveChain, supersededByPath } from "@/lib/pm/lifecycle";
 
 const doc = (path: string, front: string): ParsedDoc => parseDocument({ path, content: `---\n${front}\n---\n# t\n` })!;
 const fr = (n: string, front = "") => doc(`docs/requirements/functional/FR-${n}-x.md`, `type: functional-requirement\n${front}`);
@@ -78,5 +78,16 @@ describe("lifecycle", () => {
     );
     const g = buildGraph([retired("001", "007"), fr("007"), fr("005", "status: deprecated"), task]);
     expect(currentLinks(g, task, "x-pm-requirements")).toEqual([fr("007").path]);
+  });
+
+  it("tail into a cycle warns once for the cycle", () => {
+    const docs = [retired("001", "002"), retired("002", "003"), retired("003", "002")];
+    expect(messages(docs)).toEqual(["대체 순환: FR-002 → FR-003 → FR-002"]);
+  });
+
+  it("non-string and external superseded_by give no path", () => {
+    expect(supersededByPath(fr("001", "status: deprecated\nsuperseded_by: [a, b]"))).toBeNull();
+    expect(supersededByPath(fr("001", "status: deprecated\nsuperseded_by: https://example.com/x.md"))).toBeNull();
+    expect(supersededByPath(retired("001", "002"))).toBe(fr("002").path);
   });
 });

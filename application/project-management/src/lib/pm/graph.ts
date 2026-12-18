@@ -1,7 +1,10 @@
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { resolveLink } from "@/lib/pm/okf";
 import { isRetired, lifecycleWarnings, resolveChain } from "@/lib/pm/lifecycle";
+import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { reviewBadge } from "@/lib/pm/review";
+
+export { LINK_FIELDS, linkValues };
 
 export interface DocGraph {
   docs: ParsedDoc[];
@@ -57,12 +60,6 @@ const isRequirement = (d: ParsedDoc) =>
   d.type === "functional-requirement" || d.type === "non-functional-requirement";
 export const isExternal = (link: string) => /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link) || link.startsWith("//");
 
-export function linkValues(doc: ParsedDoc, field: string): string[] {
-  const v = doc.fields[field];
-  const list = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v];
-  return list.filter((x): x is string => typeof x === "string");
-}
-
 // 그래프에 존재하는 링크 대상 경로만 반환한다.
 export function resolvedLinks(g: DocGraph, doc: ParsedDoc, field: string): string[] {
   return linkValues(doc, field).flatMap((link) => {
@@ -80,18 +77,6 @@ export function currentLinks(g: DocGraph, doc: ParsedDoc, field: string): string
   }
   return [...out];
 }
-
-export const LINK_FIELDS: Record<string, string[]> = {
-  "functional-requirement": ["x-pm-requirement"],
-  "non-functional-requirement": ["x-pm-requirement"],
-  epic: ["x-pm-requirements"],
-  story: ["x-pm-requirements"],
-  "ops-task": ["x-pm-requirements"],
-  task: ["x-pm-requirements", "x-pm-tests"],
-  bug: ["x-pm-tests"],
-  test: ["x-pm-requirements"],
-  release: ["x-pm-requirements", "x-pm-tasks"],
-};
 
 export function buildGraph(docs: ParsedDoc[]): DocGraph {
   const byPath = new Map(docs.map((d) => [d.path, d]));
@@ -124,7 +109,7 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
       if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: `끊어진 링크: ${link}` });
     }
   }
-  warnings.push(...lifecycleWarnings(docs, byPath, LINK_FIELDS));
+  warnings.push(...lifecycleWarnings(docs, byPath));
 
   const latestCache = new Map<string, ParsedDoc | null>();
   const latestOf = (path: string): ParsedDoc | null => {
