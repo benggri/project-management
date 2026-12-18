@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/pm/members";
-import { can } from "@/lib/pm/permissions";
+import { workEditDecision, can } from "@/lib/pm/permissions";
 
 describe("can()", () => {
   it("denies by role with message", () => {
@@ -86,5 +86,32 @@ describe("can()", () => {
       allowed: false,
       reason: "역할 파일이 필요합니다(골격 초기화)",
     });
+  });
+  it("test/bug/release actions and workEditDecision", () => {
+    const ctx = (roles: Role[], membersKnown = true) => ({ roles, permission: "write" as const, membersKnown });
+    for (const a of ["test.write", "bug.create"] as const) {
+      expect(can(a, ctx(["qa"]))).toEqual({ allowed: true });
+      expect(can(a, ctx(["manager"]))).toEqual({ allowed: true });
+      expect(can(a, ctx(["developer"]))).toEqual({ allowed: false, reason: "다음 역할 중 하나가 필요합니다: qa, manager" });
+    }
+    expect(can("release.write", ctx(["owner"]))).toEqual({ allowed: true });
+    expect(can("release.write", ctx(["qa"])).allowed).toBe(false);
+    for (const t of ["task", "epic", "story", "ops-task"]) {
+      expect(workEditDecision(ctx(["manager"]), t)).toEqual({ allowed: true });
+      expect(workEditDecision(ctx(["qa"]), t)).toEqual({ allowed: false, reason: "manager 역할이 필요합니다" });
+    }
+    expect(workEditDecision(ctx(["qa"]), "bug")).toEqual({ allowed: true });
+    expect(workEditDecision(ctx(["owner"]), "bug").allowed).toBe(false);
+    expect(workEditDecision(ctx(["owner"]), "release")).toEqual({ allowed: true });
+    expect(workEditDecision(ctx(["qa"]), "release")).toEqual({
+      allowed: false,
+      reason: "다음 역할 중 하나가 필요합니다: owner, manager",
+    });
+    expect(workEditDecision(ctx(["manager"]), "functional-requirement")).toEqual({
+      allowed: false,
+      reason: "이 문서는 여기서 수정할 수 없습니다",
+    });
+    expect(workEditDecision(ctx(["manager"], false), "task")).toEqual({ allowed: false, reason: "역할 파일이 필요합니다(골격 초기화)" });
+    expect(workEditDecision({ ...ctx(["manager"]), permission: "read" }, "task")).toEqual({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" });
   });
 });

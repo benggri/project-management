@@ -1,5 +1,6 @@
 import {
   Ban,
+  CalendarClock,
   CircleCheck,
   CircleDashed,
   CircleHelp,
@@ -13,6 +14,7 @@ import {
   Loader,
   PackageCheck,
   Pencil,
+  Rocket,
   Tag,
   UserCog,
   type LucideIcon,
@@ -70,6 +72,8 @@ export const STATUS_LABEL: Record<string, StatusLabel> = {
   ready: { label: "준비", tone: "warning", icon: PackageCheck },
   passed: { label: "통과", tone: "success", icon: CircleCheck },
   failed: { label: "실패", tone: "danger", icon: CircleX },
+  planned: { label: "계획", tone: "info", icon: CalendarClock },
+  released: { label: "배포됨", tone: "success", icon: Rocket },
   none: { label: "상태 없음", tone: "neutral", icon: CircleHelp },
 };
 

@@ -14,7 +14,11 @@ export type WriteAction =
   | "members.edit"
   | "work.create"
   | "work.assign"
-  | "work.status";
+  | "work.status"
+  | "test.write"
+  | "bug.create"
+  | "release.write"
+  | "work.edit";
 
 export interface PermissionContext {
   roles: Role[];
@@ -25,7 +29,7 @@ export interface PermissionContext {
 
 export type Decision = { allowed: true } | { allowed: false; reason: string };
 
-const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init">, Role[]> = {
+const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init" | "work.edit">, Role[]> = {
   "members.edit": ["owner", "manager"],
   "request.create": ["client", "business-unit", "owner", "manager", "developer", "qa"],
   "request.edit": ["client", "business-unit", "owner", "manager"],
@@ -37,11 +41,29 @@ const ROLES_FOR: Record<Exclude<WriteAction, "review.comment" | "skeleton.init">
   "work.create": ["manager"],
   "work.assign": ["manager"],
   "work.status": ["owner", "manager", "developer", "qa", "client", "business-unit"],
+  "test.write": ["qa", "manager"],
+  "bug.create": ["qa", "manager"],
+  "release.write": ["owner", "manager"],
 };
 
 const NO_ROLE_REASON = "역할이 지정되지 않았습니다(members.md에 추가 필요)";
 
-export function can(action: WriteAction, ctx: PermissionContext): Decision {
+const WORK_EDIT_ROLES: Record<string, Role[]> = {
+  epic: ["manager"],
+  story: ["manager"],
+  task: ["manager"],
+  "ops-task": ["manager"],
+  test: ["qa", "manager"],
+  bug: ["qa", "manager"],
+  release: ["owner", "manager"],
+};
+
+export function workEditDecision(ctx: PermissionContext, type: string): Decision {
+  if (!Object.hasOwn(WORK_EDIT_ROLES, type)) return { allowed: false, reason: "이 문서는 여기서 수정할 수 없습니다" };
+  return can("work.edit", ctx, WORK_EDIT_ROLES[type]);
+}
+
+export function can(action: WriteAction, ctx: PermissionContext, editRoles?: Role[]): Decision {
   if (action === "skeleton.init") {
     return atLeast(ctx.permission, "write") ? { allowed: true } : { allowed: false, reason: "저장소 쓰기 권한이 없습니다" };
   }
@@ -61,7 +83,7 @@ export function can(action: WriteAction, ctx: PermissionContext): Decision {
   }
   if (action === "request.edit" && ctx.isAuthor) return { allowed: true };
   if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
-  const needed = ROLES_FOR[action];
+  const needed = action === "work.edit" ? (editRoles ?? []) : ROLES_FOR[action];
   if (ctx.roles.some((r) => needed.includes(r))) return { allowed: true };
   return {
     allowed: false,
