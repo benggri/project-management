@@ -25,6 +25,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
       active && "bg-muted font-medium",
     );
   const current = (href: string) => (pathname === href ? ("page" as const) : undefined);
+  const board = `${base}/board`;
   const reviews = `${base}/reviews`;
   const inReviews = pathname === reviews || pathname.startsWith(`${reviews}/`);
   const create = `${base}/requests/new`;
@@ -32,6 +33,9 @@ function SidebarNav({ owner, repo, reviewCount, canCreate }: Props) {
     <nav aria-label="저장소 메뉴" className="flex flex-col gap-1">
       <Link href={base} aria-current={current(base)} className={item(pathname === base)}>
         대시보드
+      </Link>
+      <Link href={board} aria-current={current(board)} className={item(pathname === board)}>
+        작업 보드
       </Link>
       <Link
         href={reviews}

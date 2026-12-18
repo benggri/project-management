@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { expect, loginAs, mockControl, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
@@ -161,4 +162,190 @@ test("read-only viewer sees no breakdown action", async ({ page }) => {
   await page.goto(FR_001);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("FR-001");
   await expect(page.getByText("분해", { exact: true })).toHaveCount(0);
+});
+
+const BOARD = "/repos/acme/work/board";
+const TASK_DIR = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao/task";
+
+const cardName = (id: string) => new RegExp(`^${id} .+, .+, 담당 `);
+const card = (page: Page, id: string) => page.getByRole("button", { name: cardName(id) });
+const column = (page: Page, label: string) => page.getByRole("list", { name: new RegExp(`^${label} \\d+건$`) });
+const center = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+async function startDrag(page: Page, id: string, to: string) {
+  const from = await center(card(page, id));
+  const target = await center(column(page, to));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 12, from.y + 12, { steps: 3 });
+  await page.mouse.move(target.x, target.y, { steps: 12 });
+}
+
+async function drag(page: Page, id: string, to: string) {
+  await startDrag(page, id, to);
+  await page.mouse.up();
+}
+
+async function openBoard(page: Page, who: Parameters<typeof loginAs>[1]) {
+  await loginAs(page, who);
+  await page.goto("/repos/acme/work");
+  await page.getByRole("navigation", { name: "저장소 메뉴" }).getByRole("link", { name: "작업 보드" }).click();
+  await page.waitForURL("**/board");
+  await expect(page.getByRole("heading", { level: 1, name: "작업 보드" })).toBeVisible();
+}
+
+test("developer moves own task to testing and saves", async ({ page }) => {
+  await openBoard(page, "dave");
+  await expect(page.getByRole("combobox", { name: "담당자" })).toHaveValue("me");
+  await expect(card(page, "TASK-004")).toHaveCount(0);
+  await drag(page, "TASK-001", "진행 중");
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await expect(column(page, "진행 중").getByText("저장 전")).toBeVisible();
+  await shot(page, "50-board-developer");
+  await drag(page, "TASK-002", "테스트 중");
+  await expect(page.getByText("변경 대기 2건")).toBeVisible();
+  await shot(page, "51-board-pending");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "저장소에 반영했습니다" })).toBeVisible();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+  await expect(column(page, "테스트 중").getByRole("button", { name: cardName("TASK-002") })).toBeVisible();
+  await page.goto(TASK_001);
+  await expect(page.getByRole("row", { name: /x-pm-status/ })).toContainText("in-progress");
+});
+
+test("developer cannot drop on done", async ({ page }) => {
+  await openBoard(page, "dave");
+  await startDrag(page, "TASK-003", "완료");
+  await expect(page.getByText("완료(done) 전환은 qa만 할 수 있습니다")).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+  await expect(column(page, "테스트 중").getByRole("button", { name: cardName("TASK-003") })).toBeVisible();
+});
+
+test("unassigned task is not movable by developer", async ({ page }) => {
+  await openBoard(page, "dave");
+  await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "전체" });
+  await expect(card(page, "TASK-004")).toBeVisible();
+  await page.getByRole("button", { name: "TASK-004 메뉴" }).click();
+  await page.getByRole("menuitem", { name: "상태 바꾸기" }).click();
+  const item = page.getByRole("menuitem", { name: /^진행 중/ });
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(item).toContainText("담당자가 없는 항목은 manager만 바꿀 수 있습니다");
+});
+
+test("keyboard moves card and cancel discards", async ({ page }) => {
+  await openBoard(page, "dave");
+  await card(page, "TASK-001").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("TASK-001 → 진행 중. 저장 전입니다.")).toBeAttached();
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await expect(column(page, "진행 중").getByRole("button", { name: cardName("TASK-001") })).toBeFocused();
+  await page.getByRole("button", { name: "취소" }).click();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+  await expect(column(page, "할 일").getByRole("button", { name: cardName("TASK-001") })).toBeVisible();
+});
+
+test("keyboard explains why a move is refused", async ({ page }) => {
+  await openBoard(page, "dave");
+  await card(page, "TASK-003").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("TASK-003: 완료(done) 전환은 qa만 할 수 있습니다")).toBeAttached();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+});
+
+test("qa finishes testing task", async ({ page }) => {
+  await openBoard(page, "frank");
+  await drag(page, "TASK-003", "완료");
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "저장소에 반영했습니다" })).toBeVisible();
+  await expect(column(page, "완료").getByRole("button", { name: cardName("TASK-003") })).toBeVisible();
+  await shot(page, "52-board-qa");
+});
+
+test("manager reassigns and moves unassigned task", async ({ page }) => {
+  await openBoard(page, "bob");
+  await page.getByRole("button", { name: "TASK-004 메뉴" }).click();
+  await page.getByRole("menuitem", { name: "담당자 바꾸기" }).click();
+  await page.getByRole("menuitem", { name: "dave" }).click();
+  await page.getByRole("button", { name: "TASK-004 메뉴" }).click();
+  await page.getByRole("menuitem", { name: "상태 바꾸기" }).click();
+  await page.getByRole("menuitem", { name: /^진행 중/ }).click();
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await expect(card(page, "TASK-004")).toHaveAccessibleName(/진행 중, 담당 dave/);
+
+  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "OPS" });
+  await expect(page).toHaveURL(/type=ops-task/);
+  await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "전체" });
+  await drag(page, "OPS-001", "완료");
+  await expect(page.getByText("변경 대기 2건")).toBeVisible();
+  await shot(page, "53-board-assign");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "저장소에 반영했습니다" })).toBeVisible();
+  await expect(column(page, "완료").getByRole("button", { name: cardName("OPS-001") })).toBeVisible();
+
+  await page.goto(`${BASE}/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-004-logout.md`);
+  await expect(page.getByRole("row", { name: /x-pm-assignee/ })).toContainText("dave");
+  await expect(page.getByRole("row", { name: /x-pm-status/ })).toContainText("in-progress");
+});
+
+test("protected branch saves go to one direct PR", async ({ page }) => {
+  await mockControl("protect-branch", { repo: "acme/work" });
+  await openBoard(page, "dave");
+  await drag(page, "TASK-001", "진행 중");
+  await page.getByRole("button", { name: "저장" }).click();
+  const status = page.getByRole("status").filter({ hasText: "브랜치 보호로 PR 경유 중" });
+  await expect(status).toBeVisible();
+  await expect(status.getByRole("link", { name: /PR/ })).toBeVisible();
+  await expect(card(page, "TASK-001").locator("xpath=ancestor::*[@role='listitem']").getByRole("link", { name: /변경 검토 중/ })).toBeVisible();
+
+  await page.goto("/repos/acme/work");
+  await expect(page.getByRole("status").filter({ hasText: "병합 대기 1건" })).toBeVisible();
+
+  await page.goto(BOARD);
+  await drag(page, "TASK-002", "테스트 중");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /브랜치 보호로 PR #\d+에 이어서 반영했습니다/ })).toBeVisible();
+  await shot(page, "54-board-protected");
+  await page.goto("/repos/acme/work");
+  await expect(page.getByRole("status").filter({ hasText: "병합 대기 1건" })).toBeVisible();
+});
+
+test("conflict drops only the moved card", async ({ page }) => {
+  await openBoard(page, "dave");
+  await drag(page, "TASK-001", "진행 중");
+  await drag(page, "TASK-002", "테스트 중");
+  await expect(page.getByText("변경 대기 2건")).toBeVisible();
+  await mockControl("set-field", {
+    repo: "acme/work",
+    path: `${TASK_DIR}/TASK-002-oauth-api.md`,
+    field: "x-pm-status",
+    value: "review",
+  });
+  await page.getByRole("button", { name: "저장" }).click();
+  const notice = page.getByRole("status").filter({ hasText: "다른 사람이 먼저 바꿨습니다: TASK-002 진행 중 → 리뷰" });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await expect(notice.getByText("TASK-002")).toHaveCount(1);
+  await expect(column(page, "리뷰").getByRole("button", { name: cardName("TASK-002") })).toBeVisible();
+  await shot(page, "55-board-conflict");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "저장소에 반영했습니다" })).toBeVisible();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+});
+
+test("read-only viewer sees reason", async ({ page }) => {
+  await openBoard(page, "erin");
+  await expect(page.locator("form").getByText("저장소 쓰기 권한이 없습니다")).toBeVisible();
+  await expect(page.getByRole("button", { name: "저장" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "TASK-001 메뉴" })).toHaveCount(0);
+  await shot(page, "56-board-readonly");
+});
+
+test("unknown status column", async ({ page }) => {
+  await openBoard(page, "bob");
+  await expect(column(page, "상태 없음").getByRole("button", { name: cardName("TASK-005") })).toBeVisible();
 });

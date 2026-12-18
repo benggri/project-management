@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPending, buildBoardCards, describeChange, reapplyPending, type BoardChange } from "@/lib/pm/board";
+import { applyPending, buildBoardCards, describeChange, nextAllowedColumn, reapplyPending, type BoardChange } from "@/lib/pm/board";
 import { buildGraph } from "@/lib/pm/graph";
 import { parseDocument } from "@/lib/pm/okf";
 
@@ -66,5 +66,22 @@ describe("board domain", () => {
     const [t1] = buildBoardCards(graph(), opts).filter((c) => c.id === "TASK-001");
     expect(describeChange({ path: T1, status: { from: "in-progress", to: "testing" } }, t1)).toBe("- TASK-001: in-progress → testing");
     expect(describeChange({ path: T1, assignee: { from: "dave", to: null } }, t1)).toBe("- TASK-001: 담당 dave → 없음");
+  });
+});
+
+describe("nextAllowedColumn", () => {
+  const columns = [null, "todo", "in-progress", "review", "testing", "done"];
+  const card = { ...buildBoardCards(graph(), opts).find((c) => c.id === "TASK-001")!, status: "in-progress" };
+  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const } : { allowed: false as const, reason: "x" });
+
+  it("skips disallowed columns", () => {
+    expect(nextAllowedColumn(columns, card, 1, allow(["testing", "done"]))).toBe("testing");
+    expect(nextAllowedColumn(columns, card, -1, allow(["todo"]))).toBe("todo");
+  });
+
+  it("returns null at edge", () => {
+    expect(nextAllowedColumn(columns, card, 1, allow([]))).toBeNull();
+    expect(nextAllowedColumn(columns, { ...card, status: "todo" }, -1, allow(["todo"]))).toBeNull();
+    expect(nextAllowedColumn(columns, { ...card, status: "done" }, 1, allow(["todo"]))).toBeNull();
   });
 });

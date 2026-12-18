@@ -1,6 +1,7 @@
 import { compareIds } from "@/lib/pm/compare";
 import type { DocGraph } from "@/lib/pm/graph";
 import { STATUSES, docIdFromPath, type ParsedDoc } from "@/lib/pm/okf";
+import type { Decision } from "@/lib/pm/permissions";
 import { BOARD_TYPES, type BoardType } from "@/lib/pm/transitions";
 
 export interface BoardCard {
@@ -118,4 +119,18 @@ export function describeChange(c: BoardChange, card: BoardCard): string {
   if (c.status) parts.push(`${c.status.from ?? "없음"} → ${c.status.to}`);
   if (c.assignee) parts.push(`담당 ${c.assignee.from ?? "없음"} → ${c.assignee.to ?? "없음"}`);
   return `- ${card.id}: ${parts.join(", ")}`;
+}
+
+// 방향으로 가장 가까운, 놓을 수 있는 열. 상태 없음(null) 열은 목적지가 될 수 없다.
+export function nextAllowedColumn(
+  columns: (string | null)[],
+  card: BoardCard,
+  dir: -1 | 1,
+  allowed: (to: string) => Decision,
+): string | null {
+  for (let i = columns.indexOf(card.status) + dir; i >= 0 && i < columns.length; i += dir) {
+    const to = columns[i];
+    if (to !== null && allowed(to).allowed) return to;
+  }
+  return null;
 }

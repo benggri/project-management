@@ -1,0 +1,33 @@
+"use server";
+
+import { statusLabel } from "@/components/dashboard/status-labels";
+import type { BoardChange } from "@/lib/pm/board";
+import { saveBoard, type BoardSaveResult } from "@/lib/write/board";
+import { loadRepoState } from "@/lib/write/context";
+import { INVALID_REQUEST_MESSAGE, invalid } from "@/lib/write/result";
+import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
+import { withVcs } from "@/lib/with-vcs";
+
+const rejectedAs = (message: string): BoardSaveResult => ({ result: invalid(message), stale: [], rejected: [] });
+
+export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormData): Promise<BoardSaveResult> {
+  const text = (key: string) => {
+    const v = form.get(key);
+    return typeof v === "string" ? v : "";
+  };
+  let changes: unknown;
+  try {
+    changes = JSON.parse(text("changes"));
+  } catch {
+    return rejectedAs(INVALID_REQUEST_MESSAGE);
+  }
+  if (!Array.isArray(changes)) return rejectedAs(INVALID_REQUEST_MESSAGE);
+
+  return withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    if (!state) return rejectedAs("저장소를 찾을 수 없습니다");
+    const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? "상태 없음");
+    if (wroteSomething(out.result)) revalidateRepoLayout();
+    return out;
+  });
+}
