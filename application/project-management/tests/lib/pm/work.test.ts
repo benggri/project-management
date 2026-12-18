@@ -108,3 +108,32 @@ describe("work comparators", () => {
     expect([...sorted].sort(compareWorkType)).toEqual(["epic", "story", "task", "ops-task", "bug"]);
   });
 });
+
+describe("retired work items", () => {
+  const FR7 = "/requirements/functional/FR-007-new.md";
+  const lf: Record<string, string> = {
+    [`${STORY}/story.md`]: "---\ntype: story\n---\n# 카카오\n",
+    "docs/requirements/functional/FR-001-a.md": `---\ntype: functional-requirement\nstatus: deprecated\nsuperseded_by: ${FR7}\n---\n`,
+    "docs/requirements/functional/FR-007-new.md": "---\ntype: functional-requirement\n---\n",
+    [`${STORY}/task/TASK-001-a.md`]: `---\ntype: task\nx-pm-status: done\nx-pm-requirements: [${FR}, ${FR7}]\n---\n`,
+    [`${STORY}/task/TASK-002-b.md`]: "---\ntype: task\nx-pm-status: todo\nstatus: deprecated\nsuperseded_by: /x/TASK-001-a.md\n---\n",
+    [`${STORY}/task/TASK-003-c.md`]: "---\ntype: task\nx-pm-status: todo\nstatus: deprecated\n---\n",
+  };
+  const g = buildGraph(Object.entries(lf).map(([path, content]) => parseDocument({ path, content })!));
+  const all = buildWorkItems(g);
+
+  it("marks retired items and counts links via the latest doc", () => {
+    expect(all.find((i) => i.id === "TASK-001")).toMatchObject({ retired: null, requirementCount: 1 });
+    expect(all.find((i) => i.id === "TASK-002")!.retired).toBe("retired");
+    expect(all.find((i) => i.id === "TASK-003")!.retired).toBe("retired");
+  });
+
+  it("rolledUpStatus ignores retired task", () => {
+    expect(all.find((i) => i.id === "STORY-001")!.status).toBe("done");
+  });
+
+  it("filterWork hides retired unless includeRetired", () => {
+    expect(filterWork(all, EMPTY_WORK_FILTER).map((i) => i.id)).not.toContain("TASK-003");
+    expect(filterWork(all, { ...EMPTY_WORK_FILTER, includeRetired: true }).map((i) => i.id)).toContain("TASK-003");
+  });
+});

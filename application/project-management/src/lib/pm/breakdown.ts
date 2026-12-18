@@ -1,4 +1,5 @@
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import { isRetired } from "@/lib/pm/lifecycle";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
@@ -9,7 +10,7 @@ export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 �
 
 export const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
 // 열린 PR에만 있거나 열린 PR이 바꾸는 문서(review 겹침)는 병합된 것이 아니다.
-export const isApprovedMerged = (d: ParsedDoc) => isRequirement(d) && d.status === "approved" && !d.review;
+export const isApprovedMerged = (d: ParsedDoc) => isRequirement(d) && d.status === "approved" && !d.review && !isRetired(d);
 
 export function breakdownDecision(ctx: PermissionContext, doc: ParsedDoc): Decision {
   const decision = can("work.create", ctx);

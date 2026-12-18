@@ -1,3 +1,4 @@
+import { isRetired } from "@/lib/pm/lifecycle";
 import type { ParsedDoc } from "@/lib/pm/okf";
 
 export interface Count {
@@ -27,7 +28,8 @@ function tally(docs: ParsedDoc[], known: readonly string[]): Count[] {
   return Object.entries(counts).map(([key, count]) => ({ key, count }));
 }
 
-export function buildChartData(docs: ParsedDoc[]): ChartData {
+export function buildChartData(all: ParsedDoc[]): ChartData {
+  const docs = all.filter((d) => !isRetired(d));
   const tasks = docs.filter((d) => d.type === "task");
   const layerOf = (d: ParsedDoc) => {
     const v = d.fields["x-pm-layer"];

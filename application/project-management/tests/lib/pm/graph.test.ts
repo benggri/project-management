@@ -131,3 +131,61 @@ describe("doc graph", () => {
     expect(g.warnings).toEqual([{ path: "docs/release/RELEASE-2026-12-01.md", message: "끊어진 링크: /development/TASK-404.md" }]);
   });
 });
+
+describe("retired docs in aggregates", () => {
+  const FR7 = "/requirements/functional/FR-007-new.md";
+  const OLD = "---\ntype: functional-requirement\nx-pm-status: approved\nstatus: deprecated\nsuperseded_by: " + FR7 + "\n---\n";
+  const lifecycle: Record<string, string> = {
+    "docs/requirements/functional/FR-001-social-login.md": OLD,
+    "docs/requirements/functional/FR-007-new.md": "---\ntype: functional-requirement\nx-pm-status: approved\n---\n",
+    "docs/dev/TASK-001-a.md": `---\ntype: task\nx-pm-status: done\nx-pm-requirements: [${FR}, ${FR7}]\n---\n`,
+    "docs/dev/TASK-002-b.md": `---\ntype: task\nx-pm-status: todo\nstatus: deprecated\nx-pm-requirements: [${FR7}]\n---\n`,
+    "docs/test/TEST-001-a.md": `---\ntype: test\nx-pm-status: failed\nstatus: deprecated\nx-pm-requirements: [${FR7}]\n---\n`,
+    "docs/test/TEST-002-b.md": `---\ntype: test\nx-pm-status: passed\nx-pm-requirements: [${FR}]\n---\n`,
+  };
+  const rows = () => buildTraceRows(buildGraph(parse(lifecycle)), {}, "o/r");
+  const rowOf = (id: string) => rows().find((r) => r.requirement.id === id)!;
+
+  it("trace counts a task linking old and new once", () => {
+    expect(rowOf("FR-007").tasks).toEqual({ total: 1, done: 1 });
+  });
+
+  it("trace moves counts to latest and marks old row retired", () => {
+    const old = rowOf("FR-001");
+    expect(old).toMatchObject({ retired: true, tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 } });
+    expect(old.latest?.id).toBe("FR-007");
+    expect(rowOf("FR-007")).toMatchObject({ retired: false, tests: { total: 1, passed: 1, failed: 0 } });
+  });
+
+  it("retired task and test are not counted", () => {
+    const r = rowOf("FR-007");
+    expect(r.tasks.total).toBe(1);
+    expect(r.tests.failed).toBe(0);
+  });
+
+  it("summarize skips retired docs", () => {
+    const s = summarize(buildGraph(parse(lifecycle)));
+    expect(s).toMatchObject({ fr: 1, approved: 1, tasks: 1, testsTotal: 1, testsPassed: 1 });
+  });
+
+  it("unsplitReqs skips retired REQ and treats FR linking superseded REQ as split of latest", () => {
+    const REQ_NEW = "/requirements/REQ-002-new.md";
+    const g = buildGraph(
+      parse({
+        "docs/requirements/REQ-001-old.md": `---\ntype: requirement\nx-pm-status: accepted\nstatus: deprecated\nsuperseded_by: ${REQ_NEW}\n---\n`,
+        "docs/requirements/REQ-002-new.md": "---\ntype: requirement\ntitle: 새\nx-pm-status: accepted\n---\n",
+        "docs/requirements/REQ-003-gone.md": "---\ntype: requirement\nx-pm-status: accepted\nstatus: deprecated\n---\n",
+        "docs/requirements/functional/FR-001-a.md":
+          "---\ntype: functional-requirement\nx-pm-requirement: /requirements/REQ-001-old.md\n---\n",
+      }),
+    );
+    expect(unsplitReqs(g)).toEqual([]);
+    const g2 = buildGraph(
+      parse({
+        "docs/requirements/REQ-001-old.md": `---\ntype: requirement\nx-pm-status: accepted\nstatus: deprecated\nsuperseded_by: ${REQ_NEW}\n---\n`,
+        "docs/requirements/REQ-002-new.md": "---\ntype: requirement\ntitle: 새\nx-pm-status: accepted\n---\n",
+      }),
+    );
+    expect(unsplitReqs(g2).map((r) => r.id)).toEqual(["REQ-002"]);
+  });
+});

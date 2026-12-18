@@ -4,16 +4,16 @@ import { splitRequirement } from "@/lib/write/split";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const REQ_PATH = "docs/requirements/REQ-001-login.md";
-const req = (status: string) =>
-  `---\ntype: requirement\ntitle: 로그인\nx-pm-status: ${status}\nx-pm-author: alice\nx-pm-issue: https://github.com/o/r/issues/9\n---\n\n로그인 요구\n`;
+const req = (status: string, retired = false) =>
+  `---\ntype: requirement\ntitle: 로그인\nx-pm-status: ${status}${retired ? "\nstatus: deprecated" : ""}\nx-pm-author: alice\nx-pm-issue: https://github.com/o/r/issues/9\n---\n\n로그인 요구\n`;
 const FR1 = "---\ntype: functional-requirement\ntitle: 기존\nx-pm-status: approved\n---\n\n본문\n";
 const NFR1 = "---\ntype: non-functional-requirement\ntitle: 기존\nx-pm-status: approved\n---\n\n본문\n";
 
-const setup = (status = "accepted", roles = ["manager"]) =>
+const setup = (status = "accepted", roles = ["manager"], retired = false) =>
   createFakeVcs({
     files: {
       "docs/members.md": membersFile({ kim: roles }),
-      [REQ_PATH]: req(status),
+      [REQ_PATH]: req(status, retired),
       "docs/requirements/functional/FR-001-a.md": FR1,
       "docs/requirements/non-functional/NFR-001-a.md": NFR1,
     },
@@ -137,5 +137,14 @@ describe("splitRequirement", () => {
     await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
     expect(f.file("main", REQ_PATH)).toBe(req("accepted"));
     for (const pr of f.prs.values()) expect(f.file(pr.headBranch, REQ_PATH)).toBe(req("accepted"));
+  });
+});
+
+describe("retired requirement", () => {
+  it("rejects splitting a retired REQ", async () => {
+    const f = setup("accepted", ["manager"], true);
+    const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
+    expect(out.error).toMatchObject({ ok: false, code: "invalid", message: "원본 요구사항을 찾을 수 없습니다" });
+    expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

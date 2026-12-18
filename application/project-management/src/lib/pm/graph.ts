@@ -40,6 +40,9 @@ export interface TraceRow {
   tasks: { total: number; done: number };
   tests: { total: number; passed: number; failed: number };
   releases: { id: string; tag: string | null; tagExists: boolean | null }[];
+  retired: boolean;
+  // 폐기됐고 최신 문서가 있을 때만 채운다.
+  latest?: ParsedDoc | null;
 }
 
 export interface Summary {
@@ -148,7 +151,8 @@ export function buildTraceRows(
   const linkedTo = new Map<string, ParsedDoc[]>();
   for (const d of g.docs) {
     if (d.type !== "task" && d.type !== "test" && d.type !== "release") continue;
-    for (const p of new Set(resolvedLinks(g, d, "x-pm-requirements"))) {
+    if (isRetired(d)) continue;
+    for (const p of currentLinks(g, d, "x-pm-requirements")) {
       linkedTo.set(p, [...(linkedTo.get(p) ?? []), d]);
     }
   }
@@ -157,7 +161,8 @@ export function buildTraceRows(
     const linked = linkedTo.get(requirement.path) ?? [];
     const tasks = linked.filter((d) => d.type === "task");
     const tests = linked.filter((d) => d.type === "test");
-    const reqPath = resolvedLinks(g, requirement, "x-pm-requirement")[0];
+    const reqPath = currentLinks(g, requirement, "x-pm-requirement")[0];
+    const retired = isRetired(requirement);
     return {
       requirement,
       req: reqPath ? (g.byPath.get(reqPath) ?? null) : null,
@@ -178,6 +183,8 @@ export function buildTraceRows(
             tagExists: tag === null ? null : (tagExists[tagKey(repo, tag)] ?? null),
           };
         }),
+      retired,
+      ...(retired ? { latest: g.latestOf(requirement.path) } : {}),
     };
   });
 }
@@ -186,19 +193,20 @@ export function buildTraceRows(
 export function unsplitReqs(g: DocGraph): { id: string; title: string; path: string }[] {
   const split = new Set<string>();
   for (const d of g.docs) {
-    if (!isRequirement(d)) continue;
-    for (const p of resolvedLinks(g, d, "x-pm-requirement")) split.add(p);
+    if (!isRequirement(d) || isRetired(d)) continue;
+    for (const p of currentLinks(g, d, "x-pm-requirement")) split.add(p);
   }
   return g.docs.flatMap((d) =>
-    d.type === "requirement" && d.status === "accepted" && d.id && !split.has(d.path)
+    d.type === "requirement" && !isRetired(d) && d.status === "accepted" && d.id && !split.has(d.path)
       ? [{ id: d.id, title: d.title ?? d.id, path: d.path }]
       : [],
   );
 }
 
 export function summarize(g: DocGraph): Summary {
-  const count = (pred: (d: ParsedDoc) => boolean) => g.docs.filter(pred).length;
-  const tests = g.docs.filter((d) => d.type === "test");
+  const live = g.docs.filter((d) => !isRetired(d));
+  const count = (pred: (d: ParsedDoc) => boolean) => live.filter(pred).length;
+  const tests = live.filter((d) => d.type === "test");
   return {
     req: count((d) => d.type === "requirement" && d.status !== "rejected"),
     reqDraft: count((d) => d.type === "requirement" && d.status === "draft"),

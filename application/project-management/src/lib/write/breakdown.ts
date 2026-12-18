@@ -1,6 +1,7 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, isRequirement, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
 import { epicOf } from "@/lib/pm/board";
 import { buildGraph } from "@/lib/pm/graph";
@@ -26,7 +27,7 @@ export interface BreakdownData {
 const brief = (d: ParsedDoc) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path });
 
 export async function loadBreakdown(vcs: VcsClient, state: RepoState, startId: string): Promise<BreakdownData | null> {
-  const start = state.docs.find((d) => d.id === startId && isRequirement(d));
+  const start = state.docs.find((d) => d.id === startId && isRequirement(d) && !isRetired(d));
   if (!start) return null;
   const decision = breakdownDecision(permissionContext(state), start);
   const g = buildGraph(state.docs);

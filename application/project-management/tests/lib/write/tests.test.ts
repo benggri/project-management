@@ -205,3 +205,17 @@ describe("recordTestRun", () => {
     expect(await run(d)).toMatchObject({ ok: false, code: "forbidden" });
   });
 });
+
+describe("retired requirements", () => {
+  const retiredFr = `---\ntype: functional-requirement\ntitle: 로그인\nstatus: deprecated\n---\n\n본문\n`;
+  it("loadTestForm omits retired requirements; createTest rejects retired requirement", async () => {
+    const f = setup({ extra: { [FR]: retiredFr } });
+    const state = (await f.state())!;
+    const data = await loadTestForm(f.client, state, FR);
+    expect(data.requirements.map((r) => r.id)).toEqual(["NFR-001"]);
+    expect(data.start).toBeNull();
+    const r = await createTest(f.client, state, { title: "폐기 요구 테스트", requirements: [FR], body: "x" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
+  });
+});

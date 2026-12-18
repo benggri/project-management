@@ -45,3 +45,18 @@ describe("buildChartData", () => {
     expect(d.tasksByLayer[2].counts.todo).toBe(2);
   });
 });
+
+describe("buildChartData with retired docs", () => {
+  it("buildChartData skips retired docs", () => {
+    const d = buildChartData([
+      doc("docs/requirements/functional/FR-001-a.md", "type: functional-requirement\nx-pm-status: approved\nstatus: deprecated"),
+      doc("docs/t/TASK-001-a.md", "type: task\nx-pm-status: done\nstatus: deprecated"),
+      doc("docs/t/TASK-002-a.md", "type: task\nx-pm-status: done"),
+      doc("docs/test/TEST-001-a.md", "type: test\nx-pm-status: failed\nstatus: deprecated"),
+    ]);
+    expect(get(d.requirementStatus).approved).toBe(0);
+    expect(get(d.taskStatus).done).toBe(1);
+    expect(get(d.testStatus).failed).toBe(0);
+    expect(d.tasksByLayer).toHaveLength(1);
+  });
+});

@@ -10,7 +10,7 @@ const T1 = `${STORY_DIR}/task/TASK-001-a.md`;
 const OPS = `${STORY_DIR}/task/OPS-001-b.md`;
 const requirement = (type: string, status: string) => `---\ntype: ${type}\ntitle: R\nx-pm-status: ${status}\n---\n\nR\n`;
 
-const setup = (viewer = "bob") =>
+const setup = (viewer = "bob", extra: Record<string, string> = {}) =>
   createFakeVcs({
     viewer,
     files: {
@@ -22,6 +22,7 @@ const setup = (viewer = "bob") =>
       [T1]: "---\ntype: task\ntitle: 로그인 버튼\nx-pm-status: todo\nx-pm-requirements:\n  - /requirements/functional/FR-001-login.md\n---\n\n# T\n",
       [OPS]: "---\ntype: ops-task\ntitle: 앱 등록\nx-pm-status: todo\n---\n\n# O\n",
       "docs/release/RELEASE-2026-12-01.md": "---\ntype: release\ntitle: old\nx-pm-status: planned\n---\n\n# old\n",
+      ...extra,
     },
   });
 
@@ -117,6 +118,20 @@ describe("createRelease", () => {
   it("refuses developer", async () => {
     const f = setup("dave");
     expect(await createRelease(f.client, (await f.state())!, input)).toMatchObject({ ok: false, code: "forbidden" });
+    expect(commits(f)).toHaveLength(0);
+  });
+});
+
+describe("retired docs in release form", () => {
+  const retire = (type: string) => `---\ntype: ${type}\ntitle: R\nx-pm-status: approved\nstatus: deprecated\n---\n\nR\n`;
+  it("loadReleaseForm omits retired requirement and task; createRelease rejects them", async () => {
+    const f = setup("bob", { [FR]: retire("functional-requirement"), [T1]: retire("task") });
+    const state = (await f.state())!;
+    const data = await loadReleaseForm(f.client, state);
+    expect(data.requirements.map((r) => r.path)).toEqual([NFR]);
+    expect(data.tasks).toEqual([]);
+    expect(await createRelease(f.client, state, { ...input, tasks: [] })).toMatchObject({ ok: false, code: "invalid", message: "포함 요구사항을 1개 이상 고르세요" });
+    expect(await createRelease(f.client, state, { ...input, requirements: [NFR], tasks: [T1] })).toMatchObject({ ok: false, code: "invalid", message: "포함 작업은 Task만 고를 수 있습니다" });
     expect(commits(f)).toHaveLength(0);
   });
 });

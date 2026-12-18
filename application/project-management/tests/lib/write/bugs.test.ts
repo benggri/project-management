@@ -15,7 +15,7 @@ const testDoc = (reqs: string[], body = `# 로그인\n\n${TABLE}`) =>
   `---\ntype: test\ntitle: 로그인\nx-pm-status: failed\nx-pm-requirements:\n${reqs.map((r) => `  - ${r}`).join("\n")}\n---\n\n${body}`;
 const taskDoc = (req: string) => `---\ntype: task\ntitle: T\nx-pm-status: todo\nx-pm-requirements:\n  - ${req}\n---\n\n# T\n`;
 
-const setup = (opts: { viewer?: string; testReqs?: string[]; testBody?: string } = {}) => {
+const setup = (opts: { viewer?: string; testReqs?: string[]; testBody?: string; extra?: Record<string, string> } = {}) => {
   const f = createFakeVcs({
     viewer: opts.viewer ?? "bob",
     files: {
@@ -29,6 +29,7 @@ const setup = (opts: { viewer?: string; testReqs?: string[]; testBody?: string }
       [`${STORY_2_DIR}/task/TASK-002-b.md`]: taskDoc(FR2),
       [`${STORY_1_DIR}/bug/BUG-001-old.md`]: "---\ntype: bug\ntitle: old\nx-pm-status: open\n---\n\n# old\n",
       [TEST_1]: testDoc(opts.testReqs ?? [FR, FR2], opts.testBody),
+      ...opts.extra,
     },
   });
   f.client.listMembers = async () =>
@@ -151,5 +152,27 @@ describe("createBug", () => {
     });
     const d = setup({ viewer: "dave" });
     expect(await createBug(d.client, (await d.state())!, input)).toMatchObject({ ok: false, code: "forbidden" });
+  });
+});
+
+describe("retired docs in bug form", () => {
+  const retiredTest = `---\ntype: test\ntitle: 로그인\nstatus: deprecated\n---\n\n# t\n`;
+  it("loadBugForm ignores retired test and tasks; createBug rejects retired test", async () => {
+    const f = setup({
+      extra: {
+        [TEST_1]: retiredTest,
+        [`${STORY_1_DIR}/task/TASK-001-a.md`]: `---\ntype: task\ntitle: T\nstatus: deprecated\nx-pm-requirements:\n  - ${FR}\n---\n`,
+      },
+    });
+    const state = (await f.state())!;
+    expect((await loadBugForm(f.client, state, TEST_1)).test).toBeNull();
+    const live = setup({
+      testReqs: [FR],
+      extra: { [`${STORY_1_DIR}/task/TASK-001-a.md`]: `---\ntype: task\ntitle: T\nstatus: deprecated\nx-pm-requirements:\n  - ${FR}\n---\n` },
+    });
+    expect((await loadBugForm(live.client, (await live.state())!, TEST_1)).defaultStory).toBeNull();
+    const r = await createBug(f.client, state, { title: "Token refresh fails", story: STORY_1, layer: "backend", assignee: "dave", body: "x", test: TEST_1 });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

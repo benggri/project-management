@@ -109,3 +109,20 @@ describe("buildMyWork", () => {
     expect(list.items[0].meta).toMatch(/^반려 · .* · 배포 있음$/);
   });
 });
+
+describe("buildMyWork with retired docs", () => {
+  it("skips retired docs in lists and progress", () => {
+    const files = {
+      ...base,
+      "docs/dev/TASK-001-a.md": `---\ntype: task\nx-pm-status: todo\nx-pm-assignee: dave\nstatus: deprecated\nx-pm-requirements: [${FR}]\n---\n`,
+      "docs/dev/BUG-002-y.md": "---\ntype: bug\nx-pm-status: open\nx-pm-assignee: dave\nstatus: deprecated\n---\n",
+      "docs/test/TEST-001-a.md": `---\ntype: test\nx-pm-status: ready\nstatus: deprecated\nx-pm-requirements: [${FR}]\n---\n`,
+    };
+    const [dev] = run("dave", ["developer"], [], files);
+    expect(dev.items.map((i) => i.id)).toEqual(["TASK-002"]);
+    const [qa] = run("bob", ["qa"], [], files);
+    expect(qa.items.map((i) => i.id)).toEqual(["TASK-003"]);
+    const [client] = run("carol", ["client"], [], files);
+    expect(client.items[0].meta).toBe("수락 · 요구사항 1 · 작업 0/1 · 테스트 1/1");
+  });
+});

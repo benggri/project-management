@@ -22,6 +22,7 @@ export interface TraceView {
   tasks: { done: number; total: number };
   tests: { passed: number; failed: number; total: number };
   releases: { id: string; tag: string | null; tagState: TagState | null }[];
+  retired: "superseded" | "retired" | null;
 }
 
 export interface TraceFilter {
@@ -29,9 +30,10 @@ export interface TraceFilter {
   kind: "all" | "fr" | "nfr";
   approval: "all" | "approved" | "pending";
   failedOnly: boolean;
+  includeRetired: boolean;
 }
 
-export const EMPTY_FILTER: TraceFilter = { query: "", kind: "all", approval: "all", failedOnly: false };
+export const EMPTY_FILTER: TraceFilter = { query: "", kind: "all", approval: "all", failedOnly: false, includeRetired: false };
 
 const tagState = (exists: boolean | null): TagState => (exists === true ? "found" : exists === false ? "missing" : "unknown");
 
@@ -57,6 +59,7 @@ export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | 
       tag: x.tag,
       tagState: x.tag === null ? null : tagState(x.tagExists),
     })),
+    retired: r.retired ? (r.latest ? "superseded" : "retired") : null,
   }));
 }
 
@@ -67,6 +70,7 @@ export function isFilterActive(f: TraceFilter): boolean {
 export function filterTraces(views: TraceView[], f: TraceFilter): TraceView[] {
   const q = f.query.trim().toLowerCase();
   return views.filter((v) => {
+    if (!f.includeRetired && v.retired !== null) return false;
     if (q && ![v.id ?? "", v.title, v.path].some((s) => s.toLowerCase().includes(q))) return false;
     if (f.kind !== "all" && v.kind !== f.kind) return false;
     if (f.approval === "approved" && !v.approved) return false;

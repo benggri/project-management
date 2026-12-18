@@ -6,7 +6,8 @@ import { createBreakdown, loadBreakdown } from "@/lib/write/breakdown";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const FR = "docs/requirements/functional/FR-001-login.md";
-const fr = (status: string) => `---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: ${status}\n---\n\n본문\n`;
+const fr = (status: string, retired = false) =>
+  `---\ntype: functional-requirement\ntitle: 로그인\nx-pm-status: ${status}${retired ? "\nstatus: deprecated" : ""}\n---\n\n본문\n`;
 const members = (kim = "manager") =>
   membersFile({ kim: [kim], dave: ["developer"], erin: ["developer"], bob: ["qa"], sam: ["stakeholder"] });
 const EPIC = "docs/development/epic/EPIC-001-auth/epic.md";
@@ -14,11 +15,11 @@ const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao/story.m
 const epicDoc = "---\ntype: epic\ntitle: Auth\n---\n\n# Auth\n";
 const storyDoc = "---\ntype: story\ntitle: Kakao\n---\n\n# Kakao\n";
 
-const setup = (opts: { status?: string; role?: string; protect?: boolean } = {}) => {
+const setup = (opts: { status?: string; role?: string; protect?: boolean; retired?: boolean } = {}) => {
   const f = createFakeVcs({
     files: {
       "docs/members.md": members(opts.role),
-      [FR]: fr(opts.status ?? "approved"),
+      [FR]: fr(opts.status ?? "approved", opts.retired),
       [EPIC]: epicDoc,
       [STORY]: storyDoc,
     },
@@ -250,5 +251,16 @@ describe("loadBreakdown", () => {
       reason: "승인된 요구사항에서만 분해할 수 있습니다",
     });
     expect(await loadBreakdown(f.client, state, "FR-999")).toBeNull();
+  });
+});
+
+describe("retired requirement", () => {
+  it("loadBreakdown returns null for a retired start; createBreakdown rejects it", async () => {
+    const f = setup({ retired: true });
+    const state = (await f.state())!;
+    expect(await loadBreakdown(f.client, state, "FR-001")).toBeNull();
+    const r = await createBreakdown(f.client, state, input(), FR);
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "승인된 요구사항에서만 분해할 수 있습니다" });
+    expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

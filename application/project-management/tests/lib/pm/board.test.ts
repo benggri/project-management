@@ -85,3 +85,14 @@ describe("nextAllowedColumn", () => {
     expect(nextAllowedColumn(columns, { ...card, status: "done" }, 1, allow(["todo"]))).toBeNull();
   });
 });
+
+describe("board with retired docs", () => {
+  it("buildBoardCards skips retired docs", () => {
+    const g = buildGraph([
+      doc("docs/dev/TASK-001-a.md", "type: task\nx-pm-status: todo\nstatus: deprecated"),
+      doc("docs/dev/TASK-002-b.md", "type: task\nx-pm-status: todo"),
+      doc("docs/dev/BUG-001-c.md", "type: bug\nx-pm-status: open\nstatus: deprecated"),
+    ]);
+    expect(buildBoardCards(g, opts).map((c) => c.id)).toEqual(["TASK-002"]);
+  });
+});

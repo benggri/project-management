@@ -1,4 +1,5 @@
-import { resolvedLinks, type DocGraph } from "@/lib/pm/graph";
+import { currentLinks, type DocGraph } from "@/lib/pm/graph";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { compareIds } from "@/lib/pm/compare";
 import type { ParsedDoc } from "@/lib/pm/okf";
 
@@ -17,6 +18,7 @@ export interface WorkItemView {
   epic: string | null;
   story: string | null;
   requirementCount: number;
+  retired: "superseded" | "retired" | null;
 }
 
 const WORK_TYPES: readonly string[] = ["epic", "story", "task", "ops-task", "bug"];
@@ -29,7 +31,7 @@ export function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
   const base = doc.path.slice(doc.path.lastIndexOf("/") + 1);
   if (base !== "epic.md" && base !== "story.md") return null;
   const dir = folderOf(doc.path);
-  const tasks = g.docs.filter((d) => d.type === "task" && d.path.startsWith(dir));
+  const tasks = g.docs.filter((d) => d.type === "task" && !isRetired(d) && d.path.startsWith(dir));
   if (tasks.length === 0) return null;
   if (tasks.every((t) => t.status === "done")) return "done";
   if (tasks.every((t) => t.status === "todo")) return "todo";
@@ -57,7 +59,8 @@ export function buildWorkItems(g: DocGraph): WorkItemView[] {
         layer: str(d.fields["x-pm-layer"]),
         epic,
         story,
-        requirementCount: resolvedLinks(g, d, "x-pm-requirements").length,
+        requirementCount: currentLinks(g, d, "x-pm-requirements").length,
+        retired: isRetired(d) ? (g.latestOf(d.path) ? "superseded" : "retired") : null,
       };
     });
 }
@@ -66,13 +69,15 @@ export interface WorkFilter {
   query: string;
   type: "all" | WorkType;
   status: "all" | "none" | (typeof WORK_STATUS_ORDER)[number];
+  includeRetired: boolean;
 }
 
-export const EMPTY_WORK_FILTER: WorkFilter = { query: "", type: "all", status: "all" };
+export const EMPTY_WORK_FILTER: WorkFilter = { query: "", type: "all", status: "all", includeRetired: false };
 
 export function filterWork(items: WorkItemView[], f: WorkFilter): WorkItemView[] {
   const q = f.query.trim().toLowerCase();
   return items.filter((i) => {
+    if (!f.includeRetired && i.retired !== null) return false;
     if (f.type !== "all" && i.type !== f.type) return false;
     if (f.status === "none" ? i.status !== null : f.status !== "all" && i.status !== f.status) return false;
     if (!q) return true;

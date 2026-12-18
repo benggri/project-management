@@ -2,6 +2,7 @@ import { isApprovedMerged } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
 import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { bundleLink } from "@/lib/pm/ids";
 import { kstIso, createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
@@ -33,7 +34,7 @@ export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promis
     .map((d) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path }))
     .sort((a, b) => compareIds(a.id, b.id));
   const tasks = g.docs
-    .filter((d) => d.type === "task")
+    .filter((d) => d.type === "task" && !isRetired(d))
     .map((d) => ({
       path: d.path,
       id: d.id ?? d.path,
@@ -70,7 +71,12 @@ export async function createRelease(
     return invalid(NO_REQUIREMENT);
   }
   const tasks = [...new Set(input.tasks)];
-  if (tasks.some((p) => state.docs.find((doc) => doc.path === p)?.type !== "task")) return invalid(BAD_TASK);
+  if (tasks.some((p) => {
+    const doc = state.docs.find((x) => x.path === p);
+    return doc?.type !== "task" || isRetired(doc);
+  })) {
+    return invalid(BAD_TASK);
+  }
   const body = input.body.trim();
   const bodyProblem = validateTitleBody(title, body);
   if (bodyProblem) return invalid(bodyProblem);

@@ -1,3 +1,4 @@
+import { isRetired } from "@/lib/pm/lifecycle";
 import { can } from "@/lib/pm/permissions";
 import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
@@ -31,7 +32,7 @@ export async function splitRequirement(
   const d = can("requirement.split", permissionContext(state));
   if (!d.allowed) return reject(forbidden(d.reason));
   const req = state.docs.find((doc) => doc.path === input.reqPath);
-  if (!req || req.type !== "requirement") return reject(invalid("원본 요구사항을 찾을 수 없습니다"));
+  if (!req || req.type !== "requirement" || isRetired(req)) return reject(invalid("원본 요구사항을 찾을 수 없습니다"));
   if (req.status !== "accepted") return reject(invalid("수락된 요구사항만 분리할 수 있습니다"));
   if (input.items.length < 1 || input.items.length > MAX_SPLIT_ITEMS) {
     return reject(invalid(`항목은 1~${MAX_SPLIT_ITEMS}개여야 합니다`));

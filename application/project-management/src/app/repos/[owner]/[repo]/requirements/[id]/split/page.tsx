@@ -4,6 +4,7 @@ import { MarkdownView } from "@/components/editor/markdown-view";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { SplitForm } from "@/components/write/split-form";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { can } from "@/lib/pm/permissions";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
@@ -15,7 +16,7 @@ async function SplitContent({ params }: { params: Promise<{ owner: string; repo:
   const req = state?.docs.find((d) => d.type === "requirement" && d.id === id);
   if (!state || !req) notFound();
   const decision = can("requirement.split", permissionContext(state));
-  const accepted = req.status === "accepted";
+  const accepted = req.status === "accepted" && !isRetired(req);
 
   return (
     <>

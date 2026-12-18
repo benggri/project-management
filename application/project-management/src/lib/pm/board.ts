@@ -1,5 +1,6 @@
 import { compareIds } from "@/lib/pm/compare";
 import type { DocGraph } from "@/lib/pm/graph";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { STATUSES, docIdFromPath, type ParsedDoc } from "@/lib/pm/okf";
 import type { Decision } from "@/lib/pm/permissions";
 import { BOARD_TYPES, type BoardType } from "@/lib/pm/transitions";
@@ -52,7 +53,7 @@ export function buildBoardCards(
   opts: { review: (path: string) => BoardCard["review"]; lock: (path: string) => string | null },
 ): BoardCard[] {
   return g.docs
-    .filter((d) => (BOARD_TYPES as readonly string[]).includes(d.type))
+    .filter((d) => (BOARD_TYPES as readonly string[]).includes(d.type) && !isRetired(d))
     .map((d): BoardCard => {
       const type = d.type as BoardType;
       return {

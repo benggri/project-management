@@ -12,11 +12,11 @@ const doc = (o: Partial<ParsedDoc>): ParsedDoc => ({
 });
 const row = (o: Partial<TraceRow> = {}, d: Partial<ParsedDoc> = {}): TraceRow => ({
   requirement: doc(d), req: null, approved: false,
-  tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 }, releases: [], ...o,
+  tasks: { total: 0, done: 0 }, tests: { total: 0, passed: 0, failed: 0 }, releases: [], retired: false, ...o,
 });
 const view = (o: Partial<TraceView> = {}): TraceView => ({
   key: "p", id: "FR-1", title: "t", path: "p", kind: "fr", approved: false, review: null, badge: null, req: null, splitReq: null, breakdown: null,
-  tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], ...o,
+  tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], retired: null, ...o,
 });
 
 describe("toTraceViews", () => {
@@ -110,5 +110,19 @@ describe("warningsDefaultOpen", () => {
   it("opens up to 10", () => {
     expect(warningsDefaultOpen(10)).toBe(true);
     expect(warningsDefaultOpen(11)).toBe(false);
+  });
+});
+
+describe("retired traces", () => {
+  it("toTraceViews labels superseded vs retired and filterTraces hides them unless includeRetired", () => {
+    const vs = toTraceViews([
+      row({ retired: true, latest: doc({ id: "FR-007" }) }, { id: "FR-001" }),
+      row({ retired: true }, { id: "FR-002" }),
+      row({}, { id: "FR-003" }),
+    ]);
+    expect(vs.map((v) => v.retired)).toEqual(["superseded", "retired", null]);
+    expect(filterTraces(vs, EMPTY_FILTER).map((v) => v.id)).toEqual(["FR-003"]);
+    expect(filterTraces(vs, { ...EMPTY_FILTER, includeRetired: true })).toHaveLength(3);
+    expect(isFilterActive({ ...EMPTY_FILTER, includeRetired: true })).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { compareIds } from "@/lib/pm/compare";
-import { resolvedLinks, type DocGraph, type TraceRow } from "@/lib/pm/graph";
+import { currentLinks, type DocGraph, type TraceRow } from "@/lib/pm/graph";
+import { isRetired } from "@/lib/pm/lifecycle";
 import type { Role } from "@/lib/pm/members";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ReviewRow } from "@/lib/pm/review";
@@ -51,11 +52,11 @@ function cap(
 }
 
 function reqProgress(req: ParsedDoc, graph: DocGraph, rows: TraceRow[]): string {
-  const mine = rows.filter((r) => r.req?.path === req.path);
+  const mine = rows.filter((r) => !r.retired && r.req?.path === req.path);
   const reqPaths = new Set(mine.map((r) => r.requirement.path));
   // 한 문서가 같은 REQ의 FR/NFR 여러 개에 걸려 있어도 한 번만 센다.
   const linked = (type: string) =>
-    graph.docs.filter((d) => d.type === type && resolvedLinks(graph, d, "x-pm-requirements").some((p) => reqPaths.has(p)));
+    graph.docs.filter((d) => d.type === type && !isRetired(d) && currentLinks(graph, d, "x-pm-requirements").some((p) => reqPaths.has(p)));
   const tasks = linked("task");
   const tests = linked("test");
   return [
@@ -84,7 +85,8 @@ export function buildMyWork(input: {
   rows: TraceRow[];
   reviews: ReviewRow[];
 }): MyWorkList[] {
-  const { roles, graph, rows, reviews } = input;
+  const { roles, rows, reviews } = input;
+  const graph = { ...input.graph, docs: input.graph.docs.filter((d) => !isRetired(d)) };
   const me = input.viewer.toLowerCase();
   const lists: MyWorkList[] = [];
 

@@ -4,6 +4,7 @@ import { docHref } from "@/lib/pm/detail";
 import { epicOf, storyChain } from "@/lib/pm/board";
 import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
 import { createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
@@ -39,14 +40,14 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
       return { path: story.path, label: [epic, story].filter((d) => d !== null).map(named).join(" ▸ ") };
     });
 
-  const test = state.docs.find((d) => d.path === testPath && d.type === "test") ?? null;
+  const test = state.docs.find((d) => d.path === testPath && d.type === "test" && !isRetired(d)) ?? null;
   let defaultStory: string | null = null;
   let defaultBody = "";
   if (test) {
     const wanted = new Set(resolvedLinks(g, test, "x-pm-requirements"));
     const hit = new Set<string>();
     for (const task of g.docs) {
-      if (task.type !== "task") continue;
+      if (task.type !== "task" || isRetired(task)) continue;
       if (!resolvedLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
       const storyPath = storyChain(g, task).storyPath;
       if (storyPath) hit.add(storyPath);
@@ -86,7 +87,8 @@ export async function createBug(
   if (!(await vcs.readFile(state.ref, directTarget(state).branch, story.path))) {
     return invalid(STORY_NOT_ON_DIRECT_BRANCH_MESSAGE);
   }
-  if (input.test !== null && state.docs.find((doc) => doc.path === input.test)?.type !== "test") {
+  const testDoc = input.test === null ? null : state.docs.find((doc) => doc.path === input.test);
+  if (input.test !== null && (testDoc?.type !== "test" || isRetired(testDoc))) {
     return invalid(INVALID_REQUEST_MESSAGE);
   }
   const bad = layerProblem(input.layer) ?? (await assigneeProblem(vcs, state, "bug", input.layer, input.assignee));

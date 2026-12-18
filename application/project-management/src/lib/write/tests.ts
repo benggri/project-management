@@ -1,6 +1,7 @@
 import { isRequirement } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
+import { isRetired } from "@/lib/pm/lifecycle";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { parseDocument } from "@/lib/pm/okf";
 import { createDocument, replaceBody, setFields } from "@/lib/pm/okf-write";
@@ -26,7 +27,7 @@ export const bugFromTestHref = (owner: string, repo: string, testPath: string): 
 
 export async function loadTestForm(_vcs: VcsClient, state: RepoState, startPath: string | null): Promise<TestFormData> {
   const requirements = state.docs
-    .filter(isRequirement)
+    .filter((d) => isRequirement(d) && !isRetired(d))
     .map((d) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path, status: d.status }))
     .sort((a, b) => compareIds(a.id, b.id));
   const start = requirements.find((r) => r.path === startPath);
@@ -50,7 +51,7 @@ export async function createTest(
   if (problem) return invalid(problem);
   const requirements = [...new Set(input.requirements)];
   if (requirements.length === 0) return invalid(NO_REQUIREMENT);
-  if (requirements.some((p) => !state.docs.some((doc) => doc.path === p && isRequirement(doc)))) {
+  if (requirements.some((p) => !state.docs.some((doc) => doc.path === p && isRequirement(doc) && !isRetired(doc)))) {
     return invalid(INVALID_REQUEST_MESSAGE);
   }
 
