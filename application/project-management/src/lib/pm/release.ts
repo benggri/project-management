@@ -5,6 +5,7 @@ export function isValidTagName(tag: string): boolean {
   if (tag.length === 0 || tag.length >= 256) return false;
   if (tag === "@" || tag.startsWith(".") || tag.endsWith(".") || tag.startsWith("/") || tag.endsWith("/")) return false;
   if (tag.endsWith(".lock") || tag.includes("..") || tag.includes("//") || tag.includes("@{")) return false;
+  if (tag.split("/").some((c) => c.startsWith(".") || c.endsWith(".lock"))) return false;
   return !/[\x00-\x20\x7f~^:?*[\\]/.test(tag);
 }
 

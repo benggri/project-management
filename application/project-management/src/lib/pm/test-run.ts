@@ -15,7 +15,7 @@ export function formatRunRow(r: { at: Date; login: string; passed: boolean; memo
   const memo = r.memo.trim().replace(/\r\n|\n|\r/g, " ");
   if ([...memo].length > MAX_MEMO) return { error: "메모는 500자 이하로 입력하세요" };
   const at = kstIso(r.at).slice(0, 16).replace("T", " ");
-  const cell = memo.replace(/\|/g, "\\|");
+  const cell = memo.replace(/[\\|]/g, "\\$&");
   return `| ${at} | ${r.login} | ${r.passed ? "통과" : "실패"} | ${cell}${cell ? " " : ""}|`;
 }
 
@@ -48,7 +48,8 @@ export function appendRunRow(body: string, row: string): string | { error: strin
   if (loc === "none") {
     const eol = body.includes("\r\n") ? "\r\n" : "\n";
     const section = (emptyRunTable() + row + "\n").replace(/\n/g, eol);
-    return body.replace(/\s+$/, "") + eol + eol + section;
+    const head = body.replace(/\s+$/, "");
+    return head ? head + eol + eol + section : section;
   }
   const { lines, last } = loc;
   const eol = /\r\n$/.test(lines[last]) ? "\r\n" : "\n";
@@ -64,7 +65,7 @@ export function lastRunMemo(body: string): string | null {
   const line = loc.lines[loc.last].replace(/\r?\n$/, "");
   const c = cells(line);
   if (c.length !== 4) return null;
-  return c[3].replace(/\\\|/g, "|");
+  return c[3].replace(/\\([\\|])/g, "$1");
 }
 
 export function testStatusDecision(ctx: PermissionContext, from: string | null, to: string): Decision {

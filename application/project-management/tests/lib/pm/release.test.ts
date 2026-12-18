@@ -6,7 +6,7 @@ describe("isValidTagName", () => {
     for (const t of ["v1.0.0", "release/2026-12"]) expect(isValidTagName(t)).toBe(true);
   });
   it("rejects", () => {
-    const bad = ["", ".v1", "v1.", "a..b", "a b", "a~b", "a^b", "a:b", "a?b", "a*b", "a[b", "a\\b", "a//b", "/a", "a/", "a.lock", "a@{b", "@", "a\x01b", "a".repeat(256)];
+    const bad = ["", ".v1", "v1.", "a..b", "a b", "a~b", "a^b", "a:b", "a?b", "a*b", "a[b", "a\\b", "a//b", "/a", "a/", "a.lock", "a@{b", "@", "a\x01b", "a/.b", "a.lock/b", "a".repeat(256)];
     for (const t of bad) expect(isValidTagName(t), JSON.stringify(t)).toBe(false);
   });
 });

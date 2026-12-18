@@ -52,6 +52,19 @@ describe("appendRunRow", () => {
   });
 });
 
+describe("memo round-trip and empty body", () => {
+  it("round-trips backslashes and pipes", () => {
+    for (const memo of ["end\\", "a\\|b", "\\\\", "x|y"]) {
+      const r = formatRunRow({ at, login: "f", passed: true, memo }) as string;
+      expect(lastRunMemo(`${emptyRunTable()}${r}\n`)).toBe(memo);
+    }
+  });
+  it("starts with the heading on an empty body", () => {
+    expect(appendRunRow("", row)).toBe(`${emptyRunTable()}${row}\n`);
+    expect(appendRunRow("\n\n", row)).toBe(`${emptyRunTable()}${row}\n`);
+  });
+});
+
 describe("lastRunMemo", () => {
   it("unescapes the last memo", () => {
     expect(lastRunMemo(`${emptyRunTable()}| a | b | 실패 | a\\|b |\n`)).toBe("a|b");

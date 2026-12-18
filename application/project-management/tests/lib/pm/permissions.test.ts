@@ -87,6 +87,12 @@ describe("can()", () => {
       reason: "역할 파일이 필요합니다(골격 초기화)",
     });
   });
+  it("work.edit without a type is denied with a real reason", () => {
+    expect(can("work.edit", { roles: ["manager"], permission: "write", membersKnown: true })).toEqual({
+      allowed: false,
+      reason: "문서 유형을 알 수 없습니다",
+    });
+  });
   it("test/bug/release actions and workEditDecision", () => {
     const ctx = (roles: Role[], membersKnown = true) => ({ roles, permission: "write" as const, membersKnown });
     for (const a of ["test.write", "bug.create"] as const) {

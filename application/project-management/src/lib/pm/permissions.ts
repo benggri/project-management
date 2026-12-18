@@ -83,7 +83,8 @@ export function can(action: WriteAction, ctx: PermissionContext, editRoles?: Rol
   }
   if (action === "request.edit" && ctx.isAuthor) return { allowed: true };
   if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
-  const needed = action === "work.edit" ? (editRoles ?? []) : ROLES_FOR[action];
+  if (action === "work.edit" && !editRoles) return { allowed: false, reason: "문서 유형을 알 수 없습니다" };
+  const needed = action === "work.edit" ? editRoles! : ROLES_FOR[action];
   if (ctx.roles.some((r) => needed.includes(r))) return { allowed: true };
   return {
     allowed: false,
