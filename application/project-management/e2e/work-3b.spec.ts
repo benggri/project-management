@@ -249,6 +249,14 @@ test("developer sees disabled new release", async ({ page }) => {
   await expect(nav.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
 });
 
+test("my work is shown to a read-only member who has a role", async ({ page }) => {
+  await loginAs(page, "erin");
+  await page.goto("/repos/acme/work");
+  const waiting = page.locator("#my-work").getByRole("region", { name: "테스트 대기" });
+  await expect(waiting.getByRole("link", { name: /TASK-003/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "섹션" }).getByRole("link", { name: "내 할 일" })).toBeVisible();
+});
+
 test("my work per role", async ({ page }) => {
   const section = () => page.locator("#my-work");
 

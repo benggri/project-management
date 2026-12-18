@@ -252,6 +252,8 @@ export function buildWorkDocs(): Record<string, string> {
         "    layers: [frontend, backend]",
         "  - login: frank",
         "    roles: [qa]",
+        "  - login: erin",
+        "    roles: [qa]",
       ],
       "# 멤버",
     ),
