@@ -121,8 +121,8 @@ describe("lockReason", () => {
   it("lockReason names the oldest locking PR", async () => {
     const f = createFakeVcs({ files });
     await seedPr(f, "pm:direct", "docs/t.md");
-    const older = await seedPr(f, "pm:request", "docs/x.md", { createdAt: "2026-12-17T00:00:05Z" });
-    await seedPr(f, "pm:requirement", "docs/x.md", { createdAt: "2026-12-17T00:00:50Z" });
+    await seedPr(f, "pm:request", "docs/x.md", { createdAt: "2026-12-17T00:00:50Z" });
+    const older = await seedPr(f, "pm:requirement", "docs/x.md", { createdAt: "2026-12-17T00:00:05Z" });
     expect(lockReason((await f.state())!, "docs/x.md")).toBe(`다른 변경 요청(PR #${older.id})에서 수정 중인 문서입니다`);
   });
 });
