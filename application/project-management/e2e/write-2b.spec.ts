@@ -119,3 +119,56 @@ test("members section shows edit entry and pending PR", async ({ page }) => {
   await expect(page.locator("#members").getByText("저장소 쓰기 권한이 없습니다")).toBeVisible();
   await expect(page.locator("#members").getByRole("link", { name: pending })).toBeVisible();
 });
+
+test("create repository for own account", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos");
+  await page.getByRole("link", { name: "새 저장소" }).click();
+  await expect(page).toHaveURL(/\/repos\/new$/);
+  await expect(page.getByRole("heading", { name: "새 저장소" })).toBeVisible();
+  await shot(page, "39-repo-new");
+  await page.getByLabel("이름").fill("my-project");
+  await page.getByLabel("설명").fill("테스트");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await expect(page).toHaveURL(/\/repos\/alice\/my-project$/);
+  const members = page.locator("#members");
+  await expect(members.getByRole("row", { name: /alice.*owner/ })).toBeVisible();
+  await expect(page.getByText("저장소는 만들었지만 골격을 넣지 못했습니다")).toHaveCount(0);
+  await shot(page, "40-repo-created");
+  await page.goto("/repos");
+  await expect(page.getByRole("link", { name: /alice\/my-project/ })).toBeVisible();
+});
+
+test("duplicate name keeps input", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/new");
+  await page.getByRole("combobox", { name: "소유자" }).click();
+  await page.getByRole("option", { name: "acme (admin)" }).click();
+  await page.getByLabel("이름").fill("write");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await expect(page.getByText("같은 이름의 저장소가 있습니다")).toBeVisible();
+  await expect(page.getByLabel("이름")).toHaveValue("write");
+  await expect(page.getByRole("combobox", { name: "소유자" })).toContainText("acme (admin)");
+  await shot(page, "41-repo-duplicate");
+});
+
+test("org forbids creation", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/new");
+  await page.getByRole("combobox", { name: "소유자" }).click();
+  await page.getByRole("option", { name: "beta" }).click();
+  await expect(page.getByText("조직 설정에 따라 생성이 거부될 수 있음")).toBeVisible();
+  await page.getByLabel("이름").fill("x");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await expect(page.getByText("이 조직에 저장소를 만들 권한이 없습니다")).toBeVisible();
+  await shot(page, "42-repo-org-forbidden");
+});
+
+test("invalid repository name", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/new");
+  await page.getByLabel("이름").fill("한글");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await expect(page.getByText("이름은 영문·숫자·-·_·. 으로 100자 이하여야 합니다")).toBeVisible();
+  await expect(page.getByLabel("이름")).toHaveValue("한글");
+});
