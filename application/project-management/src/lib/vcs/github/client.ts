@@ -38,8 +38,8 @@ export function createGithubClient(token: string, opts: { mode?: AuthMode } = {}
       return { login: data.login, name: data.name, avatarUrl: data.avatar_url };
     },
 
-    async listRepositories() {
-      if (app) return listAppRepositories(token);
+    async listRepositories(installations) {
+      if (app) return listAppRepositories(token, installations ?? undefined);
       const repos = await paginate<GhRepo>(
         token,
         "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member",

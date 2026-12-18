@@ -52,6 +52,21 @@ describe("github client: app mode", () => {
     expect(list.find((r) => r.fullName === "kim/r0")?.permission).toBe("write");
   });
 
+  it("listRepositories with known installations does not refetch /user/installations", async () => {
+    let installationCalls = 0;
+    server.use(
+      http.get(`${API}/user/installations`, () => {
+        installationCalls++;
+        return HttpResponse.json({ installations: [inst(1, "kim")] });
+      }),
+      http.get(`${API}/user/installations/1/repositories`, () => HttpResponse.json({ repositories: [repo("kim/a")] })),
+    );
+    const c = createGithubClient("t-app-known", { mode: "app" });
+    const installations = await c.listInstallations();
+    expect((await c.listRepositories(installations)).map((r) => r.fullName)).toEqual(["kim/a"]);
+    expect(installationCalls).toBe(1);
+  });
+
   it("missing permissions maps to read", async () => {
     server.use(
       http.get(`${API}/user/installations`, () => HttpResponse.json({ installations: [inst(1, "kim")] })),

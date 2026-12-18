@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { createPkce } from "@/lib/auth/pkce";
 import { authMode, env } from "@/lib/env";
-import { getSession } from "@/lib/session";
+import { getSession, sessionOptions, sessionTtl } from "@/lib/session";
 import { getOAuthProvider } from "@/lib/vcs";
 
 export async function GET() {
   await connection();
   const state = randomUUID();
   const session = await getSession();
+  session.updateConfig(sessionOptions(sessionTtl(session.tokens)));
   session.oauthState = state;
   const pkce = authMode() === "app" ? createPkce() : undefined;
   session.pkceVerifier = pkce?.verifier;

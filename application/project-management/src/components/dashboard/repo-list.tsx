@@ -7,7 +7,8 @@ import { withVcs } from "@/lib/with-vcs";
 
 export async function RepoList() {
   const { repos, installations } = await withVcs(async (vcs) => {
-    const [repos, installations] = await Promise.all([vcs.listRepositories(), vcs.listInstallations()]);
+    const installations = await vcs.listInstallations();
+    const repos = await vcs.listRepositories(installations);
     return { repos, installations };
   });
   const url = installations ? installUrl() : null;

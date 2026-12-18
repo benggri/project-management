@@ -149,6 +149,40 @@ describe("createRepositoryWithSkeleton in app mode", () => {
     });
   });
 
+  it("skips the access check for an all-repositories installation", async () => {
+    const f = createFakeVcs({
+      hideCreatedRepos: true,
+      installations: [{ id: "9", account: "kim", accountKind: "user", allRepositories: true, settingsUrl: "u" }],
+    });
+    const spy = vi.spyOn(f.client, "getRepository");
+    const r = await createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} });
+    expect(r).toMatchObject({ ok: true, redirectTo: "/repos/kim/my-project" });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("retries the access check through a transient 404", async () => {
+    const f = createFakeVcs({
+      installations: [{ id: "9", account: "kim", accountKind: "user", allRepositories: false, settingsUrl: "u" }],
+    });
+    const real = f.client.getRepository.bind(f.client);
+    const spy = vi.spyOn(f.client, "getRepository").mockResolvedValueOnce(null).mockImplementation(real);
+    const sleep = vi.fn(async () => {});
+    const r = await createRepositoryWithSkeleton(f.client, input, { sleep });
+    expect(r).toMatchObject({ ok: true, redirectTo: "/repos/kim/my-project" });
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(1000);
+  });
+
+  it("treats a 403 on the access check as no access", async () => {
+    const settingsUrl = "https://github.com/settings/installations/9";
+    const f = createFakeVcs({
+      installations: [{ id: "9", account: "kim", accountKind: "user", allRepositories: false, settingsUrl }],
+    });
+    f.failNext("getRepository", new VcsForbiddenError("sso"));
+    const r = await createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} });
+    expect(r).toMatchObject({ ok: true, message: REPO_NO_APP_ACCESS_MESSAGE });
+  });
+
   it("uses the passed installations without refetching", async () => {
     const f = createFakeVcs({ hideCreatedRepos: true });
     const spy = vi.spyOn(f.client, "listInstallations");

@@ -625,8 +625,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (method === "GET" && instRepos) {
     const inst = app.installationsFor(actor).find((i) => String(i.id) === instRepos[1]);
     if (!inst) return json(res, 404, { message: "Not Found" });
-    const repositories = installedRepos(inst).map((n) => repoJson(n));
-    return json(res, 200, { total_count: repositories.length, repositories });
+    const all = installedRepos(inst).map((n) => repoJson(n));
+    const perPage = Number(url.searchParams.get("per_page") ?? "30");
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const repositories = all.slice((page - 1) * perPage, page * perPage);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (page * perPage < all.length) {
+      const next = new URL(url);
+      next.searchParams.set("page", String(page + 1));
+      headers.Link = `<${next.toString()}>; rel="next"`;
+    }
+    res.writeHead(200, headers);
+    return res.end(JSON.stringify({ total_count: all.length, repositories }));
   }
 
   if (method === "GET" && path === "/user") {

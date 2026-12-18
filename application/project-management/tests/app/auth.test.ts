@@ -5,11 +5,13 @@ import { server } from "../msw/server";
 
 const jar = new Map<string, string>();
 const maxAges: (number | undefined)[] = [];
+const secures: (boolean | undefined)[] = [];
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string, opts?: { maxAge?: number }) => {
+    set: (name: string, value: string, opts?: { maxAge?: number; secure?: boolean }) => {
       maxAges.push(opts?.maxAge);
+      secures.push(opts?.secure);
       jar.set(name, value);
     },
     delete: (name: string) => void jar.delete(name),
@@ -34,6 +36,7 @@ const BASE = "http://localhost:3000";
 beforeEach(() => {
   jar.clear();
   maxAges.length = 0;
+  secures.length = 0;
   __resetRefreshForTests();
   process.env.GITHUB_CLIENT_ID = "cid";
   process.env.GITHUB_CLIENT_SECRET = "csecret";
@@ -131,6 +134,20 @@ describe("auth routes", () => {
       createHash("sha256").update(session.pkceVerifier!).digest("base64url"),
     );
     expect(loc.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("login and callback error paths keep an app session's refresh-based cookie lifetime", async () => {
+    appMode();
+    const s = await getSession();
+    s.authMode = "app";
+    s.tokens = { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 1000, refreshExpiresAt: Date.now() + 1_000_000 };
+    await s.save();
+    maxAges.length = 0;
+    await login();
+    expect(maxAges.at(-1)).toBeLessThanOrEqual(940);
+    maxAges.length = 0;
+    await cb("state=bad&code=c");
+    expect(maxAges.at(-1)).toBeLessThanOrEqual(940);
   });
 
   it("login does not use PKCE in oauth mode", async () => {
@@ -408,6 +425,15 @@ describe("auth routes", () => {
       expect(second.headers.get("location")).toBe(`${BASE}/login?error=auth`);
       expect(jar.has("pm_retry")).toBe(false);
       expect((await getSession()).tokens?.accessToken).toBe("tok");
+    });
+
+    it("retry cookie is secure only when APP_BASE_URL is https", async () => {
+      process.env.APP_BASE_URL = "https://pm.example.com";
+      await seed(true);
+      probe(200);
+      secures.length = 0;
+      await sessionExpired(new Request(`https://pm.example.com/api/auth/session-expired?next=/repos/a`));
+      expect(secures.at(-1)).toBe(true);
     });
 
     it("retry marker for a different next does not block and is replaced", async () => {

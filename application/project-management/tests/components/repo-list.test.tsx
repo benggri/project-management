@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const vcs = { listRepositories: vi.fn(async () => []), listInstallations: vi.fn<() => Promise<unknown[] | null>>() };
+const vcs = { listRepositories: vi.fn<(installations?: unknown) => Promise<unknown[]>>(async () => []), listInstallations: vi.fn<() => Promise<unknown[] | null>>() };
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn(vcs) }));
 const install = vi.fn<() => string | null>();
 vi.mock("@/lib/vcs", () => ({ installUrl: () => install() }));
@@ -28,6 +28,16 @@ describe("RepoList install guidance", () => {
   it("shows the manage link above the list when installations exist", async () => {
     vcs.listInstallations.mockResolvedValue([{ id: "1" }]);
     expect(await render()).toContain("App 설치 관리 ↗");
+  });
+
+  it("loads installations once and passes them to the repository listing", async () => {
+    const installations = [{ id: "1" }];
+    vcs.listInstallations.mockClear();
+    vcs.listRepositories.mockClear();
+    vcs.listInstallations.mockResolvedValue(installations);
+    await render();
+    expect(vcs.listInstallations).toHaveBeenCalledTimes(1);
+    expect(vcs.listRepositories).toHaveBeenCalledWith(installations);
   });
 
   it("renders no install UI in oauth mode", async () => {

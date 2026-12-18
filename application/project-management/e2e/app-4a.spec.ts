@@ -68,6 +68,30 @@ test("refresh failure asks to log in again", async ({ page }) => {
   await shot(page, "77-app-refresh-failed");
 });
 
+test("refresh failure during a server action sends the user to login", async ({ page }) => {
+  // 갱신 횟수가 흔들려도 폼 제출 시점에 다시 갱신이 필요하도록 넉넉히 5분짜리 토큰을 준다.
+  await mockControl("token-lifetime", { seconds: 300, count: 10 });
+  await loginApp(page, "alice");
+  await page.goto("/repos/new");
+  await expect(page.getByRole("combobox", { name: "소유자" })).toBeVisible();
+  await mockControl("refresh-fail", { mode: "auth" });
+  // 세션이 지워진 뒤 도착하는 링크 prefetch(RSC)는 리다이렉트되어 콘솔에 404를 남기므로 비운 응답으로 대신한다.
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    (route) =>
+      route.request().headers()["next-router-prefetch"]
+        ? route.fulfill({ status: 204 })
+        : route.continue(),
+  );
+  await page.getByRole("combobox", { name: "소유자" }).click();
+  await page.getByRole("option", { name: /^alice/ }).click();
+  await page.getByLabel("이름").fill("after-expiry");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await page.waitForURL("**/login**");
+  await expect(page.getByText("GitHub로 로그인")).toBeVisible();
+  expect((await mockState()).refreshAttempts).toBeGreaterThanOrEqual(2);
+});
+
 test("transient refresh failure keeps session", async ({ page }) => {
   await shortLivedSession(page);
   await mockControl("refresh-fail", { mode: "transient" });
@@ -111,7 +135,8 @@ test("create in selected installation shows no access", async ({ page }) => {
   await page.getByRole("option", { name: /^alice/ }).click();
   await page.getByLabel("이름").fill("fresh");
   await page.getByRole("button", { name: "저장소 만들기" }).click();
-  await expect(page.getByText(/GitHub App이 이 저장소에 접근할 수 없습니다/)).toBeVisible();
+  // 접근 확인이 최대 5초 재시도한다.
+  await expect(page.getByText(/GitHub App이 이 저장소에 접근할 수 없습니다/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("link", { name: /설치 설정 열기/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^저장소/ })).toBeVisible();
   await shot(page, "76-app-create-no-access");

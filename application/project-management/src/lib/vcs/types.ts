@@ -133,7 +133,8 @@ export interface VcsClient {
   listCreatableOwners(): Promise<CreatableOwner[]>;
   // 기본 브랜치가 생기도록 초기 커밋 포함
   createRepository(input: CreateRepositoryInput): Promise<RepoSummary>;
-  listRepositories(): Promise<RepoSummary[]>;
+  // App 모드는 이미 조회한 설치 목록을 넘기면 다시 조회하지 않는다.
+  listRepositories(installations?: ServiceInstallation[] | null): Promise<RepoSummary[]>;
   // 설치 개념이 없는 모드(OAuth)는 null
   listInstallations(): Promise<ServiceInstallation[] | null>;
   // 404 → null

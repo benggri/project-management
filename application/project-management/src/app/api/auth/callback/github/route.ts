@@ -12,6 +12,8 @@ export async function GET(req: Request) {
   const code = params.get("code");
 
   const session = await getSession();
+  // 이미 있는 App 세션의 수명을 기본값으로 늘리지 않도록 저장 전에 맞춘다.
+  session.updateConfig(sessionOptions(sessionTtl(session.tokens)));
   const expected = session.oauthState;
   session.oauthState = undefined;
   const codeVerifier = session.pkceVerifier;

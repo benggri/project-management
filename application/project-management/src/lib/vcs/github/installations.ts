@@ -53,8 +53,11 @@ export async function listInstallations(token: string): Promise<ServiceInstallat
     }));
 }
 
-export async function listAppRepositories(token: string): Promise<RepoSummary[]> {
-  const installations = await listInstallations(token);
+export async function listAppRepositories(
+  token: string,
+  known?: ServiceInstallation[],
+): Promise<RepoSummary[]> {
+  const installations = known ?? (await listInstallations(token));
   const lists = await Promise.all(
     installations.map((i) =>
       paginateWrapped<GhRepo & { updated_at?: string }>(

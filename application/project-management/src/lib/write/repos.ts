@@ -42,6 +42,26 @@ export function creatableOwnersForMode(
   return { owners: kept, hidden: owners.length - kept.length };
 }
 
+// 전체 저장소 설치는 접근이 보장되므로 확인하지 않는다. 그 외는 반영 지연을 감안해 재시도하고 403은 접근 불가로 본다.
+async function appCanAccess(
+  vcs: VcsClient,
+  ref: { owner: string; name: string },
+  owner: string,
+  installations: ServiceInstallation[],
+  sleep: (ms: number) => Promise<void>,
+): Promise<boolean> {
+  if (installations.some((i) => i.allRepositories && i.account.toLowerCase() === owner.toLowerCase())) return true;
+  try {
+    for (let i = 0; i <= HEAD_ATTEMPTS; i++) {
+      if (await vcs.getRepository(ref)) return true;
+      if (i < HEAD_ATTEMPTS) await sleep(HEAD_INTERVAL_MS);
+    }
+  } catch (e) {
+    if (!(e instanceof VcsForbiddenError)) throw e;
+  }
+  return false;
+}
+
 export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
   input: CreateRepositoryInput,
@@ -67,7 +87,7 @@ export async function createRepositoryWithSkeleton(
   };
 
   const installations = opts.installations !== undefined ? opts.installations : await vcs.listInstallations();
-  if (installations && !(await vcs.getRepository(ref))) {
+  if (installations && !(await appCanAccess(vcs, ref, repo.owner, installations, sleep))) {
     const settingsUrl =
       installations.find((i) => i.account.toLowerCase() === repo.owner.toLowerCase())?.settingsUrl ?? installUrl();
     return {

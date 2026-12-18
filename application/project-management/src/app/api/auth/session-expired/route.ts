@@ -20,7 +20,8 @@ export async function GET(request: Request) {
   jar.delete(RETRY_COOKIE);
   if (retrying) return redirect("/login?error=auth");
   const back = () => {
-    jar.set(RETRY_COOKIE, next, { httpOnly: true, path: "/", maxAge: 30, sameSite: "lax" });
+    const secure = sessionOptions().cookieOptions?.secure;
+    jar.set(RETRY_COOKIE, next, { httpOnly: true, secure, path: "/", maxAge: 30, sameSite: "lax" });
     return redirect(next);
   };
   // 이 GET은 외부에서 유발될 수 있으므로 토큰이 실제로 401을 받는 경우에만 갱신하거나 세션을 지운다.
