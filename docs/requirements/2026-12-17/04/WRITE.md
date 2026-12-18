@@ -491,3 +491,15 @@ REQ-012 소셜 로그인                       ○검토 중   PR ↗  Issue ↗
 - (2b) `listCreatableOwners`·`createRepository`의 정확한 시그니처, 조직 목록 API(`/user/orgs` vs `/user/memberships/orgs`), 생성 직후 재시도 간격·횟수.
 - (2b) 빈 저장소(docs/ 없음)에서도 열린 `pm:init` PR을 읽을 수 있게 할지 확인(현재 `readDocs` 빈 상태 경로).
 - (2b) `members.md` 노드 편집 함수의 위치(`lib/pm/members-write.ts` 등)와 편집 상태 모델.
+
+### 2b 구현 결과 (구현자 결정 기록)
+
+- **시그니처**: `VcsClient.listCreatableOwners(): Promise<CreatableOwner[]>`(본인 + 조직, login 오름차순, `{login, kind, admin}`), `createRepository(input: {owner, name, description, private}): Promise<RepoSummary>`(`auto_init`으로 초기 커밋 포함). `src/lib/vcs/types.ts`.
+- **조직 목록**: `GET /user` + `GET /user/memberships/orgs?state=active`(`/user/orgs` 대신 — 관리자 여부 `role` 확인용). 생성 시 422 → conflict(이름 중복), 403 → forbidden(조직 생성 권한 없음).
+- **생성 직후 재시도**: 기본 브랜치 head 조회를 1000ms × 최대 5회 재시도(`src/lib/write/repos.ts`). 생성 후 실패하면 partial 결과로 저장소 링크와 앱 내 대시보드 링크를 함께 보여준다.
+- **`index.md`**: `okf_version: "0.3"`(`src/lib/pm/skeleton.ts`). 골격은 `.gitkeep` 5개(`SKELETON_PATHS`)와 `index.md`.
+- **빈 저장소 `pm:init`**: 커밋이 하나라도 있으면 읽기·제안 가능. 커밋이 없는 저장소는 버튼을 비활성화하고 첫 커밋 필요 사유를 표시(`skeletonDecision`).
+- **멤버 편집**: `members.md`의 YAML 노드를 텍스트 스플라이싱으로 제자리 수정(주석·알 수 없는 키 보존). 주석이 있는 flow 목록이나 flow 항목에 키 추가는 `FrontMatterError`로 거부(따옴표 안의 `#`가 있는 flow 목록도 거부). 검증 순서: 중복 추가 → 변경 없음 → 역할 0개 → owner 없음. 열린 `pm:members` PR이 있으면 가장 오래된 PR의 브랜치에 이어서 커밋.
+- **운영 PR 제외**: `pm:init`/`pm:members`/`pm:direct` PR은 검토 목록과 사이드바 개수에서 제외.
+- **링크 라벨**: `WriteResult` 링크 라벨에는 ↗를 넣지 않고 뷰가 외부 링크에만 붙인다. `/`로 시작하는 내부 링크는 `next/link`.
+- **기타**: 성공/부분 성공 문구는 2a 어조로 자체 작성. `역할 편집`은 `role=link`인 일반 Link. Server Action 시그니처는 `(_prev, form)`이며 owner/repo는 hidden input. `DirectBanner`는 `role=status`.
