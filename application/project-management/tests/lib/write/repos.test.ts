@@ -148,4 +148,16 @@ describe("createRepositoryWithSkeleton in app mode", () => {
       redirectTo: "/repos/kim/my-project",
     });
   });
+
+  it("uses the passed installations without refetching", async () => {
+    const f = createFakeVcs({ hideCreatedRepos: true });
+    const spy = vi.spyOn(f.client, "listInstallations");
+    const settingsUrl = "https://github.com/settings/installations/3";
+    const r = await createRepositoryWithSkeleton(f.client, input, {
+      sleep: async () => {},
+      installations: [{ id: "3", account: "kim", accountKind: "user", allRepositories: false, settingsUrl }],
+    });
+    expect(r).toMatchObject({ ok: true, message: REPO_NO_APP_ACCESS_MESSAGE });
+    expect(spy).not.toHaveBeenCalled();
+  });
 });

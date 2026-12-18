@@ -53,13 +53,19 @@ describe("createRepositoryAction", () => {
   it("passes the matching CreatableOwner and the form values", async () => {
     create.mockResolvedValue({ ok: false, code: "invalid", message: "m", links: [] });
     await createRepositoryAction(null, form({ owner: "acme", name: "n", description: "d", visibility: "public" }));
-    expect(create).toHaveBeenCalledWith(vcs, { owner: owners[1], name: "n", description: "d", private: false });
+    expect(create).toHaveBeenCalledWith(
+      vcs,
+      { owner: owners[1], name: "n", description: "d", private: false },
+      { installations: null },
+    );
   });
 
   it("defaults to private unless visibility is public", async () => {
     create.mockResolvedValue({ ok: false, code: "invalid", message: "m", links: [] });
     await createRepositoryAction(null, form({ owner: "alice", name: "n" }));
-    expect(create).toHaveBeenCalledWith(vcs, expect.objectContaining({ owner: owners[0], private: true }));
+    expect(create).toHaveBeenCalledWith(vcs, expect.objectContaining({ owner: owners[0], private: true }), {
+      installations: null,
+    });
   });
 
   it("redirects on success", async () => {

@@ -12,15 +12,20 @@ export async function createRepositoryAction(_prev: WriteResult | null, form: Fo
     return typeof v === "string" ? v : "";
   };
   const result = await withVcs(async (vcs) => {
-    const { owners } = creatableOwnersForMode(await vcs.listCreatableOwners(), await vcs.listInstallations());
+    const installations = await vcs.listInstallations();
+    const { owners } = creatableOwnersForMode(await vcs.listCreatableOwners(), installations);
     const owner = owners.find((o) => o.login === text("owner"));
     if (!owner) return invalid(REPO_OWNER_NOT_FOUND_MESSAGE);
-    return createRepositoryWithSkeleton(vcs, {
-      owner,
-      name: text("name"),
-      description: text("description"),
-      private: text("visibility") !== "public",
-    });
+    return createRepositoryWithSkeleton(
+      vcs,
+      {
+        owner,
+        name: text("name"),
+        description: text("description"),
+        private: text("visibility") !== "public",
+      },
+      { installations },
+    );
   });
   if (wroteSomething(result)) revalidateRepoLayout();
   if (result.ok && result.redirectTo) redirect(result.redirectTo);

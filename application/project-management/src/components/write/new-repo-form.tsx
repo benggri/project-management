@@ -31,6 +31,13 @@ export function NewRepoForm({
   const items = owners.map((o) => ({ value: o.login, label: ownerLabel(o) }));
   const selected = owners.find((o) => o.login === ownerLogin);
   const warn = selected?.kind === "org" && !selected.admin;
+  if (owners.length === 0 && installUrl) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        다른 계정·조직에 만들려면 먼저 그곳에 App을 설치하세요. <InstallLink href={installUrl} />
+      </p>
+    );
+  }
   return (
     <form action={formAction} className="flex max-w-xl flex-col gap-4">
       <input type="hidden" name="owner" value={ownerLogin} />

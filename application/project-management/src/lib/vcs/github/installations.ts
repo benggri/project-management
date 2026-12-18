@@ -12,16 +12,22 @@ interface GhInstallation {
   account: { login: string; type?: string } | null;
 }
 
+type Page<T> = Record<string, T[]>;
+
 // 응답이 { [key]: [...] } 래퍼라 shared의 paginate를 쓸 수 없다.
-async function paginateWrapped<T>(token: string, first: string, key: string, maxPages: number): Promise<T[]> {
+// skipMissing이면 첫 페이지 404(예: 요청 중 삭제된 설치)를 빈 목록으로 본다.
+async function paginateWrapped<T>(
+  token: string,
+  first: string,
+  key: string,
+  maxPages: number,
+  skipMissing = false,
+): Promise<T[]> {
   const items: T[] = [];
   let path: string | null = first;
   for (let page = 0; path && page < maxPages; page++) {
-    const res: Awaited<ReturnType<typeof githubFetch<Record<string, T[]>>>> = await githubFetch<Record<string, T[]>>(
-      token,
-      path,
-    );
-    if (res.status === 404 && page > 0) break;
+    const res = await githubFetch<Page<T>>(token, path);
+    if (res.status === 404 && (page > 0 || skipMissing)) break;
     if (!res.data) throw new Error(`GitHub resource not found: ${path}`);
     items.push(...(res.data[key] ?? []));
     path = nextPath(res.link);
@@ -56,6 +62,7 @@ export async function listAppRepositories(token: string): Promise<RepoSummary[]>
         `/user/installations/${encodeURIComponent(i.id)}/repositories?per_page=100`,
         "repositories",
         MAX_REPO_PAGES_PER_INSTALLATION,
+        true,
       ),
     ),
   );

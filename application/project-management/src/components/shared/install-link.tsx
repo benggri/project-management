@@ -1,6 +1,14 @@
 import { buttonVariants } from "@/components/shared/ui";
 
-export function InstallLink({ href, button = false, label = "App 설치하기" }: { href: string; button?: boolean; label?: string }) {
+export function InstallLink({
+  href,
+  button = false,
+  label = "App 설치하기",
+}: {
+  href: string;
+  button?: boolean;
+  label?: string;
+}) {
   return (
     <a
       href={href}

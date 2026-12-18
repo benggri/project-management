@@ -45,7 +45,8 @@ export function creatableOwnersForMode(
 export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
   input: CreateRepositoryInput,
-  opts: { sleep?: (ms: number) => Promise<void> } = {},
+  // installations를 넘기면 다시 조회하지 않는다(null은 OAuth 모드).
+  opts: { sleep?: (ms: number) => Promise<void>; installations?: ServiceInstallation[] | null } = {},
 ): Promise<WriteResult> {
   const sleep = opts.sleep ?? defaultSleep;
   const problem = validateRepoName(input.name);
@@ -65,7 +66,7 @@ export async function createRepositoryWithSkeleton(
     url: repoUrl(ref),
   };
 
-  const installations = await vcs.listInstallations();
+  const installations = opts.installations !== undefined ? opts.installations : await vcs.listInstallations();
   if (installations && !(await vcs.getRepository(ref))) {
     const settingsUrl =
       installations.find((i) => i.account.toLowerCase() === repo.owner.toLowerCase())?.settingsUrl ?? installUrl();
