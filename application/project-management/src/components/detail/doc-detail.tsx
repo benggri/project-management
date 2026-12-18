@@ -93,8 +93,13 @@ export function DocDetailView({
           {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
           {!doc.id ? docLabel(doc) : null}
         </h1>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>유형 {doc.type}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <dl className="contents">
+            <div className="flex items-baseline gap-1">
+              <dt className="text-muted-foreground">유형</dt>
+              <dd>{doc.type}</dd>
+            </div>
+          </dl>
           {shownStatus ? (
             <span className="flex items-center gap-1">
               <StatusBadge tone={(badge ?? STATUS_LABEL.none).tone} icon={(badge ?? STATUS_LABEL.none).icon}>
@@ -103,8 +108,20 @@ export function DocDetailView({
               {computedStatus ? <span className="text-muted-foreground">계산됨</span> : null}
             </span>
           ) : null}
-          {assignee ? <span>담당자 {assignee}</span> : null}
-          {layer ? <span>레이어 {LAYER_LABEL[layer] ?? layer}</span> : null}
+          <dl className="contents">
+          {assignee ? (
+            <div className="flex items-baseline gap-1">
+              <dt className="text-muted-foreground">담당자</dt>
+              <dd>{assignee}</dd>
+            </div>
+          ) : null}
+          {layer ? (
+            <div className="flex items-baseline gap-1">
+              <dt className="text-muted-foreground">레이어</dt>
+              <dd>{LAYER_LABEL[layer] ?? layer}</dd>
+            </div>
+          ) : null}
+          </dl>
           {doc.review ? (
             <a href={doc.review.url} target="_blank" rel="noreferrer" className="underline">
               변경 검토 중 PR #{doc.review.changeRequestId} ↗
@@ -121,11 +138,11 @@ export function DocDetailView({
           <tbody>
             {Object.entries(doc.fields).map(([key, value]) => (
               <tr key={key} className="border-b align-top">
-                <th scope="row" className="w-48 py-1 pr-3 text-left font-medium">
+                <th scope="row" className="w-48 py-1.5 pr-3 text-left align-top font-mono text-xs font-normal text-muted-foreground">
                   {key}
                 </th>
-                <td className="py-1">
-                  <pre className="whitespace-pre-wrap font-mono text-xs">{renderValue(value)}</pre>
+                <td className="py-1.5 font-mono text-[13px]">
+                  <pre className="whitespace-pre-wrap font-mono text-[13px]">{renderValue(value)}</pre>
                 </td>
               </tr>
             ))}

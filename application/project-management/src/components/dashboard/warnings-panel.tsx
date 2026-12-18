@@ -47,13 +47,13 @@ export function WarningsPanel({
               {warnings.map((w, i) => (
                 <li key={i} className="flex flex-col gap-0.5 rounded-md border p-2">
                   {knownPaths.has(w.path) ? (
-                    <Link href={docHrefIn(repoPath, w.path)} className="break-all text-xs underline">
+                    <Link href={docHrefIn(repoPath, w.path)} className="break-all font-mono text-xs underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <code className="break-all">{w.path}</code>
                     </Link>
                   ) : (
-                    <code className="break-all text-xs">{w.path}</code>
+                    <code className="break-all font-mono text-xs">{w.path}</code>
                   )}
-                  <span>{w.message}</span>
+                  <span className="break-words text-xs text-muted-foreground">{w.message}</span>
                 </li>
               ))}
             </ul>

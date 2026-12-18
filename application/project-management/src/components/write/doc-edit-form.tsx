@@ -36,7 +36,7 @@ export function DocEditForm({
   const [body, setBody] = useState(initialBody);
   if (!open) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setOpen(true)}>
         {openLabel}
       </Button>
     );
