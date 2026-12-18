@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, loginApp, mockControl, mockState, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
@@ -6,13 +7,11 @@ test.afterEach(() => mockControl("reset"));
 test("app login lists installed repositories", async ({ page }) => {
   await loginApp(page, "alice");
   await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "acme/write" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^beta\// })).toHaveCount(0);
 });
 
 test("installed repositories only", async ({ page }) => {
   await loginApp(page, "alice");
-  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/write" })).toBeVisible();
   await expect(page.getByText(/beta\//)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /App 설치 관리/ })).toBeVisible();
   await shot(page, "72-app-repos");
@@ -50,27 +49,35 @@ test("revoked token recovers via 401 fallback", async ({ page }) => {
   expect((await mockState()).refreshCount).toBe(1);
 });
 
+// 로그인과 그 직후 첫 갱신 모두 5분짜리 토큰을 받게 해, 이미 만들어진 세션이 곧 만료되는 상태를 만든다.
+async function shortLivedSession(page: Page) {
+  await mockControl("token-lifetime", { seconds: 300, count: 2 });
+  await loginApp(page, "alice");
+  expect((await mockState()).refreshCount).toBe(1);
+}
+
 test("refresh failure asks to log in again", async ({ page }) => {
-  // 5분 토큰은 로그인 직후 첫 이동에서 갱신되므로, 갱신 실패를 먼저 걸고 로그인한다.
-  await mockControl("token-lifetime", { seconds: 300 });
+  await shortLivedSession(page);
   await mockControl("refresh-fail", { mode: "auth" });
-  await mockControl("viewer", { login: "alice" });
-  await page.goto("/login");
-  await page.getByText("GitHub로 로그인").click();
+  await page.goto("/repos/acme/app");
   await page.waitForURL("**/login?error=expired");
   await expect(page.getByText("로그인이 만료되었습니다. 다시 로그인하세요.")).toBeVisible();
+  const state = await mockState();
+  expect(state.refreshAttempts).toBe(2);
+  expect(state.refreshCount).toBe(1);
   await shot(page, "77-app-refresh-failed");
 });
 
 test("transient refresh failure keeps session", async ({ page }) => {
-  await mockControl("token-lifetime", { seconds: 300 });
+  await shortLivedSession(page);
   await mockControl("refresh-fail", { mode: "transient" });
-  await loginApp(page, "alice");
+  const before = (await mockState()).refreshAttempts;
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
   await page.goto("/repos");
   await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
   expect(page.url()).not.toContain("/login");
+  expect((await mockState()).refreshAttempts).toBeGreaterThan(before);
 });
 
 test("repo without installation shows hint", async ({ page }) => {
@@ -106,6 +113,6 @@ test("create in selected installation shows no access", async ({ page }) => {
   await page.getByRole("button", { name: "저장소 만들기" }).click();
   await expect(page.getByText(/GitHub App이 이 저장소에 접근할 수 없습니다/)).toBeVisible();
   await expect(page.getByRole("link", { name: /설치 설정 열기/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /저장소/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^저장소/ })).toBeVisible();
   await shot(page, "76-app-create-no-access");
 });

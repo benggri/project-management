@@ -21,12 +21,17 @@ const DEFAULT_INSTALLATIONS: Omit<MockInstallation, "id">[] = [
 
 export interface MockAppState {
   refreshCount: number;
-  nextLifetime: number | null;
+  refreshAttempts: number;
+  // 4b에서 설치 토큰 요청의 App JWT 서명을 검증할 때 쓴다.
+  publicKey: string | null;
+  // 다음 `left`번 발급하는 UAT에 `seconds` 수명을 적용한다.
+  nextLifetime: { seconds: number; left: number } | null;
   refreshFail: "auth" | "transient" | null;
   challenge: string | null;
   issue(login: string): TokenResponse;
   refresh(refreshToken: string): TokenResponse | null;
   isAccessToken(token: string): boolean;
+  loginOf(token: string): string | null;
   revokeAccessTokens(): void;
   installationsFor(login: string): MockInstallation[];
   setInstallations(login: string, items: Omit<MockInstallation, "id">[]): void;
@@ -51,6 +56,8 @@ export function createAppState(): MockAppState {
 
   const state: MockAppState = {
     refreshCount: 0,
+    refreshAttempts: 0,
+    publicKey: process.env.MOCK_APP_PUBLIC_KEY ?? null,
     nextLifetime: null,
     refreshFail: null,
     challenge: null,
@@ -59,8 +66,8 @@ export function createAppState(): MockAppState {
       const refresh = `ghr_${login}_${seq}_${randomBytes(6).toString("hex")}`;
       accessTokens.set(access, { login, access });
       refreshTokens.set(refresh, login);
-      const expiresIn = state.nextLifetime ?? ACCESS_LIFETIME;
-      state.nextLifetime = null;
+      const expiresIn = state.nextLifetime?.seconds ?? ACCESS_LIFETIME;
+      if (state.nextLifetime && --state.nextLifetime.left <= 0) state.nextLifetime = null;
       return {
         access_token: access,
         refresh_token: refresh,
@@ -79,6 +86,7 @@ export function createAppState(): MockAppState {
       return state.issue(login);
     },
     isAccessToken: (token) => accessTokens.has(token),
+    loginOf: (token) => accessTokens.get(token)?.login ?? null,
     revokeAccessTokens: () => accessTokens.clear(),
     installationsFor: (login) => overrides.get(login) ?? withIds(DEFAULT_INSTALLATIONS),
     setInstallations: (login, items) => void overrides.set(login, withIds(items)),

@@ -66,12 +66,10 @@ export async function loginAs(page: Page, loginName: MockViewer) {
   await login(page);
 }
 
-export async function loginApp(page: Page, viewer: MockViewer) {
-  await mockControl("viewer", { login: viewer });
-  await login(page);
-}
+// App 모드 인스턴스(baseURL)에서도 흐름이 같아 loginAs를 그대로 쓴다.
+export const loginApp = loginAs;
 
 export async function mockState() {
   const res = await fetch(`${MOCK_URL}/__mock/state`);
-  return (await res.json()) as { refreshCount: number };
+  return (await res.json()) as { refreshCount: number; refreshAttempts: number };
 }

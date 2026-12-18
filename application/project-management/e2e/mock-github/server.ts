@@ -83,9 +83,9 @@ function installedRepos(inst: MockInstallation): string[] {
   return names.filter((n) => n.toLowerCase().startsWith(`${owner}/`));
 }
 
-function isInstalled(full: string): boolean {
+function isInstalled(full: string, login: string): boolean {
   const key = full.toLowerCase();
-  const inst = app.installationsFor(write.viewer);
+  const inst = app.installationsFor(login);
   // acme/secret·acme/forbidden 같은 고정 응답 저장소는 설치 여부와 무관하게 원래 응답을 유지한다.
   return inst.some(
     (i) =>
@@ -527,11 +527,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     target.tags.add(body.tag);
     return json(res, 200, { ok: true });
   }
-  if (method === "GET" && path === "/__mock/state") return json(res, 200, { refreshCount: app.refreshCount });
+  if (method === "GET" && path === "/__mock/state") return json(res, 200, {
+    refreshCount: app.refreshCount,
+    refreshAttempts: app.refreshAttempts,
+    hasPublicKey: !!app.publicKey,
+  });
   if (method === "POST" && path === "/__mock/token-lifetime") {
-    const body = JSON.parse((await readBody(req)) || "{}") as { seconds?: number };
+    const body = JSON.parse((await readBody(req)) || "{}") as { seconds?: number; count?: number };
     if (typeof body.seconds !== "number" || body.seconds <= 0) return json(res, 400, { message: "invalid seconds" });
-    app.nextLifetime = body.seconds;
+    app.nextLifetime = { seconds: body.seconds, left: body.count ?? 1 };
     return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/revoke-user-token") {
@@ -580,9 +584,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     };
     if (body.client_id === APP_CLIENT_ID) {
       if (body.grant_type === "refresh_token") {
+        app.refreshAttempts++;
         if (app.refreshFail === "transient") return json(res, 502, { message: "Bad Gateway" });
+        if (app.refreshFail === "auth") return json(res, 200, { error: "bad_refresh_token" });
         const tokens = app.refresh(body.refresh_token ?? "");
-        if (app.refreshFail === "auth" || !tokens) return json(res, 200, { error: "bad_refresh_token" });
+        if (!tokens) return json(res, 200, { error: "bad_refresh_token" });
         return json(res, 200, tokens);
       }
       const verifier = body.code_verifier ?? "";
@@ -598,12 +604,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // 이하는 인증이 필요한 API
   const bearer = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
   const appToken = app.isAccessToken(bearer);
+  const actor = app.loginOf(bearer) ?? write.viewer;
   if (expired || (bearer !== TOKEN && !appToken)) {
     return json(res, 401, { message: "Bad credentials" });
   }
 
   if (method === "GET" && path === "/user/installations") {
-    const items = app.installationsFor(write.viewer);
+    const items = app.installationsFor(actor);
     return json(res, 200, {
       total_count: items.length,
       installations: items.map((i) => ({
@@ -616,7 +623,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   const instRepos = /^\/user\/installations\/(\d+)\/repositories$/.exec(path);
   if (method === "GET" && instRepos) {
-    const inst = app.installationsFor(write.viewer).find((i) => String(i.id) === instRepos[1]);
+    const inst = app.installationsFor(actor).find((i) => String(i.id) === instRepos[1]);
     if (!inst) return json(res, 404, { message: "Not Found" });
     const repositories = installedRepos(inst).map((n) => repoJson(n));
     return json(res, 200, { total_count: repositories.length, repositories });
@@ -665,7 +672,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (method === "POST" && path === "/graphql") {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
-    if (appToken && full && !isInstalled(`${full[1]}/${full[2]}`)) return json(res, 200, { data: { repository: null } });
+    if (appToken && full && !isInstalled(`${full[1]}/${full[2]}`, actor)) return json(res, 200, { data: { repository: null } });
     const gqlRepo = full ? stateRepo(`${full[1]}/${full[2]}`) : undefined;
     if (gqlRepo) return json(res, 200, writeGraphql(gqlRepo, query));
     const docs = full ? REPOS[`${full[1]}/${full[2]}`]?.docs : null;
@@ -679,7 +686,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
-  if (appToken && m && !isInstalled(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`)) {
+  if (appToken && m && !isInstalled(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`, actor)) {
     return json(res, 404, { message: "Not Found" });
   }
   const target = m ? stateRepo(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`) : undefined;
