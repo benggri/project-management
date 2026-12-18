@@ -84,10 +84,8 @@ test("refresh failure during a server action sends the user to login", async ({ 
   await loginApp(page, "alice");
   // 중단된 /repos 렌더가 서버에서 계속 옛 토큰을 쓰지 않도록 목록이 끝까지 그려진 뒤 이동한다.
   await expect(page.getByRole("link", { name: "acme/app", exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle");
   await page.goto("/repos/new");
   await expect(page.getByRole("combobox", { name: "소유자" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
   await mockControl("refresh-fail", { mode: "auth" });
   await page.getByRole("combobox", { name: "소유자" }).click();
   await page.getByRole("option", { name: /^alice/ }).click();

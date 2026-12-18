@@ -75,7 +75,8 @@ export async function mockState() {
     refreshCount: number;
     refreshAttempts: number;
     lastInstallationTokenRequest: { repositories: string[]; permissions: Record<string, string> } | null;
-    commitMessages: string[];
+    commits: { repo: string; message: string; author: string }[];
+    repos: Record<string, { branches: string[]; issues: number[] }>;
     pulls: { repo: string; number: number; user: string }[];
   };
 }

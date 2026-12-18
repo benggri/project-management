@@ -219,11 +219,12 @@ async function handleWriteRepo(
   url: URL,
   method: string,
   rest: string,
+  actor: string = write.viewer,
   service = false,
 ) {
   // 설치 토큰은 그 저장소에만 쓸 수 있고, 만든 항목의 작성자는 봇이다.
-  const canPush = service || !!permissionsOf(r, write.viewer).push;
-  const author = service ? BOT_REST_LOGIN : write.viewer;
+  const canPush = service || !!permissionsOf(r, actor).push;
+  const author = actor;
   const readJson = async () => JSON.parse((await readBody(req)) || "{}") as ReqBody;
   const forbidden = () => json(res, 403, { message: "Resource not accessible" });
   const notFound = () => json(res, 404, { message: "Not Found" });
@@ -292,7 +293,7 @@ async function handleWriteRepo(
     const body = await readJson();
     if (typeof body.tree !== "string" || !r.trees.has(body.tree)) return json(res, 422, { message: "Tree does not exist" });
     const c = r.putCommit(String(body.message ?? ""), body.tree as string, body.parents ?? []);
-    if (service) app.commitMessages.push(c.message);
+    app.commits.push({ repo: r.full, message: c.message, author });
     return json(res, 201, { sha: c.sha, tree: { sha: c.treeSha } });
   }
   if (rest === "/git/trees" && method === "POST") {
@@ -399,7 +400,7 @@ async function handleWriteRepo(
     if (method === "POST") {
       const body = await readJson();
       const event = String(body.event ?? "COMMENT");
-      if (event !== "COMMENT" && item.user === write.viewer) {
+      if (event !== "COMMENT" && item.user === actor) {
         return json(res, 422, { message: "Can not approve your own pull request" });
       }
       const state = event === "APPROVE" ? "APPROVED" : event === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "COMMENTED";
@@ -559,7 +560,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     refreshAttempts: app.refreshAttempts,
     hasPublicKey: !!app.publicKey,
     lastInstallationTokenRequest: app.lastInstallationTokenRequest,
-    commitMessages: app.commitMessages,
+    commits: app.commits,
+    repos: Object.fromEntries(
+      [...write.repos.values()].map((r) => [
+        r.full,
+        { branches: [...r.branches.keys()], issues: [...r.items.values()].filter((i) => i.kind === "issue").map((i) => i.number) },
+      ]),
+    ),
     pulls: [...write.repos.values()].flatMap((r) =>
       [...r.items.values()].filter((i) => i.kind === "pull").map((i) => ({ repo: r.full, number: i.number, user: i.user })),
     ),
@@ -665,11 +672,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const bearer = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
   const serviceRepo = app.serviceRepoOf(bearer);
   const appToken = app.isAccessToken(bearer);
-  const actor = app.loginOf(bearer) ?? write.viewer;
+  const actor = app.loginOf(bearer) ?? (serviceRepo ? BOT_REST_LOGIN : write.viewer);
   if (expired || (bearer !== TOKEN && !appToken && !serviceRepo)) {
     return json(res, 401, { message: "Bad credentials" });
   }
 
+  // 설치 토큰은 저장소 범위라 사용자 API와 저장소가 없는 GraphQL 질의에는 쓸 수 없다.
+  if (serviceRepo && path.startsWith("/user")) return json(res, 403, { message: "Resource not accessible by integration" });
   if (method === "GET" && path === "/user/installations") {
     const items = app.installationsFor(actor);
     return json(res, 200, {
@@ -743,6 +752,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (method === "POST" && path === "/graphql") {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
+    if (serviceRepo && !full) return json(res, 403, { message: "Resource not accessible by integration" });
     if (appToken && full && !isInstalled(`${full[1]}/${full[2]}`, actor)) return json(res, 200, { data: { repository: null } });
     if (serviceRepo && full && `${full[1]}/${full[2]}`.toLowerCase() !== serviceRepo) return json(res, 200, { data: { repository: null } });
     const gqlRepo = full ? stateRepo(`${full[1]}/${full[2]}`) : undefined;
@@ -765,7 +775,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 404, { message: "Not Found" });
   }
   const target = m ? stateRepo(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`) : undefined;
-  if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "", !!serviceRepo);
+  if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "", actor, !!serviceRepo);
   if (method === "GET" && m) {
     const full = `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`;
     const rest = m[3] ?? "";

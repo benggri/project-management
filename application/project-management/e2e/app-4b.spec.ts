@@ -47,8 +47,11 @@ test("read client creates REQ through the app", async ({ page }) => {
 
   const state = await mockState();
   expect(state.pulls).toEqual([expect.objectContaining({ repo: REPO, user: "pm-e2e[bot]" })]);
-  expect(state.commitMessages.length).toBeGreaterThanOrEqual(2);
-  for (const message of state.commitMessages) expect(message).toContain("\n\nCo-authored-by: grace <");
+  expect(state.commits.length).toBeGreaterThanOrEqual(2);
+  for (const commit of state.commits) {
+    expect(commit.author).toBe("pm-e2e[bot]");
+    expect(commit.message).toContain("\n\nCo-authored-by: grace <");
+  }
   expect(state.lastInstallationTokenRequest).toEqual({
     repositories: ["app-proxy"],
     permissions: { contents: "write", pull_requests: "write", issues: "write", metadata: "read" },
@@ -58,10 +61,14 @@ test("read client creates REQ through the app", async ({ page }) => {
 test("read client edits own REQ under review", async ({ page }) => {
   await createAs(page, "grace", "수정할 요청");
   await expect(page.locator("article").getByText(NOTICE)).toBeVisible();
+  const before = (await mockState()).commits.length;
   await editBody(page, "검토 중에 고친 본문");
   await expect(page.locator("article:visible").getByText("검토 중에 고친 본문")).toBeVisible();
+  await expect.poll(async () => (await mockState()).commits.length).toBe(before + 1);
   const state = await mockState();
-  expect(state.commitMessages.at(-1)).toContain("Co-authored-by: grace <");
+  expect(state.commits.at(-1)).toEqual(
+    expect.objectContaining({ author: "pm-e2e[bot]", message: expect.stringContaining("Co-authored-by: grace <") }),
+  );
 });
 
 test("owner merges, read client edits merged REQ", async ({ page }) => {
@@ -87,12 +94,16 @@ test("installation token failure creates nothing", async ({ page }) => {
   await switchTo(page, "grace");
   await page.goto(`/repos/${REPO}/reviews`);
   await expect(page.getByText("검토 중인 문서가 없습니다")).toBeVisible();
+  const before = (await mockState()).repos[REPO];
   await mockControl("installation-token-fail");
   await submitRequest(page, "토큰 실패 요청");
   await page.getByRole("button", { name: "요청 등록" }).click();
   await expect(page.getByText(TOKEN_FAIL)).toBeVisible();
   await shot(page, "81-app-proxy-token-fail");
-  expect((await mockState()).pulls).toEqual([]);
+  const after = await mockState();
+  expect(after.pulls).toEqual([]);
+  expect(after.repos[REPO]).toEqual(before);
+  expect(after.commits).toEqual([]);
   await page.goto(`/repos/${REPO}/reviews`);
   await expect(page.getByText("검토 중인 문서가 없습니다")).toBeVisible();
 });

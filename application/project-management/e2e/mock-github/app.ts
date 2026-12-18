@@ -35,8 +35,8 @@ export interface MockAppState {
   publicKey: string | null;
   installationTokenFail: boolean;
   lastInstallationTokenRequest: InstallationTokenRequest | null;
-  // ghs_ 토큰으로 만든 커밋의 메시지(만든 순서).
-  commitMessages: string[];
+  // /git/commits로 만든 커밋(만든 순서). author는 호출한 주체(설치 토큰이면 봇).
+  commits: { repo: string; message: string; author: string }[];
   verifyAppJwt(authorization: string | undefined, now?: number): boolean;
   issueInstallationToken(repoFull: string): string;
   // 설치 토큰이 쓸 수 있는 저장소(소문자 full name). 없으면 null.
@@ -78,16 +78,21 @@ export function createAppState(): MockAppState {
     publicKey: process.env.MOCK_APP_PUBLIC_KEY ?? null,
     installationTokenFail: false,
     lastInstallationTokenRequest: null,
-    commitMessages: [],
+    commits: [],
     verifyAppJwt(authorization, now = Date.now()) {
       const jwt = /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
       const parts = jwt?.split(".");
       if (!state.publicKey || !parts || parts.length !== 3) return false;
       try {
         const header = JSON.parse(Buffer.from(parts[0], "base64url").toString()) as { alg?: string };
-        const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as { iss?: unknown; exp?: unknown };
+        const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as {
+          iss?: unknown;
+          iat?: unknown;
+          exp?: unknown;
+        };
         if (header.alg !== "RS256" || String(claims.iss) !== APP_ID) return false;
-        if (typeof claims.exp !== "number" || claims.exp * 1000 <= now) return false;
+        if (typeof claims.exp !== "number" || typeof claims.iat !== "number") return false;
+        if (claims.exp * 1000 <= now || claims.iat * 1000 > now || claims.exp - claims.iat > 600) return false;
         return verify(
           "RSA-SHA256",
           Buffer.from(`${parts[0]}.${parts[1]}`),
