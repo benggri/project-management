@@ -1,5 +1,6 @@
 "use client";
 
+import { scrollShadowClass } from "@/components/shared/field-styles";
 import { Globe, Lock, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -58,7 +59,7 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
           }
         />
       ) : (
-        <Table>
+        <Table containerClassName={scrollShadowClass}>
           <TableHeader>
             <TableRow>
               <TableHead>저장소</TableHead>

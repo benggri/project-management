@@ -7,6 +7,7 @@ export function SectionNav({ myWork, work, warnings, members }: { myWork?: boole
     { href: "#warnings", label: "경고", count: warnings },
     { href: "#members", label: "멤버", count: members },
   ];
+  // top-24 on mobile sits below the app header and the sticky repo-menu row (both h-12).
   return (
     <nav aria-label="섹션" className="sticky top-24 md:top-12 z-10 -mx-6 border-b bg-background/95 px-6 py-2 supports-backdrop-filter:backdrop-blur motion-reduce:bg-background">
       <ul className="flex gap-2 overflow-x-auto text-sm whitespace-nowrap">

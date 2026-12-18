@@ -1,3 +1,4 @@
+import { scrollShadowClass } from "@/components/shared/field-styles";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { MEMBER_LABEL } from "@/components/dashboard/status-labels";
@@ -113,14 +114,8 @@ export function MembersPanel({
     <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       {header}
       <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p>
-      <div
-        className="overflow-x-auto"
-        style={{
-          background:
-            "linear-gradient(to right, var(--background) 30%, transparent) left / 2rem 100% no-repeat local, linear-gradient(to left, var(--background) 30%, transparent) right / 2rem 100% no-repeat local, linear-gradient(to right, oklch(0 0 0 / 15%), transparent) left / 0.75rem 100% no-repeat scroll, linear-gradient(to left, oklch(0 0 0 / 15%), transparent) right / 0.75rem 100% no-repeat scroll",
-        }}
-      >
-        <Table>
+      <div>
+        <Table containerClassName={scrollShadowClass}>
           <TableHeader>
             <TableRow>
               <TableHead>멤버</TableHead>
