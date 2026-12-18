@@ -1,0 +1,236 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import { Button } from "@/components/shared/ui";
+import { DisabledReason } from "@/components/write/disabled-reason";
+import { DocEditForm } from "@/components/write/doc-edit-form";
+import { WriteResultView } from "@/components/write/write-result";
+import { LAYERS } from "@/lib/pm/members-write";
+import type { DocEditData } from "@/lib/write/doc-edit";
+import type { WriteResult } from "@/lib/write/result";
+
+type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
+
+const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm disabled:opacity-50";
+const optionLabel = (value: string) => statusLabel(value)?.label ?? value;
+
+function Hidden({ owner, repo, path }: { owner: string; repo: string; path: string }) {
+  return (
+    <>
+      <input type="hidden" name="owner" value={owner} />
+      <input type="hidden" name="repo" value={repo} />
+      <input type="hidden" name="path" value={path} />
+    </>
+  );
+}
+
+function StatusForm({
+  owner,
+  repo,
+  data,
+  locked,
+  action,
+}: {
+  owner: string;
+  repo: string;
+  data: DocEditData;
+  locked: boolean;
+  action: Action;
+}) {
+  const status = data.status!;
+  const [result, formAction, pending] = useActionState(action, null);
+  const [to, setTo] = useState(status.current ?? "");
+  const selected = status.options.find((o) => o.value === to);
+  const blocked = locked || !selected || !selected.decision.allowed;
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <Hidden owner={owner} repo={repo} path={data.path} />
+      <input type="hidden" name="from" value={status.current ?? ""} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="edit-status" className="text-sm font-medium">
+          상태
+        </label>
+        <select
+          id="edit-status"
+          name="to"
+          className={selectClass}
+          value={to}
+          disabled={locked || pending}
+          onChange={(e) => setTo(e.target.value)}
+        >
+          {status.current === null ? (
+            <option value="" disabled>
+              상태 없음
+            </option>
+          ) : null}
+          {status.options.map((o) => (
+            <option key={o.value} value={o.value} disabled={!o.decision.allowed && o.value !== status.current}>
+              {optionLabel(o.value)}
+            </option>
+          ))}
+        </select>
+        <Button type="submit" size="sm" disabled={blocked || pending} aria-busy={pending}>
+          상태 저장
+        </Button>
+      </div>
+      {status.options.some((o) => !o.decision.allowed && o.value !== status.current) ? (
+        <ul aria-label="제한 사유" className="text-xs text-muted-foreground">
+          {status.options
+            .filter((o) => !o.decision.allowed && o.value !== status.current)
+            .map((o) => (
+              <li key={o.value}>
+                {optionLabel(o.value)}: {o.decision.allowed ? "" : o.decision.reason}
+              </li>
+            ))}
+        </ul>
+      ) : null}
+      <WriteResultView result={result} />
+    </form>
+  );
+}
+
+function AssignmentForm({
+  owner,
+  repo,
+  data,
+  locked,
+  action,
+}: {
+  owner: string;
+  repo: string;
+  data: DocEditData;
+  locked: boolean;
+  action: Action;
+}) {
+  const a = data.assignment!;
+  const [result, formAction, pending] = useActionState(action, null);
+  const [layer, setLayer] = useState(a.layer ?? "");
+  const [assignee, setAssignee] = useState(a.assignee ?? "");
+  const pool = a.candidates[layer] ?? a.candidates[""] ?? [];
+  const options = assignee && !pool.includes(assignee) && assignee === a.assignee ? [...pool, assignee] : pool;
+  const unchanged = layer === (a.layer ?? "") && assignee === (a.assignee ?? "");
+  const disabled = locked || !a.decision.allowed;
+  const submit = (
+    <Button type="submit" size="sm" disabled={disabled || unchanged || pending} aria-busy={pending}>
+      담당 저장
+    </Button>
+  );
+  const layers: readonly string[] = a.layer && !LAYERS.includes(a.layer as never) ? [...LAYERS, a.layer] : LAYERS;
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <Hidden owner={owner} repo={repo} path={data.path} />
+      <input type="hidden" name="fromAssignee" value={a.assignee ?? ""} />
+      <input type="hidden" name="fromLayer" value={a.layer ?? ""} />
+      <div className="flex flex-wrap items-center gap-2">
+        {a.layers ? (
+          <>
+            <label htmlFor="edit-layer" className="text-sm font-medium">
+              레이어
+            </label>
+            <select
+              id="edit-layer"
+              name="toLayer"
+              className={selectClass}
+              value={layer}
+              disabled={disabled || pending}
+              onChange={(e) => {
+                const next = e.target.value;
+                setLayer(next);
+                if (assignee && !(a.candidates[next] ?? []).includes(assignee)) setAssignee("");
+              }}
+            >
+              <option value="">레이어 없음</option>
+              {layers.map((l) => (
+                <option key={l} value={l}>
+                  {LAYER_LABEL[l] ?? l}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
+        <label htmlFor="edit-assignee" className="text-sm font-medium">
+          담당자
+        </label>
+        <select
+          id="edit-assignee"
+          name="toAssignee"
+          className={selectClass}
+          value={assignee}
+          disabled={disabled || pending}
+          onChange={(e) => setAssignee(e.target.value)}
+        >
+          <option value="">담당자 없음</option>
+          {options.map((login) => (
+            <option key={login} value={login}>
+              {login}
+            </option>
+          ))}
+        </select>
+        {!locked && !a.decision.allowed ? <DisabledReason decision={a.decision}>{submit}</DisabledReason> : submit}
+      </div>
+      <WriteResultView result={result} />
+    </form>
+  );
+}
+
+export function DocEditPanel({
+  owner,
+  repo,
+  data,
+  statusAction,
+  assignmentAction,
+  editAction,
+}: {
+  owner: string;
+  repo: string;
+  data: DocEditData;
+  statusAction: Action;
+  assignmentAction: Action;
+  editAction: Action;
+}) {
+  const locked = data.lock !== null;
+  const statusOpen = data.status?.options.some((o) => o.decision.allowed) ?? false;
+  const nothing = !locked && !statusOpen && !data.assignment?.decision.allowed && !data.edit.decision.allowed;
+  if (nothing) {
+    const reason =
+      data.status?.options.find((o) => !o.decision.allowed && o.value !== data.status?.current)?.decision ??
+      data.assignment?.decision ??
+      data.edit.decision;
+    return reason.allowed ? null : <p className="text-sm text-muted-foreground">{reason.reason}</p>;
+  }
+  return (
+    <section aria-labelledby="doc-edit-heading" className="flex flex-col gap-3 rounded-md border p-4">
+      <h2 id="doc-edit-heading" className="text-lg font-semibold">
+        편집
+      </h2>
+      {locked ? <p className="text-sm text-muted-foreground">{data.lock}</p> : null}
+      {data.status ? <StatusForm owner={owner} repo={repo} data={data} locked={locked} action={statusAction} /> : null}
+      {data.assignment ? <AssignmentForm owner={owner} repo={repo} data={data} locked={locked} action={assignmentAction} /> : null}
+      {locked ? (
+        <Button type="button" variant="outline" size="sm" disabled>
+          제목·본문 수정
+        </Button>
+      ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
+        <DisabledReason
+          decision={data.edit.decision.allowed ? { allowed: false, reason: "문서를 읽을 수 없습니다" } : data.edit.decision}
+        >
+          <Button type="button" variant="outline" size="sm">
+            제목·본문 수정
+          </Button>
+        </DisabledReason>
+      ) : (
+        <DocEditForm
+          owner={owner}
+          repo={repo}
+          path={data.path}
+          baseBlobSha={data.edit.baseBlobSha}
+          initialTitle={data.edit.title}
+          initialBody={data.edit.body}
+          openLabel="제목·본문 수정"
+          action={editAction}
+        />
+      )}
+    </section>
+  );
+}

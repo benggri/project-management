@@ -1,0 +1,258 @@
+import { assigneeCandidates } from "@/lib/pm/assignees";
+import { releaseTarget } from "@/lib/pm/graph";
+import { LAYERS } from "@/lib/pm/members-write";
+import { STATUSES, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
+import { replaceBody, setFields } from "@/lib/pm/okf-write";
+import { can, workEditDecision, type Decision } from "@/lib/pm/permissions";
+import { releaseStatusDecision } from "@/lib/pm/release";
+import { testStatusDecision } from "@/lib/pm/test-run";
+import { canTransition, type BoardType } from "@/lib/pm/transitions";
+import { VcsAuthError, type VcsClient } from "@/lib/vcs";
+import { loadCandidatePool } from "./breakdown";
+import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { commitOrPropose, lockReason, readForWrite } from "./direct";
+import { saveBoard } from "./board";
+import { CONFLICT_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
+
+export const EDIT_TYPES = ["epic", "story", "task", "ops-task", "bug", "test", "release"];
+const ASSIGN_TYPES: readonly string[] = ["task", "bug", "ops-task"];
+const LAYER_TYPES: readonly string[] = ["task", "bug"];
+const DIRECT_MESSAGE = "저장소에 반영했습니다";
+export const CHANGED_FIRST_MESSAGE = "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요";
+
+export interface DocEditData {
+  path: string;
+  type: string;
+  id: string;
+  status: { current: string | null; options: { value: string; decision: Decision }[] } | null;
+  assignment: {
+    assignee: string | null;
+    layer: string | null;
+    candidates: Record<string, string[]>;
+    layers: boolean;
+    decision: Decision;
+  } | null;
+  edit: { decision: Decision; baseBlobSha: string | null; title: string; body: string };
+  lock: string | null;
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const idOf = (doc: ParsedDoc) => doc.id ?? doc.type;
+const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
+
+interface TagInfo {
+  name: string | null;
+  repo: string;
+  exists: boolean;
+}
+
+// 접근할 수 없거나 조회에 실패한 태그는 없는 것으로 본다.
+async function tagInfo(vcs: VcsClient, state: RepoState, doc: ParsedDoc): Promise<TagInfo> {
+  const { repo, tag } = releaseTarget(doc, `${state.ref.owner}/${state.ref.name}`);
+  if (!tag) return { name: null, repo, exists: false };
+  const [owner, name] = repo.split("/");
+  try {
+    return { name: tag, repo, exists: await vcs.tagExists({ owner, name }, tag) };
+  } catch (e) {
+    if (e instanceof VcsAuthError) throw e;
+    return { name: tag, repo, exists: false };
+  }
+}
+
+export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string): Promise<DocEditData | null> {
+  const doc = state.docs.find((d) => d.path === path);
+  if (!doc || !EDIT_TYPES.includes(doc.type)) return null;
+  const base = await readForWrite(vcs, state, path);
+  if (!base) return null;
+  const parsed = parseDocument({ path, content: base.content });
+  const ctx = permissionContext(state);
+  const type = doc.type;
+  const from = doc.status;
+
+  let status: DocEditData["status"] = null;
+  if (STATUSES[type]) {
+    const tag = type === "release" ? await tagInfo(vcs, state, doc) : null;
+    const decide = (to: string): Decision => {
+      if (type === "test") return testStatusDecision(ctx, from, to);
+      if (type === "release") return releaseStatusDecision(ctx, from, to, tag!);
+      const perm = can("work.status", ctx);
+      if (!perm.allowed) return perm;
+      return canTransition({
+        type: type as BoardType,
+        from,
+        to,
+        assignee: str(doc.fields["x-pm-assignee"]),
+        viewer: state.viewer.login,
+        roles: state.roles,
+      });
+    };
+    status = { current: from, options: STATUSES[type].map((value) => ({ value, decision: decide(value) })) };
+  }
+
+  let assignment: DocEditData["assignment"] = null;
+  if (ASSIGN_TYPES.includes(type)) {
+    const { entries, collaborators } = await loadCandidatePool(vcs, state);
+    const candidates: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, type as BoardType, null) };
+    if (LAYER_TYPES.includes(type)) {
+      for (const layer of LAYERS) candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
+    }
+    assignment = {
+      assignee: str(doc.fields["x-pm-assignee"]),
+      layer: str(doc.fields["x-pm-layer"]),
+      candidates,
+      layers: LAYER_TYPES.includes(type),
+      decision: can("work.assign", ctx),
+    };
+  }
+
+  return {
+    path,
+    type,
+    id: idOf(doc),
+    status,
+    assignment,
+    edit: {
+      decision: workEditDecision(ctx, type),
+      baseBlobSha: base.baseBlobSha,
+      title: str(parsed?.fields.title) ?? doc.title ?? "",
+      body: parsed?.body ?? doc.body,
+    },
+    lock: lockReason(state, path),
+  };
+}
+
+export async function changeDocStatus(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { path: string; from: string | null; to: string },
+  label: (s: string | null) => string,
+): Promise<WriteResult> {
+  const doc = state.docs.find((d) => d.path === input.path);
+  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  const id = idOf(doc);
+
+  if (doc.type === "task" || doc.type === "bug" || doc.type === "ops-task") {
+    const r = await saveBoard(vcs, state, [{ path: input.path, status: { from: input.from, to: input.to } }], label);
+    if (r.stale.length > 0) return { ok: false, code: "conflict", message: r.stale[0].message, links: [] };
+    if (r.rejected.length > 0 || !r.result.ok) return r.result;
+    return { ...r.result, message: `${id} 상태를 바꿨습니다${via(r.result)}` };
+  }
+  if (doc.type !== "test" && doc.type !== "release") return invalid("이 문서는 상태를 바꿀 수 없습니다");
+
+  const ctx = permissionContext(state);
+  const perm = can(doc.type === "test" ? "test.write" : "release.write", ctx);
+  if (!perm.allowed) return forbidden(perm.reason);
+  const d =
+    doc.type === "test"
+      ? testStatusDecision(ctx, input.from, input.to)
+      : releaseStatusDecision(
+          ctx,
+          input.from,
+          input.to,
+          input.to === "released" ? await tagInfo(vcs, state, doc) : { name: null, repo: "", exists: true },
+        );
+  if (!d.allowed) return invalid(d.reason);
+  const locked = lockReason(state, input.path);
+  if (locked) return invalid(locked);
+
+  const base = await readForWrite(vcs, state, input.path);
+  if (!base) return invalid("문서를 찾을 수 없습니다");
+  const current = parseDocument({ path: input.path, content: base.content })?.status ?? null;
+  if (current !== input.from) return { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] };
+  try {
+    const title = `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
+    const r = await commitOrPropose(vcs, state, {
+      title,
+      message: title,
+      files: [{ path: input.path, content: setFields(base.content, { "x-pm-status": input.to }), baseBlobSha: base.baseBlobSha }],
+    });
+    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${via(r)}` } : r;
+  } catch (e) {
+    return toWriteError(e);
+  }
+}
+
+export async function updateAssignment(
+  vcs: VcsClient,
+  state: RepoState,
+  input: {
+    path: string;
+    assignee: { from: string | null; to: string | null };
+    layer: { from: string | null; to: string | null };
+  },
+): Promise<WriteResult> {
+  const doc = state.docs.find((d) => d.path === input.path);
+  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  const perm = can("work.assign", permissionContext(state));
+  if (!perm.allowed) return forbidden(perm.reason);
+  if (!ASSIGN_TYPES.includes(doc.type)) return invalid("이 문서는 담당자를 지정할 수 없습니다");
+  const { assignee, layer } = input;
+  if (layer.to !== null && (!LAYER_TYPES.includes(doc.type) || !(LAYERS as readonly string[]).includes(layer.to))) {
+    return invalid("레이어를 확인하세요");
+  }
+  const assigneeChanged = assignee.to !== assignee.from;
+  const layerChanged = layer.to !== layer.from;
+  if (!assigneeChanged && !layerChanged) return invalid("바뀐 내용이 없습니다");
+  if (assignee.to !== null && (assigneeChanged || layerChanged)) {
+    const { entries, collaborators } = await loadCandidatePool(vcs, state);
+    if (!assigneeCandidates(entries, collaborators, doc.type as BoardType, layer.to).includes(assignee.to)) {
+      return invalid("담당자를 후보에서 고르세요");
+    }
+  }
+  const locked = lockReason(state, input.path);
+  if (locked) return invalid(locked);
+
+  const base = await readForWrite(vcs, state, input.path);
+  if (!base) return invalid("문서를 찾을 수 없습니다");
+  const fields = parseDocument({ path: input.path, content: base.content })?.fields ?? {};
+  if (str(fields["x-pm-assignee"]) !== assignee.from || str(fields["x-pm-layer"]) !== layer.from) {
+    return { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] };
+  }
+  const id = idOf(doc);
+  try {
+    const patch: Record<string, unknown> = {};
+    if (assigneeChanged) patch["x-pm-assignee"] = assignee.to ?? undefined;
+    if (layerChanged) patch["x-pm-layer"] = layer.to ?? undefined;
+    const title = `pm: ${id} 담당·레이어 변경`;
+    const r = await commitOrPropose(vcs, state, {
+      title,
+      message: title,
+      files: [{ path: input.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha }],
+    });
+    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${via(r)}` } : r;
+  } catch (e) {
+    return toWriteError(e);
+  }
+}
+
+export async function editWorkDocument(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { path: string; baseBlobSha: string; title: string; body: string },
+): Promise<WriteResult> {
+  const doc = state.docs.find((d) => d.path === input.path);
+  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  const perm = workEditDecision(permissionContext(state), doc.type);
+  if (!perm.allowed) return forbidden(perm.reason);
+  const locked = lockReason(state, input.path);
+  if (locked) return invalid(locked);
+  const title = input.title.trim();
+  const problem = validateTitleBody(title, input.body);
+  if (problem) return invalid(problem);
+
+  const base = await readForWrite(vcs, state, input.path);
+  if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (base.baseBlobSha !== input.baseBlobSha) return { ok: false, code: "conflict", message: CONFLICT_MESSAGE, links: [] };
+  const id = idOf(doc);
+  try {
+    const message = `pm: ${id} 수정`;
+    const r = await commitOrPropose(vcs, state, {
+      title: message,
+      message,
+      files: [{ path: input.path, content: setFields(replaceBody(base.content, input.body), { title }), baseBlobSha: base.baseBlobSha }],
+    });
+    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${via(r)}` } : r;
+  } catch (e) {
+    return toWriteError(e);
+  }
+}

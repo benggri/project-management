@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, loginAs, mockControl, seedChangeRequest, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
@@ -49,4 +50,55 @@ test("document under review points to review screen", async ({ page }) => {
   await expect(section.getByText("검토 화면에서 의견을 남기세요")).toBeVisible();
   await expect(section.getByRole("button", { name: "의견 남기기" })).toHaveCount(0);
   await expect(section.getByRole("link", { name: "검토 화면" })).toHaveAttribute("href", `/repos/acme/work/reviews/${id}`);
+});
+
+const STORY_DIR = `/repos/acme/work/docs/development/epic/EPIC-001-auth/story/STORY-001-kakao/task`;
+const TASK_001 = `${STORY_DIR}/TASK-001-login-button.md`;
+const TASK_002 = `${STORY_DIR}/TASK-002-oauth-api.md`;
+const TASK_004 = `${STORY_DIR}/TASK-004-logout.md`;
+const frontMatter = (page: Page, key: string) => page.getByRole("row", { name: new RegExp(`^${key}\\b`) });
+
+test("developer changes own task status on detail", async ({ page }) => {
+  await loginAs(page, "dave");
+  await page.goto(TASK_002);
+  const section = page.getByRole("region", { name: "편집" });
+  await section.getByLabel("상태").selectOption({ label: "리뷰" });
+  await section.getByRole("button", { name: "상태 저장" }).click();
+  await expect(section.getByText("TASK-002 상태를 바꿨습니다")).toBeVisible();
+  await shot(page, "58-doc-edit-status");
+  await page.reload();
+  await expect(frontMatter(page, "x-pm-status")).toContainText("review");
+});
+
+test("developer cannot edit title or assignment", async ({ page }) => {
+  await loginAs(page, "dave");
+  await page.goto(TASK_002);
+  const section = page.getByRole("region", { name: "편집" });
+  await expect(section.getByText("manager 역할이 필요합니다").first()).toBeVisible();
+  await expect(section.getByRole("button", { name: "담당 저장" })).toBeDisabled();
+  await expect(section.getByRole("button", { name: "제목·본문 수정" })).toBeDisabled();
+});
+
+test("manager reassigns with layer and edits body", async ({ page }) => {
+  await loginAs(page, "bob");
+  await page.goto(TASK_004);
+  const section = page.getByRole("region", { name: "편집" });
+  await section.getByLabel("레이어").selectOption({ label: "Backend" });
+  await section.getByLabel("담당자").selectOption("dave");
+  await section.getByRole("button", { name: "담당 저장" }).click();
+  await expect(section.getByText("TASK-004 담당·레이어를 바꿨습니다")).toBeVisible();
+  await page.reload();
+  await expect(frontMatter(page, "x-pm-layer")).toContainText("backend");
+  await expect(frontMatter(page, "x-pm-assignee")).toContainText("dave");
+
+  await page.goto(TASK_001);
+  await section.getByRole("button", { name: "제목·본문 수정" }).click();
+  await section.getByRole("textbox", { name: "제목" }).fill("로그인 버튼");
+  await page.getByRole("textbox", { name: "본문" }).fill("고친 본문");
+  await section.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(section.getByText("TASK-001 문서를 저장했습니다")).toBeVisible();
+  await shot(page, "59-doc-edit-body");
+  await page.reload();
+  await expect(page.getByText("고친 본문")).toBeVisible();
+  await expect(frontMatter(page, "x-note")).toContainText("디자인 확정");
 });

@@ -15,6 +15,7 @@ export function DocEditForm({
   changeRequestId,
   initialTitle,
   initialBody,
+  openLabel = "수정",
   action,
 }: {
   owner: string;
@@ -24,6 +25,7 @@ export function DocEditForm({
   changeRequestId?: string;
   initialTitle: string;
   initialBody: string;
+  openLabel?: string;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
   const router = useRouter();
@@ -34,7 +36,7 @@ export function DocEditForm({
   if (!open) {
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        수정
+        {openLabel}
       </Button>
     );
   }

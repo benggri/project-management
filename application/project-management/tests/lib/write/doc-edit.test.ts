@@ -1,0 +1,315 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { CONFLICT_MESSAGE } from "@/lib/write/result";
+import { changeDocStatus, editWorkDocument, loadDocEdit, updateAssignment } from "@/lib/write/doc-edit";
+import { createFakeVcs, membersFile } from "./fake-vcs";
+
+const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
+const T1 = `${STORY}/task/TASK-001-a.md`;
+const TEST = "docs/test/TEST-001-login.md";
+const REL = "docs/release/RELEASE-2026-12-20.md";
+const EPIC = "docs/development/epic/EPIC-001-auth/epic.md";
+const task = (status: string, extra = "") =>
+  `---\ntype: task\ntitle: T\nx-pm-status: ${status}\nx-custom: keep\n${extra}---\n\n본문 보존\n`;
+const T1_BODY = task("in-progress", "x-pm-layer: frontend\nx-pm-assignee: dave\n");
+const testDoc = (status: string) => `---\ntype: test\ntitle: 로그인\nx-pm-status: ${status}\n---\n\n# 로그인\n`;
+const release = (status: string, extra = "") =>
+  `---\ntype: release\ntitle: 배포\nx-pm-status: ${status}\nx-pm-tag: v1.0.0\n${extra}---\n\n# 배포\n`;
+
+const setup = (opts: { viewer?: string; extra?: Record<string, string> } = {}) => {
+  const f = createFakeVcs({
+    viewer: opts.viewer ?? "kim",
+    files: {
+      "docs/members.md": membersFile({
+        kim: ["manager", "owner"],
+        dave: ["developer"],
+        erin: ["developer"],
+        fay: ["developer"],
+        bob: ["qa"],
+      }),
+      [`${STORY}/story.md`]: "---\ntype: story\ntitle: S\n---\n\n# S\n",
+      [EPIC]: "---\ntype: epic\ntitle: E\n---\n\n# E\n",
+      [T1]: T1_BODY,
+      [TEST]: testDoc("draft"),
+      [REL]: release("planned"),
+      ...opts.extra,
+    },
+  });
+  f.client.listMembers = async () =>
+    ["kim", "dave", "erin", "fay", "bob"].map((login) => ({ login, avatarUrl: "", permission: "write" as const }));
+  return f;
+};
+const label = (s: string | null) => s ?? "상태 없음";
+const sha = (s: string) => createHash("sha1").update(s).digest("hex");
+const message = (r: { message: string }) => r.message;
+
+describe("changeDocStatus", () => {
+  it("delegates task to saveBoard", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: T1, from: "in-progress", to: "review" }, label);
+    expect(r).toMatchObject({ ok: true, message: "TASK-001 상태를 바꿨습니다" });
+    expect(f.file("main", T1)).toBe(T1_BODY.replace("x-pm-status: in-progress", "x-pm-status: review"));
+    const commit = f.callsOf("commitFiles")[0].args[2] as { message: string };
+    expect(commit.message.split("\n")[0]).toBe("pm: 상태·담당자 변경 1건");
+  });
+
+  it("returns conflict when task status changed", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    await f.client.commitFiles(state.ref, "main", {
+      message: "x",
+      files: [{ path: T1, content: task("review"), baseBlobSha: sha(T1_BODY) }],
+    });
+    const r = await changeDocStatus(f.client, state, { path: T1, from: "in-progress", to: "testing" }, label);
+    expect(r).toMatchObject({ ok: false, code: "conflict" });
+  });
+
+  it("test draft→ready commits", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "ready" }, label);
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", TEST)).toBe(testDoc("ready"));
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: TEST-001 상태 draft → ready");
+  });
+
+  it("refuses test passed by hand", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "passed" }, label);
+    expect(r).toMatchObject({ ok: false, message: "이 상태에서는 바꿀 수 없습니다" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("refuses released without tag", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: false, message: "태그 v1.0.0가 o/r에 없습니다. 태그를 만든 뒤 다시 시도하세요" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("treats tag lookup errors as missing", async () => {
+    const f = setup();
+    f.client.tagExists = async () => {
+      throw new Error("rate limit");
+    };
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+  });
+
+  it("commits released when the tag exists", async () => {
+    const f = setup();
+    f.client.tagExists = async () => true;
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", REL)).toBe(release("released"));
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: RELEASE-2026-12-20 상태 planned → released");
+  });
+
+  it("checks tag in x-pm-repo", async () => {
+    const f = setup({ extra: { [REL]: release("planned", "x-pm-repo: acme/ship\n") } });
+    const seen: unknown[][] = [];
+    f.client.tagExists = async (...args) => {
+      seen.push(args);
+      return true;
+    };
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: true });
+    expect(seen).toEqual([[{ owner: "acme", name: "ship" }, "v1.0.0"]]);
+  });
+
+  it("released→planned allowed", async () => {
+    const f = setup({ extra: { [REL]: release("released") } });
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "released", to: "planned" }, label);
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", REL)).toBe(release("planned"));
+    expect(f.callsOf("tagExists")).toHaveLength(0);
+  });
+
+  it("returns conflict when status changed", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "ready", to: "draft" }, label);
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("refuses other types", async () => {
+    const f = setup();
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: EPIC, from: null, to: "done" }, label);
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+  });
+
+  it("refuses locked test", async () => {
+    const f = setup();
+    const state0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(state0.ref, "main"))!;
+    await f.client.ensureLabels(state0.ref, ["pm:request"]);
+    await f.client.createBranch(state0.ref, "pm/other", head);
+    await f.client.commitFiles(state0.ref, "pm/other", {
+      message: "x",
+      files: [{ path: TEST, content: testDoc("ready"), baseBlobSha: sha(testDoc("draft")) }],
+    });
+    await f.client.createChangeRequest(state0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "ready" }, label);
+    expect(r).toMatchObject({ ok: false });
+    expect(message(r)).toMatch(/수정 중인 문서입니다/);
+  });
+});
+
+describe("updateAssignment", () => {
+  const input = (assignee: [string | null, string | null], layer: [string | null, string | null]) => ({
+    path: T1,
+    assignee: { from: assignee[0], to: assignee[1] },
+    layer: { from: layer[0], to: layer[1] },
+  });
+
+  it("changes layer and assignee", async () => {
+    const f = setup();
+    const r = await updateAssignment(f.client, (await f.state())!, input(["dave", "erin"], ["frontend", "backend"]));
+    expect(r).toMatchObject({ ok: true, message: "TASK-001 담당·레이어를 바꿨습니다" });
+    expect(f.file("main", T1)).toBe(T1_BODY.replace("frontend", "backend").replace("dave", "erin"));
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: TASK-001 담당·레이어 변경");
+  });
+
+  it("returns conflict when assignee changed", async () => {
+    const f = setup();
+    const r = await updateAssignment(f.client, (await f.state())!, input(["erin", "fay"], ["frontend", "frontend"]));
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("rejects assignee outside candidates for new layer", async () => {
+    const f = setup({
+      extra: {
+        "docs/members.md": `---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [manager]\n  - login: dave\n    roles: [developer]\n    layers: [frontend]\n  - login: erin\n    roles: [developer]\n    layers: [backend]\n---\n`,
+      },
+    });
+    const r = await updateAssignment(f.client, (await f.state())!, input(["dave", "dave"], ["frontend", "backend"]));
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("rejects unknown layer and no-op", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    expect(await updateAssignment(f.client, state, input(["dave", "dave"], ["frontend", "mobile"]))).toMatchObject({ ok: false, code: "invalid" });
+    expect(await updateAssignment(f.client, state, input(["dave", "dave"], ["frontend", "frontend"]))).toMatchObject({
+      ok: false,
+      message: "바뀐 내용이 없습니다",
+    });
+  });
+
+  it("deletes keys when cleared", async () => {
+    const f = setup();
+    const r = await updateAssignment(f.client, (await f.state())!, input(["dave", null], ["frontend", null]));
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", T1)).toBe(task("in-progress"));
+  });
+
+  it("refuses developer", async () => {
+    const f = setup({ viewer: "dave" });
+    const r = await updateAssignment(f.client, (await f.state())!, input(["dave", "erin"], ["frontend", "frontend"]));
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
+  });
+
+  it("refuses types without assignment", async () => {
+    const f = setup();
+    const r = await updateAssignment(f.client, (await f.state())!, { path: TEST, assignee: { from: null, to: "dave" }, layer: { from: null, to: null } });
+    expect(r).toMatchObject({ ok: false, code: "invalid" });
+  });
+});
+
+describe("editWorkDocument", () => {
+  const blob = () => sha(T1_BODY);
+
+  it("replaces title and body and keeps unknown keys", async () => {
+    const f = setup();
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: " 새 제목 ", body: "\n새 본문\n" });
+    expect(r).toMatchObject({ ok: true, message: "TASK-001 문서를 저장했습니다" });
+    expect(f.file("main", T1)).toBe(T1_BODY.replace("title: T", "title: 새 제목").replace("\n본문 보존\n", "\n새 본문\n"));
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: TASK-001 수정");
+  });
+
+  it("conflicts on blob change", async () => {
+    const f = setup();
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: "stale", title: "T", body: "x" });
+    expect(r).toMatchObject({ ok: false, code: "conflict", message: CONFLICT_MESSAGE });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("validates title", async () => {
+    const f = setup();
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: "  ", body: "x" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "제목은 1~100자로 입력하세요" });
+  });
+
+  it("refuses developer", async () => {
+    const f = setup({ viewer: "dave" });
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: "T", body: "x" });
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
+  });
+
+  it("refuses requirement documents", async () => {
+    const f = setup({ extra: { "docs/requirements/FR-001-a.md": "---\ntype: functional-requirement\ntitle: F\n---\n\n# F\n" } });
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: "docs/requirements/FR-001-a.md", baseBlobSha: "x", title: "T", body: "x" });
+    expect(r).toMatchObject({ ok: false });
+  });
+
+  it("refuses locked", async () => {
+    const f = setup();
+    const state0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(state0.ref, "main"))!;
+    await f.client.ensureLabels(state0.ref, ["pm:request"]);
+    await f.client.createBranch(state0.ref, "pm/other", head);
+    await f.client.commitFiles(state0.ref, "pm/other", {
+      message: "x",
+      files: [{ path: T1, content: task("review"), baseBlobSha: blob() }],
+    });
+    await f.client.createChangeRequest(state0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
+    const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: "T", body: "x" });
+    expect(message(r)).toMatch(/수정 중인 문서입니다/);
+  });
+});
+
+describe("loadDocEdit", () => {
+  it("builds task data for a manager", async () => {
+    const f = setup();
+    const d = (await loadDocEdit(f.client, (await f.state())!, T1))!;
+    expect(d).toMatchObject({ id: "TASK-001", type: "task", lock: null });
+    expect(d.status!.current).toBe("in-progress");
+    expect(d.status!.options.find((o) => o.value === "review")!.decision.allowed).toBe(true);
+    expect(d.status!.options.find((o) => o.value === "in-progress")!.decision).toMatchObject({ allowed: false, reason: "같은 상태입니다" });
+    expect(d.assignment).toMatchObject({ assignee: "dave", layer: "frontend", layers: true });
+    expect(d.assignment!.candidates[""]).toEqual(["dave", "erin", "fay"]);
+    expect(d.edit).toMatchObject({ title: "T", body: "\n본문 보존\n", baseBlobSha: sha(T1_BODY) });
+  });
+
+  it("gives developers status only and a refusal for the rest", async () => {
+    const f = setup({ viewer: "dave" });
+    const d = (await loadDocEdit(f.client, (await f.state())!, T1))!;
+    expect(d.status!.options.find((o) => o.value === "review")!.decision.allowed).toBe(true);
+    expect(d.assignment!.decision).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
+    expect(d.edit.decision).toMatchObject({ allowed: false, reason: "manager 역할이 필요합니다" });
+  });
+
+  it("has no status or assignment for epics", async () => {
+    const f = setup();
+    const d = (await loadDocEdit(f.client, (await f.state())!, EPIC))!;
+    expect(d.status).toBeNull();
+    expect(d.assignment).toBeNull();
+  });
+
+  it("disables released when the tag is missing", async () => {
+    const f = setup();
+    const d = (await loadDocEdit(f.client, (await f.state())!, REL))!;
+    expect(d.status!.options.find((o) => o.value === "released")!.decision).toMatchObject({
+      allowed: false,
+      reason: "태그 v1.0.0가 o/r에 없습니다. 태그를 만든 뒤 다시 시도하세요",
+    });
+  });
+
+  it("returns null for other types and missing paths", async () => {
+    const f = setup({ extra: { "docs/requirements/FR-001-a.md": "---\ntype: functional-requirement\ntitle: F\n---\n\n# F\n" } });
+    const state = (await f.state())!;
+    expect(await loadDocEdit(f.client, state, "docs/requirements/FR-001-a.md")).toBeNull();
+    expect(await loadDocEdit(f.client, state, "docs/none.md")).toBeNull();
+  });
+});

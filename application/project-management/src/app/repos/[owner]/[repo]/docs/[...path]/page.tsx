@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { ConversationThread } from "@/components/detail/conversation-thread";
+import { DocEditPanel } from "@/components/detail/doc-edit-panel";
 import { DocDetailView } from "@/components/detail/doc-detail";
 import { Button, Skeleton, buttonVariants } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -11,9 +12,10 @@ import { breakdownAction } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
+import { loadDocEdit } from "@/lib/write/doc-edit";
 import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
-import { commentConversationAction } from "./actions";
+import { changeStatusAction, commentConversationAction, editWorkDocumentAction, updateAssignmentAction } from "./actions";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
   const { owner, repo, path: segments } = await params;
@@ -26,7 +28,8 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   const repoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const { doc } = detail;
   const decision = breakdownAction(permissionContext(state), doc);
-  const actions = decision ? (
+  const edit = await withVcs((vcs) => loadDocEdit(vcs, state, doc.path));
+  const breakdown = decision ? (
     decision.allowed ? (
       <div>
         <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(doc.id!)}/breakdown`} className={buttonVariants({ variant: "outline" })}>
@@ -41,6 +44,22 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       </DisabledReason>
     )
   ) : undefined;
+  const actions =
+    breakdown || edit ? (
+      <>
+        {breakdown}
+        {edit ? (
+          <DocEditPanel
+            owner={owner}
+            repo={repo}
+            data={edit}
+            statusAction={changeStatusAction}
+            assignmentAction={updateAssignmentAction}
+            editAction={editWorkDocumentAction}
+          />
+        ) : null}
+      </>
+    ) : undefined;
   const issueId = CONVERSATION_TYPES.includes(doc.type) ? issueIdOf(doc.fields) : null;
   let conversation: ReactNode;
   if (issueId) {
