@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Alert, AlertDescription, Button } from "@/components/shared/ui";
 import type { WriteResult } from "@/lib/write/result";
 
@@ -18,9 +19,15 @@ export function WriteResultView({ result, onReload }: { result: WriteResult | nu
           <ul className="flex gap-3">
             {result.links.map((l) => (
               <li key={l.url}>
-                <a href={l.url} target="_blank" rel="noreferrer" className="underline">
-                  {l.label} ↗
-                </a>
+                {l.url.startsWith("/") ? (
+                  <Link href={l.url} prefetch={false} className="underline">
+                    {l.label}
+                  </Link>
+                ) : (
+                  <a href={l.url} target="_blank" rel="noreferrer" className="underline">
+                    {l.label} ↗
+                  </a>
+                )}
               </li>
             ))}
           </ul>

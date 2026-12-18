@@ -42,6 +42,7 @@ export const REPO_NAME_MESSAGE = "이름은 영문·숫자·-·_·. 으로 100�
 export const REPO_PARTIAL_MESSAGE =
   "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요";
 export const SKELETON_CREATED_MESSAGE = "골격 초기화 PR을 만들었습니다";
+export const REPO_OWNER_NOT_FOUND_MESSAGE = "소유자를 찾을 수 없습니다";
 export const REPO_CREATED_MESSAGE = "저장소를 만들었습니다";
 export const MEMBERS_PR_CREATED_MESSAGE = "역할 변경 PR을 만들었습니다";
 export const MEMBERS_PARTIAL_MESSAGE =

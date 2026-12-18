@@ -45,7 +45,7 @@ export async function createRepositoryWithSkeleton(
   }
   const ref = { owner: repo.owner, name: repo.name };
   const link = {
-    label: "저장소 ↗",
+    label: "저장소",
     url: `https://github.com/${repo.fullName}`,
   };
 
@@ -92,7 +92,7 @@ export async function createRepositoryWithSkeleton(
       ok: false,
       code: "partial",
       message: REPO_PARTIAL_MESSAGE,
-      links: [link],
+      links: [link, { label: "대시보드", url: `/repos/${repo.owner}/${repo.name}` }],
     };
   }
 }

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createRepositoryWithSkeleton } from "@/lib/write/repos";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, REPO_OWNER_NOT_FOUND_MESSAGE, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 
@@ -13,7 +13,7 @@ export async function createRepositoryAction(_prev: WriteResult | null, form: Fo
   };
   const result = await withVcs(async (vcs) => {
     const owner = (await vcs.listCreatableOwners()).find((o) => o.login === text("owner"));
-    if (!owner) return invalid("소유자를 찾을 수 없습니다");
+    if (!owner) return invalid(REPO_OWNER_NOT_FOUND_MESSAGE);
     return createRepositoryWithSkeleton(vcs, {
       owner,
       name: text("name"),
