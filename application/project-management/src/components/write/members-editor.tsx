@@ -47,6 +47,12 @@ export function toEdits(rows: GridRow[]): MemberEdit[] {
   return edits;
 }
 
+export function setRole(r: GridRow, role: Role, on: boolean): GridRow {
+  const roles = ROLES.filter((k) => (k === role ? on : r.roles.includes(k)));
+  // 레이어는 developer를 끌 때만 비운다. 다른 역할 토글은 레이어를 건드리지 않는다.
+  return { ...r, roles, layers: role === "developer" && !on ? [] : r.layers };
+}
+
 const initialRows = (data: MembersEditorData): GridRow[] =>
   data.rows.map((r) => ({
     login: r.login,
@@ -119,10 +125,7 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
           checked={r.roles.includes(role)}
           disabled={r.deleted}
           onCheckedChange={(v) =>
-            update(r.login, (x) => {
-              const roles = ROLES.filter((k) => (k === role ? v === true : x.roles.includes(k)));
-              return { ...x, roles, layers: roles.includes("developer") ? x.layers : [] };
-            })
+            update(r.login, (x) => setRole(x, role, v === true))
           }
         />
       ),

@@ -263,6 +263,15 @@ test("last owner cannot be removed", async ({ page }) => {
   await expect(owner).not.toBeChecked();
 });
 
+test("deleting the last owner row is rejected", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write/members/edit");
+  await page.getByRole("button", { name: "alice 삭제" }).click();
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText("owner가 한 명 이상 있어야 합니다")).toBeVisible();
+  await expect(page.getByRole("button", { name: "alice 되돌리기" })).toBeVisible();
+});
+
 test("conflict keeps grid state", async ({ page }) => {
   await loginAs(page, "alice");
   await page.goto("/repos/acme/write/members/edit");
@@ -279,6 +288,17 @@ test("conflict keeps grid state", async ({ page }) => {
   await expect(page.getByText("다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "다시 불러오기" })).toBeVisible();
   await expect(qa).toBeChecked();
+
+  await page.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(page.getByText("다른 사람이 먼저 수정했습니다")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "PR 만들기" })).toBeDisabled();
+  await expect(page.getByText("변경 사항이 없습니다")).toBeVisible();
+  await expect(qa).toBeChecked(); // 시드한 PR 쪽 dave가 qa를 가진다
+  const carol = page.getByRole("checkbox", { name: "carol의 business-unit 역할" });
+  await expect(carol).not.toBeChecked();
+  await carol.click();
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText(/열린 PR #\d+에 커밋했습니다/)).toBeVisible();
 });
 
 test("client cannot open editor", async ({ page }) => {

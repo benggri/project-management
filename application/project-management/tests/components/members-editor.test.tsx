@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toEdits, type GridRow } from "@/components/write/members-editor";
+import { setRole, toEdits, type GridRow } from "@/components/write/members-editor";
 
 const existing = (over: Partial<GridRow> = {}): GridRow => ({
   login: "bob",
@@ -46,5 +46,20 @@ describe("toEdits", () => {
 
   it("drops a row that was added and then deleted", () => {
     expect(toEdits([added({ deleted: true })])).toEqual([]);
+  });
+});
+
+describe("setRole", () => {
+  it("keeps layers when toggling a non-developer role on a row without developer", () => {
+    const row = existing({ layers: ["bff"], origin: { login: "bob", roles: ["manager"], unknownRoles: [], layers: ["bff"] } });
+    expect(toEdits([setRole(row, "qa", true)])).toEqual([
+      { op: "update", login: "bob", roles: ["manager", "qa"], layers: ["bff"] },
+    ]);
+  });
+
+  it("clears layers only when developer is unchecked", () => {
+    const dev = existing({ roles: ["developer"], layers: ["bff"] });
+    expect(setRole(dev, "qa", true).layers).toEqual(["bff"]);
+    expect(setRole(dev, "developer", false).layers).toEqual([]);
   });
 });
