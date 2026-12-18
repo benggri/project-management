@@ -1,14 +1,18 @@
+import Link from "next/link";
 import { TriangleAlert, CircleCheck, ChevronDown } from "lucide-react";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/shared/ui";
+import { docHrefIn } from "@/lib/pm/detail";
 import { warningsDefaultOpen } from "@/lib/pm/view";
 
 export function WarningsPanel({
   warnings,
   truncated,
+  repoPath,
 }: {
   warnings: { path: string; message: string }[];
   truncated: boolean;
+  repoPath: string;
 }) {
   const count = warnings.length;
   return (
@@ -40,7 +44,13 @@ export function WarningsPanel({
             <ul className="mt-2 flex flex-col gap-2 text-sm">
               {warnings.map((w, i) => (
                 <li key={i} className="flex flex-col gap-0.5 rounded-md border p-2">
-                  <code className="break-all text-xs">{w.path}</code>
+                  {w.path.startsWith("docs/") && w.path.endsWith(".md") ? (
+                    <Link href={docHrefIn(repoPath, w.path)} className="break-all text-xs underline">
+                      <code>{w.path}</code>
+                    </Link>
+                  ) : (
+                    <code className="break-all text-xs">{w.path}</code>
+                  )}
                   <span>{w.message}</span>
                 </li>
               ))}

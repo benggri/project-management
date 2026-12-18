@@ -1,0 +1,217 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { stringify } from "yaml";
+import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import { MarkdownView } from "@/components/editor/markdown-view";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
+
+const FIELD_LABEL: Record<string, string> = {
+  "x-pm-requirement": "상위 REQ",
+  "x-pm-requirements": "요구사항",
+  "x-pm-tests": "테스트",
+  "x-pm-tasks": "작업",
+};
+
+const text = (v: unknown) => (typeof v === "string" ? v : null);
+const fieldLabel = (f: string) => `${FIELD_LABEL[f] ?? f} (${f})`;
+
+function renderValue(v: unknown): string {
+  if (v !== null && typeof v === "object") return stringify(v).trimEnd();
+  return String(v);
+}
+
+function RefLink({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
+  return (
+    <Link href={docHrefIn(repoPath, doc.path)} className="underline">
+      {doc.id ?? doc.title}
+    </Link>
+  );
+}
+
+function RefItem({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
+  return (
+    <li>
+      <RefLink repoPath={repoPath} doc={doc} />
+      {doc.id ? <span> {doc.title}</span> : null}
+    </li>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function DocDetailView({
+  detail,
+  repoPath,
+  actions,
+}: {
+  detail: DocDetail;
+  repoPath: string;
+  actions?: ReactNode;
+}) {
+  const { doc, ancestors, computedStatus, outgoing, incoming, children, external, warnings } = detail;
+  const shownStatus = computedStatus ?? doc.status;
+  const badge = statusLabel(shownStatus);
+  const assignee = text(doc.fields["x-pm-assignee"]);
+  const layer = text(doc.fields["x-pm-layer"]);
+  const hasLinks = outgoing.length > 0 || incoming.length > 0 || children.length > 0;
+
+  return (
+    <article className="flex max-w-3xl flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        {ancestors.length > 0 ? (
+          <nav aria-label="계층 경로" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+            {ancestors.map((a) => (
+              <span key={a.path} className="flex items-center gap-1">
+                <RefLink repoPath={repoPath} doc={a} />
+                <span aria-hidden>›</span>
+              </span>
+            ))}
+            <span>{doc.id ?? doc.title}</span>
+          </nav>
+        ) : null}
+        <h1 className="text-xl font-semibold">
+          {doc.id ?? ""} {doc.title ?? doc.path}
+        </h1>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>유형 {doc.type}</span>
+          {shownStatus ? (
+            <span className="flex items-center gap-1">
+              <StatusBadge tone={(badge ?? STATUS_LABEL.none).tone} icon={(badge ?? STATUS_LABEL.none).icon}>
+                {badge?.label ?? shownStatus}
+              </StatusBadge>
+              {computedStatus ? <span className="text-muted-foreground">계산됨</span> : null}
+            </span>
+          ) : null}
+          {assignee ? <span>담당자 {assignee}</span> : null}
+          {layer ? <span>레이어 {LAYER_LABEL[layer] ?? layer}</span> : null}
+          {doc.review ? (
+            <a href={doc.review.url} target="_blank" rel="noreferrer" className="underline">
+              변경 검토 중 PR #{doc.review.changeRequestId} ↗
+            </a>
+          ) : null}
+        </div>
+        {actions}
+      </header>
+
+      <MarkdownView source={doc.body} />
+
+      <Section title="front-matter">
+        <table className="w-full border-collapse text-sm">
+          <tbody>
+            {Object.entries(doc.fields).map(([key, value]) => (
+              <tr key={key} className="border-b align-top">
+                <th scope="row" className="w-48 py-1 pr-3 text-left font-medium">
+                  {key}
+                </th>
+                <td className="py-1">
+                  <pre className="whitespace-pre-wrap font-mono text-xs">{renderValue(value)}</pre>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section title="연결 문서">
+        {hasLinks ? (
+          <div className="flex flex-col gap-3 text-sm">
+            {outgoing.length > 0 ? (
+              <div>
+                <h3 className="font-medium">이 문서가 가리키는 문서</h3>
+                {outgoing.map((o) => (
+                  <div key={o.field} className="mt-1">
+                    <p className="text-muted-foreground">{fieldLabel(o.field)}</p>
+                    <ul className="list-disc pl-5">
+                      {o.links.map((l) =>
+                        l.target ? (
+                          <RefItem key={l.raw} repoPath={repoPath} doc={l.target} />
+                        ) : (
+                          <li key={l.raw}>
+                            <code>{l.raw}</code> <span className="text-muted-foreground">(끊어진 링크)</span>
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {incoming.length > 0 ? (
+              <div>
+                <h3 className="font-medium">이 문서를 가리키는 문서</h3>
+                {incoming.map((i) => (
+                  <div key={i.field} className="mt-1">
+                    <p className="text-muted-foreground">{fieldLabel(i.field)}</p>
+                    <ul className="list-disc pl-5">
+                      {i.sources.map((s) => (
+                        <RefItem key={s.path} repoPath={repoPath} doc={s} />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {children.length > 0 ? (
+              <div>
+                <h3 className="font-medium">하위 문서</h3>
+                <ul className="list-disc pl-5">
+                  {children.map((c) => (
+                    <RefItem key={c.path} repoPath={repoPath} doc={c} />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">연결된 문서가 없습니다.</p>
+        )}
+      </Section>
+
+      <Section title="Issue·PR">
+        {external.length > 0 || doc.review ? (
+          <ul className="flex flex-col gap-1 text-sm">
+            {external.map((e) => (
+              <li key={e.label}>
+                {e.label}:{" "}
+                <a href={e.url} target="_blank" rel="noreferrer" className="break-all underline">
+                  {e.url} ↗
+                </a>
+              </li>
+            ))}
+            {doc.review ? (
+              <li>
+                <a href={doc.review.url} target="_blank" rel="noreferrer" className="underline">
+                  PR #{doc.review.changeRequestId} ↗
+                </a>
+              </li>
+            ) : null}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">연결된 Issue·PR이 없습니다.</p>
+        )}
+      </Section>
+
+      <Section title="형식 경고">
+        {warnings.length > 0 ? (
+          <ul className="flex flex-col gap-1 text-sm">
+            {warnings.map((w, i) => (
+              <li key={i} className="rounded-md border p-2">
+                {w}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">경고 없음</p>
+        )}
+      </Section>
+    </article>
+  );
+}

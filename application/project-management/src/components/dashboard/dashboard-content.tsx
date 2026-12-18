@@ -127,11 +127,15 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
             branch={result.repo.defaultBranch}
           />
         }
-        work={<WorkExplorer items={result.work} />}
+        work={<WorkExplorer items={result.work} repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`} />}
         split={split}
       />
       <Separator />
-      <WarningsPanel warnings={result.warnings} truncated={result.truncated} />
+      <WarningsPanel
+        warnings={result.warnings}
+        truncated={result.truncated}
+        repoPath={`${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}
+      />
       <MembersPanel
         owner={owner}
         repo={repo}

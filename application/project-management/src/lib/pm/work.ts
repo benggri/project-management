@@ -25,7 +25,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 const label = (d: ParsedDoc) => d.id ?? d.path;
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 
-function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
+export function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
   const base = doc.path.slice(doc.path.lastIndexOf("/") + 1);
   if (base !== "epic.md" && base !== "story.md") return null;
   const dir = folderOf(doc.path);

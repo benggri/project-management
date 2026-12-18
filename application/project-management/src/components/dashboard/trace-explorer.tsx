@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shared/ui";
+import { docHrefIn } from "@/lib/pm/detail";
 import type { Decision } from "@/lib/pm/permissions";
 import {
   EMPTY_FILTER,
@@ -59,7 +60,10 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
       <div className="line-clamp-2 whitespace-normal">
         {v.id || v.title ? (
           <>
-            <span className="font-semibold">{v.id}</span> {v.title}
+            <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
+              {v.id ?? v.title}
+            </Link>{" "}
+            {v.id ? v.title : null}
           </>
         ) : (
           v.path

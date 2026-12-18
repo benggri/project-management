@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
+import { docHrefIn } from "@/lib/pm/detail";
 import { StateMessage } from "@/components/shared/state-message";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -48,7 +50,7 @@ const STATUS_ITEMS = [
 
 const ROW_HEIGHT = 64;
 
-const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
+const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "work",
     size: 320,
@@ -59,7 +61,10 @@ const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
     sortFn: (a, b) => compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
       <div className="line-clamp-2 whitespace-normal">
-        {v.id ? <span className="font-semibold">{v.id}</span> : null} {v.title}
+        <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
+          {v.id ?? v.title}
+        </Link>{" "}
+        {v.id ? v.title : null}
       </div>
     ),
   },
@@ -140,7 +145,8 @@ const COLUMNS: DataGridColumnDef<WorkItemView>[] = [
 
 const getRowId = (v: WorkItemView) => v.key;
 
-export function WorkExplorer({ items }: { items: WorkItemView[] }) {
+export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoPath: string }) {
+  const columns = useMemo(() => makeColumns(repoPath), [repoPath]);
   const [filter, setFilter] = useState<WorkFilter>(EMPTY_WORK_FILTER);
   const [sorting, setSorting] = useState<SortingState>([{ id: "work", desc: false }]);
 
@@ -224,7 +230,7 @@ export function WorkExplorer({ items }: { items: WorkItemView[] }) {
               gridId="work"
               label="작업 목록"
               data={shown}
-              columns={COLUMNS}
+              columns={columns}
               getRowId={getRowId}
               sorting={sorting}
               onSortingChange={setSorting}

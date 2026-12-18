@@ -52,9 +52,9 @@ export interface Summary {
 
 const isRequirement = (d: ParsedDoc) =>
   d.type === "functional-requirement" || d.type === "non-functional-requirement";
-const isExternal = (link: string) => /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link) || link.startsWith("//");
+export const isExternal = (link: string) => /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link) || link.startsWith("//");
 
-function linkValues(doc: ParsedDoc, field: string): string[] {
+export function linkValues(doc: ParsedDoc, field: string): string[] {
   const v = doc.fields[field];
   const list = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v];
   return list.filter((x): x is string => typeof x === "string");
