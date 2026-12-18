@@ -6,7 +6,7 @@ test.afterEach(() => mockControl("reset"));
 
 test("app login lists installed repositories", async ({ page }) => {
   await loginApp(page, "alice");
-  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/app", exact: true })).toBeVisible();
 });
 
 test("installed repositories only", async ({ page }) => {
@@ -33,7 +33,7 @@ test("short-lived token refreshes without re-login", async ({ page }) => {
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
   await page.goto("/repos");
-  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/app", exact: true })).toBeVisible();
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
   expect(page.url()).not.toContain("/login");
@@ -83,7 +83,7 @@ test("refresh failure during a server action sends the user to login", async ({ 
   await mockControl("token-lifetime", { seconds: 300, count: 10 });
   await loginApp(page, "alice");
   // 중단된 /repos 렌더가 서버에서 계속 옛 토큰을 쓰지 않도록 목록이 끝까지 그려진 뒤 이동한다.
-  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/app", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.goto("/repos/new");
   await expect(page.getByRole("combobox", { name: "소유자" })).toBeVisible();
@@ -105,7 +105,7 @@ test("transient refresh failure keeps session", async ({ page }) => {
   await page.goto("/repos/acme/app");
   await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
   await page.goto("/repos");
-  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/app", exact: true })).toBeVisible();
   expect(page.url()).not.toContain("/login");
   expect((await mockState()).refreshAttempts).toBeGreaterThan(before);
 });

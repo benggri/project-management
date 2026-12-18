@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, WRITE_LOGINS, buildLargeDocs } from "./fixtures.ts";
-import { createAppState, type MockInstallation } from "./app.ts";
-import { RepoState, WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
+import {
+  APP_ID,
+  BOT_GRAPHQL_LOGIN,
+  BOT_REST_LOGIN,
+  createAppState,
+  type InstallationTokenRequest,
+  type MockInstallation,
+} from "./app.ts";
+import { APP_PROXY_REPO, RepoState, WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
 
 const PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const TOKEN = "mock-access-token";
@@ -90,6 +97,15 @@ function viewerId(login: string): number {
   return viewerIds.get(login)!;
 }
 
+const installationOwners = new Map<number, string>();
+// 소유자마다 고정된 설치 id를 준다.
+function installationIdOf(owner: string): number {
+  for (const [id, o] of installationOwners) if (o === owner) return id;
+  const id = 7001 + installationOwners.size;
+  installationOwners.set(id, owner);
+  return id;
+}
+
 function isInstalled(full: string, login: string): boolean {
   const key = full.toLowerCase();
   const inst = app.installationsFor(login);
@@ -172,7 +188,7 @@ function writeGraphql(r: RepoState, query: string) {
           headRefName: i.head,
           headRefOid: r.branches.get(i.head) ?? "",
           baseRefName: i.base,
-          author: { login: i.user },
+          author: { login: i.user === BOT_REST_LOGIN ? BOT_GRAPHQL_LOGIN : i.user },
           labels: { nodes: i.labels.map((name) => ({ name })) },
           files: {
             totalCount: files.length,
@@ -203,8 +219,11 @@ async function handleWriteRepo(
   url: URL,
   method: string,
   rest: string,
+  service = false,
 ) {
-  const canPush = !!permissionsOf(r, write.viewer).push;
+  // 설치 토큰은 그 저장소에만 쓸 수 있고, 만든 항목의 작성자는 봇이다.
+  const canPush = service || !!permissionsOf(r, write.viewer).push;
+  const author = service ? BOT_REST_LOGIN : write.viewer;
   const readJson = async () => JSON.parse((await readBody(req)) || "{}") as ReqBody;
   const forbidden = () => json(res, 403, { message: "Resource not accessible" });
   const notFound = () => json(res, 404, { message: "Not Found" });
@@ -273,6 +292,7 @@ async function handleWriteRepo(
     const body = await readJson();
     if (typeof body.tree !== "string" || !r.trees.has(body.tree)) return json(res, 422, { message: "Tree does not exist" });
     const c = r.putCommit(String(body.message ?? ""), body.tree as string, body.parents ?? []);
+    if (service) app.commitMessages.push(c.message);
     return json(res, 201, { sha: c.sha, tree: { sha: c.treeSha } });
   }
   if (rest === "/git/trees" && method === "POST") {
@@ -350,7 +370,7 @@ async function handleWriteRepo(
     if (!r.branches.has(body.head ?? "") || !r.branches.has(body.base ?? "")) {
       return json(res, 422, { message: "Validation Failed" });
     }
-    const item = r.newItem("pull", write.viewer, { title: body.title, body: body.body ?? "", head: body.head, base: body.base });
+    const item = r.newItem("pull", author, { title: body.title, body: body.body ?? "", head: body.head, base: body.base });
     return json(res, 201, r.pullJson(item));
   }
   if ((m = /^\/pulls\/(\d+)$/.exec(rest))) {
@@ -383,7 +403,7 @@ async function handleWriteRepo(
         return json(res, 422, { message: "Can not approve your own pull request" });
       }
       const state = event === "APPROVE" ? "APPROVED" : event === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "COMMENTED";
-      item.reviews.push({ user: write.viewer, body: body.body ?? "", state, submitted_at: r.timestamp() });
+      item.reviews.push({ user: author, body: body.body ?? "", state, submitted_at: r.timestamp() });
       r.touch(item);
       return json(res, 200, { state });
     }
@@ -404,7 +424,7 @@ async function handleWriteRepo(
   if (rest === "/issues" && method === "POST") {
     if (!canPush) return forbidden();
     const body = await readJson();
-    const item = r.newItem("issue", write.viewer, { title: body.title, body: body.body ?? "", labels: body.labels ?? [] });
+    const item = r.newItem("issue", author, { title: body.title, body: body.body ?? "", labels: body.labels ?? [] });
     return json(res, 201, r.issueJson(item));
   }
   if ((m = /^\/issues\/(\d+)$/.exec(rest))) {
@@ -428,7 +448,7 @@ async function handleWriteRepo(
     if (method === "GET") return json(res, 200, item.comments.map((c) => ({ user: { login: c.user }, body: c.body, created_at: c.created_at })));
     if (method === "POST") {
       const body = await readJson();
-      item.comments.push({ user: write.viewer, body: body.body ?? "", created_at: r.timestamp() });
+      item.comments.push({ user: author, body: body.body ?? "", created_at: r.timestamp() });
       r.touch(item);
       return json(res, 201, { body: body.body });
     }
@@ -538,7 +558,16 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     refreshCount: app.refreshCount,
     refreshAttempts: app.refreshAttempts,
     hasPublicKey: !!app.publicKey,
+    lastInstallationTokenRequest: app.lastInstallationTokenRequest,
+    commitMessages: app.commitMessages,
+    pulls: [...write.repos.values()].flatMap((r) =>
+      [...r.items.values()].filter((i) => i.kind === "pull").map((i) => ({ repo: r.full, number: i.number, user: i.user })),
+    ),
   });
+  if (method === "POST" && path === "/__mock/installation-token-fail") {
+    app.installationTokenFail = true;
+    return json(res, 200, { ok: true });
+  }
   if (method === "POST" && path === "/__mock/token-lifetime") {
     const body = JSON.parse((await readBody(req)) || "{}") as { seconds?: number; count?: number };
     if (typeof body.seconds !== "number" || body.seconds <= 0) return json(res, 400, { message: "invalid seconds" });
@@ -608,11 +637,36 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { access_token: TOKEN, token_type: "bearer", scope: "repo,read:org,read:user" });
   }
 
+  // App JWT로 인증하는 설치 API
+  const installLookup = /^\/repos\/([^/]+)\/([^/]+)\/installation$/.exec(path);
+  if (method === "GET" && installLookup) {
+    if (!app.verifyAppJwt(req.headers.authorization)) return json(res, 401, { message: "Bad credentials" });
+    const full = `${decodeURIComponent(installLookup[1])}/${decodeURIComponent(installLookup[2])}`;
+    if (!existingFullName(full)) return json(res, 404, { message: "Not Found" });
+    return json(res, 200, { id: installationIdOf(full.split("/")[0]), app_id: Number(APP_ID) });
+  }
+  const tokenIssue = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(path);
+  if (method === "POST" && tokenIssue) {
+    if (!app.verifyAppJwt(req.headers.authorization)) return json(res, 401, { message: "Bad credentials" });
+    const body = JSON.parse((await readBody(req)) || "{}") as InstallationTokenRequest;
+    app.lastInstallationTokenRequest = body;
+    if (app.installationTokenFail) {
+      app.installationTokenFail = false;
+      return json(res, 500, { message: "Server Error" });
+    }
+    const owner = installationOwners.get(Number(tokenIssue[1]));
+    const name = body.repositories?.[0];
+    if (!owner || !name) return json(res, 422, { message: "Validation Failed" });
+    const token = app.issueInstallationToken(`${owner}/${name}`);
+    return json(res, 201, { token, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+  }
+
   // 이하는 인증이 필요한 API
   const bearer = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
+  const serviceRepo = app.serviceRepoOf(bearer);
   const appToken = app.isAccessToken(bearer);
   const actor = app.loginOf(bearer) ?? write.viewer;
-  if (expired || (bearer !== TOKEN && !appToken)) {
+  if (expired || (bearer !== TOKEN && !appToken && !serviceRepo)) {
     return json(res, 401, { message: "Bad credentials" });
   }
 
@@ -650,7 +704,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 200, { id: viewerId(write.viewer), login: write.viewer, name: write.viewer, avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
-    const stateRepos = [...write.repos.values()].map((r) => repoJson(r.full));
+    const stateRepos = [...write.repos.values()].filter((r) => r.full !== APP_PROXY_REPO).map((r) => repoJson(r.full));
     return json(res, 200, [repoJson("acme/app"), repoJson("acme/empty"), repoJson("acme/large"), ...stateRepos]);
   }
   if (method === "GET" && path === "/user/memberships/orgs") {
@@ -690,6 +744,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
     if (appToken && full && !isInstalled(`${full[1]}/${full[2]}`, actor)) return json(res, 200, { data: { repository: null } });
+    if (serviceRepo && full && `${full[1]}/${full[2]}`.toLowerCase() !== serviceRepo) return json(res, 200, { data: { repository: null } });
     const gqlRepo = full ? stateRepo(`${full[1]}/${full[2]}`) : undefined;
     if (gqlRepo) return json(res, 200, writeGraphql(gqlRepo, query));
     const docs = full ? REPOS[`${full[1]}/${full[2]}`]?.docs : null;
@@ -706,8 +761,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (appToken && m && !isInstalled(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`, actor)) {
     return json(res, 404, { message: "Not Found" });
   }
+  if (serviceRepo && m && `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`.toLowerCase() !== serviceRepo) {
+    return json(res, 404, { message: "Not Found" });
+  }
   const target = m ? stateRepo(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`) : undefined;
-  if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "");
+  if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "", !!serviceRepo);
   if (method === "GET" && m) {
     const full = `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`;
     const rest = m[3] ?? "";

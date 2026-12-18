@@ -131,7 +131,7 @@ export function buildLargeDocs(): Record<string, string> {
 const bodyHash = (body: string) =>
   "sha256:" + createHash("sha256").update(body.replace(/\r\n/g, "\n").trim()).digest("hex");
 
-export const WRITE_LOGINS = ["alice", "bob", "carol", "dave", "erin", "frank"] as const;
+export const WRITE_LOGINS = ["alice", "bob", "carol", "dave", "erin", "frank", "grace"] as const;
 export type WriteLogin = (typeof WRITE_LOGINS)[number];
 
 export const WRITE_COLLABORATORS: { login: string; permissions: Record<string, boolean> }[] = [
@@ -326,6 +326,36 @@ export function buildWorkDocs(): Record<string, string> {
         `  - ${STORY_DIR.replace("docs", "")}/task/TASK-003-token-store.md`,
       ],
       "# 1.0.0 릴리스",
+    ),
+  };
+}
+
+// App 모드 전용 저장소(acme/app-proxy): alice만 쓰기 권한이 있고, 나머지는 read 권한이라 App이 대신 쓴다.
+export const APP_PROXY_COLLABORATORS: { login: string; permissions: Record<string, boolean> }[] = [
+  { login: "alice", permissions: { admin: true, maintain: true, push: true, triage: true, pull: true } },
+  ...["carol", "erin", "grace"].map((login) => ({
+    login,
+    permissions: { admin: false, maintain: false, push: false, triage: false, pull: true },
+  })),
+];
+
+export function buildAppProxyDocs(): Record<string, string> {
+  return {
+    "docs/index.md": doc(["type: index", "title: acme/app-proxy 문서"], "# acme/app-proxy 문서"),
+    "docs/members.md": doc(
+      [
+        "type: members",
+        "x-pm-members:",
+        "  - login: alice",
+        "    roles: [owner]",
+        "  - login: carol",
+        "    roles: [client]",
+        "  - login: erin",
+        "    roles: [developer]",
+        "  - login: grace",
+        "    roles: [client]",
+      ],
+      "# 멤버",
     ),
   };
 }

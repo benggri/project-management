@@ -36,10 +36,10 @@ export const test = base.extend<{ consoleGuard: void }>({
 
 export { expect };
 
-export type MockViewer = "alice" | "bob" | "carol" | "dave" | "erin" | "frank";
+export type MockViewer = "alice" | "bob" | "carol" | "dave" | "erin" | "frank" | "grace";
 
 export async function mockControl(
-  action: "token-lifetime" | "revoke-user-token" | "refresh-fail" | "installations" | "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request" | "seed-tag",
+  action: "token-lifetime" | "revoke-user-token" | "refresh-fail" | "installations" | "installation-token-fail" | "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request" | "seed-tag",
   body?: unknown,
 ) {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, {
@@ -71,5 +71,11 @@ export const loginApp = loginAs;
 
 export async function mockState() {
   const res = await fetch(`${MOCK_URL}/__mock/state`);
-  return (await res.json()) as { refreshCount: number; refreshAttempts: number };
+  return (await res.json()) as {
+    refreshCount: number;
+    refreshAttempts: number;
+    lastInstallationTokenRequest: { repositories: string[]; permissions: Record<string, string> } | null;
+    commitMessages: string[];
+    pulls: { repo: string; number: number; user: string }[];
+  };
 }

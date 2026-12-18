@@ -1,9 +1,19 @@
 import { createHash } from "node:crypto";
-import { buildWorkDocs, buildWriteDocs, WORK_COLLABORATORS, WRITE_COLLABORATORS, type WriteLogin } from "./fixtures.ts";
+import {
+  APP_PROXY_COLLABORATORS,
+  buildAppProxyDocs,
+  buildWorkDocs,
+  buildWriteDocs,
+  WORK_COLLABORATORS,
+  WRITE_COLLABORATORS,
+  type WriteLogin,
+} from "./fixtures.ts";
 
 export const WRITE_REPO = "acme/write";
 export const BLANK_REPO = "acme/blank";
 export const WORK_REPO = "acme/work";
+// App 모드 전용. OAuth 모드의 /user/repos에는 나타나지 않는다.
+export const APP_PROXY_REPO = "acme/app-proxy";
 
 export interface Collaborator {
   login: string;
@@ -305,11 +315,15 @@ export function createWriteState(): MockWriteState {
   const nfrIssue = work.newItem("issue", "carol", { title: "NFR-001 응답 시간" });
   nfrIssue.comments.push({ user: "carol", body: "응답 시간 기준을 확인 부탁드립니다", created_at: work.timestamp() });
   work.newItem("issue", "carol", { title: "FR-002 네이버 로그인" });
+  const appProxy = new RepoState(APP_PROXY_REPO);
+  appProxy.seedMain(buildAppProxyDocs());
+  appProxy.collaborators = APP_PROXY_COLLABORATORS.map((c) => ({ ...c }));
   return {
     repos: new Map([
       [WRITE_REPO, write],
       [BLANK_REPO, blank],
       [WORK_REPO, work],
+      [APP_PROXY_REPO, appProxy],
     ]),
     viewer: "alice",
   };

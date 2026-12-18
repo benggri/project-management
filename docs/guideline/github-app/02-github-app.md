@@ -40,13 +40,13 @@
 
 | 권한 | 수준 | 쓰는 기능 | 대표 API |
 |---|---|---|---|
-| Metadata | Read-only (필수) | 저장소 정보, 내 권한 확인, collaborators 조회, 태그 확인 | `GET /repos/{o}/{r}`, `GET /repos/{o}/{r}/collaborators`, `GET /repos/{o}/{r}/tags` |
-| Contents | Read and write | `docs/` 읽기(Git Trees), 파일 커밋, 브랜치 생성, PR 병합 | `GET /repos/{o}/{r}/git/trees/{sha}`, `PUT /repos/{o}/{r}/contents/{path}`, `POST /repos/{o}/{r}/git/refs`, `PUT /repos/{o}/{r}/pulls/{n}/merge` |
-| Pull requests | Read and write | REQ·FR·NFR PR 생성, 리뷰 의견, `pm:` 라벨 | `POST /repos/{o}/{r}/pulls`, `POST /repos/{o}/{r}/pulls/{n}/reviews` |
-| Issues | Read and write | 요청·의견 Issue 생성, 댓글, `pm:request` 라벨 | `POST /repos/{o}/{r}/issues`, `POST /repos/{o}/{r}/issues/{n}/comments` |
+| Metadata | Read-only (필수) | 저장소 정보, 내 권한 확인, collaborators 조회, 태그 확인 | `GET /repos/{o}/{r}`, `GET /repos/{o}/{r}/collaborators`, `GET /repos/{o}/{r}/git/ref/tags/{tag}` |
+| Contents | Read and write | `docs/` 읽기(Git Trees·Contents), 커밋(Git Trees·Commits), 브랜치 생성·갱신·삭제 | `GET /repos/{o}/{r}/git/trees/{sha}`, `POST /repos/{o}/{r}/git/trees`, `POST /repos/{o}/{r}/git/commits`, `POST /repos/{o}/{r}/git/refs` |
+| Pull requests | Read and write | REQ·FR·NFR PR 생성, 리뷰 의견, 병합, `pm:` 라벨 | `POST /repos/{o}/{r}/pulls`, `POST /repos/{o}/{r}/pulls/{n}/reviews`, `PUT /repos/{o}/{r}/pulls/{n}/merge` |
+| Issues | Read and write | 요청·의견 Issue 생성, 댓글, `pm:request` 라벨 | `POST /repos/{o}/{r}/issues`, `POST /repos/{o}/{r}/issues/{n}/comments`, `POST /repos/{o}/{r}/labels` |
 | Administration | Read and write | 새 저장소 생성(FR-R2) | `POST /user/repos`, `POST /orgs/{org}/repos` |
 
-> 저장소 생성 기능(FR-R2)을 쓰지 않으면 Administration은 **No access**로 둔다.
+> 대리 작성용 설치 토큰은 Contents·Pull requests·Issues Read and write와 Metadata Read-only만 요청한다. Administration은 저장소 생성용 사용자 토큰 경로에서만 필요하며, 저장소 생성 기능(FR-R2)을 쓰지 않으면 **No access**로 둔다.
 > 필요한 권한이 맞는지는 API 응답 헤더 `X-Accepted-GitHub-Permissions`로 확인할 수 있다.
 
 ### Organization / Account permissions
@@ -96,7 +96,7 @@ App 생성 후 설정 화면(**Developer settings → GitHub Apps → 앱 → Ed
 1. Private key로 App JWT를 서명한다(유효기간 최대 10분, `iss`=App ID 또는 Client ID).
 2. `GET /repos/{owner}/{repo}/installation`으로 설치 ID를 찾는다.
 3. `POST /app/installations/{installation_id}/access_tokens`로 설치 토큰을 받는다(1시간 유효). 해당 저장소와 필요한 권한만 지정해서 발급한다.
-4. REQ PR을 만들고, 실제 요청자를 front-matter `x-pm-requested-by`와 커밋 메시지에 기록한다.
+4. REQ PR을 만들고, 실제 사용자는 front-matter `x-pm-author`, 커밋 메시지 끝의 `Co-authored-by` 트레일러, Issue·PR 본문의 `작성자: @login (GitHub App 대리 작성)` 줄에 기록한다. `x-pm-requested-by`는 manager의 일반 대리 등록(`request.proxy`)에서만 쓴다.
 
 ## 7. 확인
 

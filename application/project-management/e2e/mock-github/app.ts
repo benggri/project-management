@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createPublicKey, randomBytes, verify } from "node:crypto";
 
 export interface MockInstallation {
   id: number;
@@ -19,11 +19,28 @@ const DEFAULT_INSTALLATIONS: Omit<MockInstallation, "id">[] = [
   { account: "alice", kind: "user", repos: [] },
 ];
 
+export const APP_ID = "4242";
+export const BOT_REST_LOGIN = "pm-e2e[bot]";
+export const BOT_GRAPHQL_LOGIN = "pm-e2e";
+
+export interface InstallationTokenRequest {
+  repositories?: string[];
+  permissions?: Record<string, string>;
+}
+
 export interface MockAppState {
   refreshCount: number;
   refreshAttempts: number;
-  // 4b에서 설치 토큰 요청의 App JWT 서명을 검증할 때 쓴다.
+  // 설치 토큰 요청의 App JWT 서명을 검증한다.
   publicKey: string | null;
+  installationTokenFail: boolean;
+  lastInstallationTokenRequest: InstallationTokenRequest | null;
+  // ghs_ 토큰으로 만든 커밋의 메시지(만든 순서).
+  commitMessages: string[];
+  verifyAppJwt(authorization: string | undefined, now?: number): boolean;
+  issueInstallationToken(repoFull: string): string;
+  // 설치 토큰이 쓸 수 있는 저장소(소문자 full name). 없으면 null.
+  serviceRepoOf(token: string): string | null;
   // 다음 `left`번 발급하는 UAT에 `seconds` 수명을 적용한다.
   nextLifetime: { seconds: number; left: number } | null;
   refreshFail: "auth" | "transient" | null;
@@ -52,12 +69,41 @@ export function createAppState(): MockAppState {
   // 1회용: 쓰면 지운다.
   const refreshTokens = new Map<string, string>();
   const overrides = new Map<string, MockInstallation[]>();
+  const serviceTokens = new Map<string, string>();
   let seq = 0;
 
   const state: MockAppState = {
     refreshCount: 0,
     refreshAttempts: 0,
     publicKey: process.env.MOCK_APP_PUBLIC_KEY ?? null,
+    installationTokenFail: false,
+    lastInstallationTokenRequest: null,
+    commitMessages: [],
+    verifyAppJwt(authorization, now = Date.now()) {
+      const jwt = /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
+      const parts = jwt?.split(".");
+      if (!state.publicKey || !parts || parts.length !== 3) return false;
+      try {
+        const header = JSON.parse(Buffer.from(parts[0], "base64url").toString()) as { alg?: string };
+        const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as { iss?: unknown; exp?: unknown };
+        if (header.alg !== "RS256" || String(claims.iss) !== APP_ID) return false;
+        if (typeof claims.exp !== "number" || claims.exp * 1000 <= now) return false;
+        return verify(
+          "RSA-SHA256",
+          Buffer.from(`${parts[0]}.${parts[1]}`),
+          createPublicKey(state.publicKey),
+          Buffer.from(parts[2], "base64url"),
+        );
+      } catch {
+        return false;
+      }
+    },
+    issueInstallationToken(repoFull) {
+      const token = `ghs_${++seq}_${randomBytes(8).toString("hex")}`;
+      serviceTokens.set(token, repoFull.toLowerCase());
+      return token;
+    },
+    serviceRepoOf: (token) => serviceTokens.get(token) ?? null,
     nextLifetime: null,
     refreshFail: null,
     challenge: null,
