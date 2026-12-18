@@ -18,13 +18,13 @@ export function StateMessage({
   as?: "h1" | "h2" | "h3";
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border p-8 text-center">
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-xl border bg-card px-6 py-10 text-center">
       <span className={cn("rounded-full p-3", toneClasses[tone])}>
         <Icon className="size-6" aria-hidden />
       </span>
       <Heading className="text-base font-semibold">{title}</Heading>
-      <div className="max-w-prose text-sm text-muted-foreground">{description}</div>
-      {action}
+      <div className="max-w-prose text-sm text-balance text-muted-foreground">{description}</div>
+      {action ? <div className="flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );
 }

@@ -39,7 +39,7 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
   const [expanded, setExpanded] = useState(false);
   const items = expanded ? [...list.items, ...list.rest] : list.items;
   return (
-    <section aria-label={list.title} className="flex flex-col gap-2 rounded-lg border p-4">
+    <section aria-label={list.title} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
       <h3 className="font-medium">{list.title}</h3>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
@@ -67,7 +67,7 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
 
 export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
   return (
-    <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-14 flex-col gap-3">
+    <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-24 flex-col gap-3">
       <h2 id="my-work-heading" className="text-section font-semibold">
         내 할 일
       </h2>

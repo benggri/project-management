@@ -26,11 +26,11 @@ function AttentionCard({
         <Icon className="size-4" aria-hidden />
       </span>
       <span className="text-sm">{label}</span>
-      <span className="ml-auto text-lg font-semibold tabular-nums">{value}</span>
+      <span className="ml-auto font-mono text-lg font-semibold tabular-nums">{value}</span>
     </>
   );
   const cls = cn(
-    "flex items-center gap-3 rounded-lg border p-3 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "flex items-center gap-3 rounded-xl border bg-card p-4 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     value === 0 && "text-muted-foreground",
   );
   return href ? (

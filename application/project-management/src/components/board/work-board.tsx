@@ -60,7 +60,7 @@ function Column({
     <section
       ref={setNodeRef}
       className={cn(
-        "flex min-h-48 min-w-0 flex-col gap-2 rounded-lg border bg-muted/40 p-2",
+        "flex min-h-48 min-w-0 flex-col gap-2 rounded-xl border bg-muted/40 p-2",
         refused && "opacity-50",
         isOver && !refused && "ring-2 ring-ring",
       )}
