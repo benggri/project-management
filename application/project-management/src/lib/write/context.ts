@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
 import { docIdFromPath, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
+import { MAX_TITLE, TITLE_PROBLEM } from "@/lib/pm/breakdown";
 import { mergeOpenChangeRequests } from "@/lib/pm/review";
 import { MEMBERS_PATH, opsChangeRequests, skeletonStatus, type OpsChangeRequests, type SkeletonStatus } from "@/lib/pm/skeleton";
 import type { PermissionContext } from "@/lib/pm/permissions";
@@ -104,12 +105,11 @@ export function kindOfPath(path: string): DocKind | null {
   return m ? (m[1] as DocKind) : null;
 }
 
-export const MAX_TITLE = 100;
 export const MAX_BODY_BYTES = 100 * 1024;
 
 export function validateTitleBody(title: string, body: string): string | null {
   const t = title.trim();
-  if (t.length < 1 || t.length > MAX_TITLE) return "제목은 1~100자로 입력하세요";
+  if (t.length < 1 || t.length > MAX_TITLE) return TITLE_PROBLEM;
   if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return "본문은 100KB 이하여야 합니다";
   return null;
 }

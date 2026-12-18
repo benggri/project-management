@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { VcsConflictError } from "@/lib/vcs";
 import type { BreakdownInput } from "@/lib/pm/breakdown";
@@ -135,6 +136,62 @@ describe("createBreakdown", () => {
     expect(r.ok && r.links.at(-1)).toEqual({ label: "PR", url: pr.url });
     expect(pr.title).toBe("pm: EPIC-001 ▸ STORY-002 작업 2건 추가");
     expect(pr.labels).toEqual(["pm:direct"]);
+  });
+});
+
+async function openPr(f: ReturnType<typeof setup>, path: string, content: string, label = "pm:request") {
+  const head = (await f.client.getBranchHead(f.ref, "main"))!;
+  const branch = `pm/seed-${path.length}`;
+  await f.client.createBranch(f.ref, branch, head);
+  const cur = f.file("main", path);
+  const baseBlobSha = cur === undefined ? null : createHash("sha1").update(cur).digest("hex");
+  await f.client.commitFiles(f.ref, branch, { message: "m", files: [{ path, content, baseBlobSha }] });
+  return f.client.createChangeRequest(f.ref, { head: branch, base: "main", title: "t", body: "", labels: [label] });
+}
+
+describe("createBreakdown with other pm PRs", () => {
+  it("rejects existing story or epic locked by another pm PR", async () => {
+    const f = setup();
+    const pr = await openPr(f, STORY, storyDoc + "x\n");
+    const state = (await f.state())!;
+    const locked = { ok: false, message: `다른 변경 요청(PR #${pr.id})에서 수정 중인 문서입니다` };
+    expect(await createBreakdown(f.client, state, input({ story: { existing: STORY } }))).toMatchObject(locked);
+    expect(f.calls.some((c) => c.method === "commitFiles" && c.args[1] === "main")).toBe(false);
+    const f2 = setup();
+    const pr2 = await openPr(f2, EPIC, epicDoc + "x\n");
+    expect(await createBreakdown(f2.client, (await f2.state())!, input())).toMatchObject({
+      ok: false,
+      message: `다른 변경 요청(PR #${pr2.id})에서 수정 중인 문서입니다`,
+    });
+  });
+
+  it("numbers after ids added by open pm PRs", async () => {
+    const f = setup();
+    const added = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao/task/TASK-009-x.md";
+    await openPr(f, added, "---\ntype: task\ntitle: x\nx-pm-status: todo\n---\n");
+    const state = (await f.state())!;
+    expect(state.allDocPaths).toContain(added);
+    const r = await createBreakdown(f.client, state, input({ epic: null, story: { existing: STORY } }));
+    expect(r.ok && r.links.map((l) => l.label)).toEqual(["TASK-010", "OPS-001"]);
+  });
+
+  it("summarizes existing epic and story ids in custom folders", async () => {
+    const f = createFakeVcs({
+      files: {
+        "docs/members.md": members(),
+        [FR]: fr("approved"),
+        "docs/epics/EPIC-001/epic.md": epicDoc,
+        "docs/epics/EPIC-001/STORY-001/story.md": storyDoc,
+      },
+      protectCommits: true,
+    });
+    const r = await createBreakdown(
+      f.client,
+      (await f.state())!,
+      input({ epic: null, story: { existing: "docs/epics/EPIC-001/STORY-001/story.md" }, items: [{ type: "task", title: "t", layer: null, assignee: null }] }),
+    );
+    expect(r.ok).toBe(true);
+    expect([...f.prs.values()][0].title).toBe("pm: EPIC-001 ▸ STORY-001 작업 1건 추가");
   });
 });
 

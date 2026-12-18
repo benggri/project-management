@@ -25,8 +25,9 @@ export interface PlannedDoc {
   content: string;
 }
 
-const TITLE_PROBLEM = "제목은 1~100자로 입력하세요";
-const validTitle = (t: string) => t.length >= 1 && t.length <= 100;
+export const MAX_TITLE = 100;
+export const TITLE_PROBLEM = `제목은 1~${MAX_TITLE}자로 입력하세요`;
+const validTitle = (t: string) => t.length >= 1 && t.length <= MAX_TITLE;
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugify(title)}` : ""}`;
 

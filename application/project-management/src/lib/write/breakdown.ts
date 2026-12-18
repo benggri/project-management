@@ -73,13 +73,15 @@ export async function loadBreakdown(vcs: VcsClient, state: RepoState, startId: s
 
 function summarize(state: RepoState, input: BreakdownInput, docs: PlannedDoc[]): string {
   const find = (type: "epic" | "story") => docs.find((d) => d.type === type)?.id;
-  const existing = (p: string | undefined) => (p ? state.docs.find((d) => d.path === p)?.id : undefined);
+  const idAt = (p: string | undefined) => (p ? state.docs.find((d) => d.path === p)?.id : undefined);
   const storyExisting = input.story && "existing" in input.story ? input.story.existing : undefined;
   const epicExisting = input.epic && "existing" in input.epic ? input.epic.existing : undefined;
-  const epicId =
-    find("epic") ??
-    (storyExisting ? /(?:^|\/)(EPIC-\d+)/.exec(storyExisting)?.[1] : existing(epicExisting));
-  const storyId = find("story") ?? existing(storyExisting);
+  // 기존 Story의 상위 Epic = Story 폴더를 품은 폴더의 epic.md
+  const parentEpic = storyExisting
+    ? state.docs.find((d) => d.type === "epic" && storyExisting.startsWith(`${d.path.slice(0, d.path.lastIndexOf("/"))}/`))
+    : undefined;
+  const epicId = find("epic") ?? (storyExisting ? parentEpic?.id : idAt(epicExisting)) ?? undefined;
+  const storyId = find("story") ?? idAt(storyExisting);
   const scope = [epicId, storyId].filter(Boolean).join(" ▸ ");
   const count = docs.filter((d) => d.type === "task" || d.type === "ops-task").length;
   const what = count > 0 ? `작업 ${count}건 추가` : `문서 ${docs.length}건 추가`;
@@ -119,6 +121,7 @@ export async function createBreakdown(vcs: VcsClient, state: RepoState, input: B
   }
   const planInput: BreakdownInput = { ...input, requirements, items };
 
+  // state는 재사용한다. 앞 시도에서 계획한 경로는 extraUsed로 제외된다.
   const extraUsed: string[] = [];
   let result: WriteResult | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
