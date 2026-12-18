@@ -172,3 +172,129 @@ test("invalid repository name", async ({ page }) => {
   await expect(page.getByText("이름은 영문·숫자·-·_·. 으로 100자 이하여야 합니다")).toBeVisible();
   await expect(page.getByLabel("이름")).toHaveValue("한글");
 });
+
+const MOCK_URL = `http://localhost:${process.env.MOCK_GITHUB_PORT ?? 4010}`;
+
+async function prFile(branchOrRef: string): Promise<string> {
+  const res = await fetch(`${MOCK_URL}/repos/acme/write/contents/docs/members.md?ref=${encodeURIComponent(branchOrRef)}`, {
+    headers: { Authorization: "Bearer mock-access-token" },
+  });
+  expect(res.ok).toBe(true);
+  return Buffer.from(((await res.json()) as { content: string }).content, "base64").toString("utf8");
+}
+
+async function prBranch(id: string): Promise<string> {
+  const res = await fetch(`${MOCK_URL}/repos/acme/write/pulls/${id}`, {
+    headers: { Authorization: "Bearer mock-access-token" },
+  });
+  expect(res.ok).toBe(true);
+  return ((await res.json()) as { head: { ref: string } }).head.ref;
+}
+
+test("owner edits roles and opens members PR", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write");
+  await page.locator("#members").getByRole("link", { name: "역할 편집" }).click();
+  await page.waitForURL("**/members/edit");
+  await expect(page.getByRole("heading", { level: 1, name: "역할 편집" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "PR 만들기" })).toBeDisabled();
+  await expect(page.getByText("변경 사항이 없습니다")).toBeVisible();
+  await shot(page, "43-members-edit");
+
+  await page.getByRole("checkbox", { name: "carol의 business-unit 역할" }).click();
+  await page.getByRole("checkbox", { name: "dave의 qa 역할" }).click();
+  await page.getByRole("checkbox", { name: "dave의 frontend 레이어" }).click();
+  await page.getByRole("button", { name: "bob 삭제" }).click();
+  await expect(page.getByRole("button", { name: "bob 되돌리기" })).toBeVisible();
+
+  await page.getByRole("combobox", { name: "명단에 없는 협업자 추가" }).click();
+  await page.getByRole("option", { name: "erin" }).click();
+  await page.getByRole("button", { name: "추가", exact: true }).click();
+  await page.getByRole("checkbox", { name: "erin의 stakeholder 역할" }).click();
+
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText("역할 변경 PR을 만들었습니다")).toBeVisible();
+  const prLink = page.getByRole("link", { name: "PR ↗" });
+  await expect(prLink).toBeVisible();
+  await shot(page, "44-members-result");
+
+  const prId = /(\d+)$/.exec((await prLink.getAttribute("href")) ?? "")![1];
+  const merged = await prFile(await prBranch(prId));
+  expect(merged).toContain("# 역할 목록");
+  expect(merged).toContain("x-note: 창업자");
+  expect(merged).toContain("# 멤버");
+  expect(merged).not.toContain("login: bob");
+  expect(merged).toContain("login: erin");
+  expect(merged).toContain("frontend");
+});
+
+test("continues open members PR", async ({ page }) => {
+  const { id } = await seedChangeRequest({
+    repo: "acme/write",
+    label: "pm:members",
+    author: "bob",
+    title: "역할 변경",
+    files: { "docs/members.md": MEMBERS_CHANGED },
+  });
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write/members/edit");
+  await expect(page.getByText(`열린 PR #${id}(작성자 bob)에 이어서 커밋합니다`)).toBeVisible();
+  await page.getByRole("checkbox", { name: "carol의 business-unit 역할" }).click();
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText(`열린 PR #${id}에 커밋했습니다`)).toBeVisible();
+  await shot(page, "45-members-continue");
+
+  await page.goto("/repos/acme/write");
+  const pending = page.locator("#members").getByRole("link", { name: /역할 변경 PR #\d+ 대기 중/ });
+  await expect(pending).toHaveCount(1);
+  await expect(pending).toContainText(`#${id} `);
+});
+
+test("last owner cannot be removed", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write/members/edit");
+  const owner = page.getByRole("checkbox", { name: "alice의 owner 역할" });
+  await expect(owner).toBeChecked();
+  await owner.click();
+  await expect(owner).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "alice의 manager 역할" }).click();
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText("owner가 한 명 이상 있어야 합니다")).toBeVisible();
+  await expect(owner).not.toBeChecked();
+});
+
+test("conflict keeps grid state", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write/members/edit");
+  const qa = page.getByRole("checkbox", { name: "dave의 qa 역할" });
+  await qa.click();
+  await seedChangeRequest({
+    repo: "acme/write",
+    label: "pm:members",
+    author: "bob",
+    title: "역할 변경",
+    files: { "docs/members.md": MEMBERS_CHANGED },
+  });
+  await page.getByRole("button", { name: "PR 만들기" }).click();
+  await expect(page.getByText("다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toBeVisible();
+  await expect(qa).toBeChecked();
+});
+
+test("client cannot open editor", async ({ page }) => {
+  await loginAs(page, "carol");
+  await page.goto("/repos/acme/write/members/edit");
+  await expect(page.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("role checkbox toggles with the keyboard", async ({ page }) => {
+  await loginAs(page, "alice");
+  await page.goto("/repos/acme/write/members/edit");
+  const qa = page.getByRole("checkbox", { name: "dave의 qa 역할" });
+  await qa.focus();
+  await page.keyboard.press("Space");
+  await expect(qa).toBeChecked();
+  await page.keyboard.press("Space");
+  await expect(qa).not.toBeChecked();
+});

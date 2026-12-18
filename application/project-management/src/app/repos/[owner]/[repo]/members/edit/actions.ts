@@ -1,0 +1,55 @@
+"use server";
+
+import { ROLES, type Role } from "@/lib/pm/members";
+import type { MemberEdit } from "@/lib/pm/members-write";
+import { loadRepoState } from "@/lib/write/context";
+import { editMembers } from "@/lib/write/members";
+import { invalid, type WriteResult } from "@/lib/write/result";
+import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
+import { withVcs } from "@/lib/with-vcs";
+
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+function parseEdits(raw: string): MemberEdit[] | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(json)) return null;
+  const edits: MemberEdit[] = [];
+  for (const item of json) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+    const { op, login, roles, layers } = item as Record<string, unknown>;
+    if (typeof login !== "string" || !login) return null;
+    if (op === "remove") {
+      edits.push({ op, login });
+    } else if (op === "add" || op === "update") {
+      if (!isStringList(roles) || !roles.every((r) => (ROLES as readonly string[]).includes(r))) return null;
+      if (!isStringList(layers)) return null;
+      edits.push({ op, login, roles: roles as Role[], layers });
+    } else {
+      return null;
+    }
+  }
+  return edits;
+}
+
+export async function editMembersAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
+  const text = (key: string) => {
+    const v = form.get(key);
+    return typeof v === "string" ? v : "";
+  };
+  const owner = text("owner");
+  const repo = text("repo");
+  const edits = parseEdits(text("edits"));
+  if (!edits) return invalid("잘못된 요청입니다");
+  const result = await withVcs(async (vcs) => {
+    const state = await loadRepoState(vcs, owner, repo);
+    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    return editMembers(vcs, state, { baseBlobSha: text("baseBlobSha"), edits });
+  });
+  if (wroteSomething(result)) revalidateRepoLayout();
+  return result;
+}

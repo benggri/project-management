@@ -44,7 +44,6 @@ function MembersHeader({
             // Button render=Link는 role=button이 되므로, 링크 의미를 유지하려고 버튼 스타일을 입힌 Link를 쓴다.
             <Link
               href={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/members/edit`}
-              prefetch={false}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               역할 편집
