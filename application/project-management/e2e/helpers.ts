@@ -39,7 +39,7 @@ export { expect };
 export type MockViewer = "alice" | "bob" | "carol" | "dave" | "erin" | "frank";
 
 export async function mockControl(
-  action: "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request" | "seed-tag",
+  action: "token-lifetime" | "revoke-user-token" | "refresh-fail" | "installations" | "expire" | "reset" | "commits-fail" | "viewer" | "conflict-next-commit" | "protect-merge" | "protect-branch" | "set-field" | "seed-change-request" | "seed-tag",
   body?: unknown,
 ) {
   const res = await fetch(`${MOCK_URL}/__mock/${action}`, {
@@ -64,4 +64,14 @@ export async function seedChangeRequest(input: {
 export async function loginAs(page: Page, loginName: MockViewer) {
   await mockControl("viewer", { login: loginName });
   await login(page);
+}
+
+export async function loginApp(page: Page, viewer: MockViewer) {
+  await mockControl("viewer", { login: viewer });
+  await login(page);
+}
+
+export async function mockState() {
+  const res = await fetch(`${MOCK_URL}/__mock/state`);
+  return (await res.json()) as { refreshCount: number };
 }

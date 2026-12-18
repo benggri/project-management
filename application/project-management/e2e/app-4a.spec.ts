@@ -1,0 +1,111 @@
+import { expect, loginApp, mockControl, mockState, shot, test } from "./helpers";
+
+test.beforeEach(() => mockControl("reset"));
+test.afterEach(() => mockControl("reset"));
+
+test("app login lists installed repositories", async ({ page }) => {
+  await loginApp(page, "alice");
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "acme/write" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^beta\// })).toHaveCount(0);
+});
+
+test("installed repositories only", async ({ page }) => {
+  await loginApp(page, "alice");
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await expect(page.getByText(/beta\//)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /App 설치 관리/ })).toBeVisible();
+  await shot(page, "72-app-repos");
+});
+
+test("no installation shows install guide", async ({ page }) => {
+  await mockControl("installations", { items: [] });
+  await loginApp(page, "alice");
+  await expect(page.getByText("GitHub App이 설치된 저장소가 없습니다")).toBeVisible();
+  await expect(page.getByText("관리할 저장소에 App을 설치하면 여기에 나타납니다.")).toBeVisible();
+  const link = page.getByRole("link", { name: /App 설치하기/ });
+  await expect(link).toHaveAttribute("href", /\/github-apps\/pm-e2e\/installations\/new$/);
+  await shot(page, "73-app-no-installation");
+});
+
+test("short-lived token refreshes without re-login", async ({ page }) => {
+  await mockControl("token-lifetime", { seconds: 300 });
+  await loginApp(page, "alice");
+  await page.goto("/repos/acme/app");
+  await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
+  await page.goto("/repos");
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  await page.goto("/repos/acme/app");
+  await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
+  expect(page.url()).not.toContain("/login");
+  expect((await mockState()).refreshCount).toBe(1);
+});
+
+test("revoked token recovers via 401 fallback", async ({ page }) => {
+  await loginApp(page, "alice");
+  await mockControl("revoke-user-token");
+  await page.goto("/repos/acme/app");
+  await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/repos/acme/app");
+  expect((await mockState()).refreshCount).toBe(1);
+});
+
+test("refresh failure asks to log in again", async ({ page }) => {
+  // 5분 토큰은 로그인 직후 첫 이동에서 갱신되므로, 갱신 실패를 먼저 걸고 로그인한다.
+  await mockControl("token-lifetime", { seconds: 300 });
+  await mockControl("refresh-fail", { mode: "auth" });
+  await mockControl("viewer", { login: "alice" });
+  await page.goto("/login");
+  await page.getByText("GitHub로 로그인").click();
+  await page.waitForURL("**/login?error=expired");
+  await expect(page.getByText("로그인이 만료되었습니다. 다시 로그인하세요.")).toBeVisible();
+  await shot(page, "77-app-refresh-failed");
+});
+
+test("transient refresh failure keeps session", async ({ page }) => {
+  await mockControl("token-lifetime", { seconds: 300 });
+  await mockControl("refresh-fail", { mode: "transient" });
+  await loginApp(page, "alice");
+  await page.goto("/repos/acme/app");
+  await expect(page.getByRole("heading", { name: "acme/app" })).toBeVisible();
+  await page.goto("/repos");
+  await expect(page.getByRole("link", { name: "acme/app" })).toBeVisible();
+  expect(page.url()).not.toContain("/login");
+});
+
+test("repo without installation shows hint", async ({ page }) => {
+  await loginApp(page, "alice");
+  await page.goto("/repos/beta/x");
+  await expect(page.getByText("GitHub App이 이 저장소에 설치되지 않았을 수 있습니다.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /App 설치하기/ })).toBeVisible();
+  await shot(page, "74-app-repo-not-installed");
+});
+
+test("create owner hint", async ({ page }) => {
+  await loginApp(page, "alice");
+  await page.goto("/repos/new");
+  await page.getByRole("combobox", { name: "소유자" }).click();
+  await expect(page.getByRole("option", { name: "acme (admin)" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "beta" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("다른 계정·조직에 만들려면 먼저 그곳에 App을 설치하세요.")).toBeVisible();
+  await shot(page, "75-app-create-owner-hint");
+
+  await mockControl("installations", { items: [] });
+  await page.goto("/repos/new");
+  await expect(page.getByText("다른 계정·조직에 만들려면 먼저 그곳에 App을 설치하세요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "저장소 만들기" })).toHaveCount(0);
+});
+
+test("create in selected installation shows no access", async ({ page }) => {
+  await loginApp(page, "alice");
+  await page.goto("/repos/new");
+  await page.getByRole("combobox", { name: "소유자" }).click();
+  await page.getByRole("option", { name: /^alice/ }).click();
+  await page.getByLabel("이름").fill("fresh");
+  await page.getByRole("button", { name: "저장소 만들기" }).click();
+  await expect(page.getByText(/GitHub App이 이 저장소에 접근할 수 없습니다/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /설치 설정 열기/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /저장소/ }).first()).toBeVisible();
+  await shot(page, "76-app-create-no-access");
+});

@@ -10,6 +10,7 @@
 | `GITHUB_CLIENT_SECRET` | ✅ | ✅ | Client secret |
 | `GITHUB_APP_ID` | | ✅ | App ID (설치 토큰 JWT 서명) |
 | `GITHUB_APP_PRIVATE_KEY` | | ✅ | Private key `.pem` 내용. 줄바꿈은 `\n`으로 넣거나 base64로 인코딩 |
+| `GITHUB_APP_SLUG` | | ✅ | App 슬러그(소문자·숫자·`-`). 설치 링크 `https://github.com/apps/<slug>/installations/new`에 쓴다. `GITHUB_APP_ID`가 있으면 필수 |
 | `AUTH_SECRET` | ✅ | ✅ | 세션 쿠키 암호화 키. `openssl rand -base64 32`로 생성 |
 | `APP_BASE_URL` | ✅ | ✅ | 예: `http://localhost:3000`, `https://pm.example.com` |
 | `VCS_PROVIDER` | ✅ | ✅ | 선택. VCS 제공자. 기본값 `github` |
@@ -21,6 +22,7 @@
 GITHUB_CLIENT_ID=Iv23li...
 GITHUB_CLIENT_SECRET=...
 GITHUB_APP_ID=123456
+GITHUB_APP_SLUG=my-pm-app
 GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----\n"
 AUTH_SECRET=...
 APP_BASE_URL=http://localhost:3000

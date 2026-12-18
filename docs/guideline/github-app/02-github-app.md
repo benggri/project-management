@@ -74,6 +74,7 @@ App 생성 후 설정 화면(**Developer settings → GitHub Apps → 앱 → Ed
    - **Only select repositories**: 관리할 저장소만 고른다. 새로 만든 저장소는 사용자가 설치 설정에서 직접 추가해야 앱이 접근할 수 있다.
 3. 조직에 설치할 때 설치자가 조직 Owner가 아니면, Owner의 승인이 필요하다.
 
+> 앱으로 만든 저장소: 설치 계정이 **All repositories**면 자동으로 접근할 수 있다. **Only select repositories**면 접근할 수 없으므로 앱이 "설치 설정 열기" 링크로 안내하고, 사용자가 설치 설정에서 새 저장소를 추가해야 한다.
 > 저장소 목록 화면(FR-R1)은 `GET /user/installations`와 `GET /user/installations/{installation_id}/repositories`로 "App이 설치되어 있고 사용자도 접근할 수 있는 저장소"만 보여준다.
 
 ## 5. 로그인 흐름 (사용자 토큰)
@@ -82,8 +83,9 @@ App 생성 후 설정 화면(**Developer settings → GitHub Apps → 앱 → Ed
    - `state`(CSRF 방지)와 PKCE(`code_challenge`, `code_challenge_method=S256`)를 함께 쓴다.
    - GitHub App은 scope로 권한을 정하지 않는다. 권한은 2장의 App 권한으로 정해진다.
 2. Callback으로 받은 `code`를 `POST https://github.com/login/oauth/access_token`으로 교환해 사용자 토큰과 refresh token을 받는다.
-3. 사용자 토큰은 8시간 뒤 만료된다. 만료되면 refresh token으로 다시 발급한다.
-4. 토큰은 서버에서만 다루고 암호화된 httpOnly 쿠키 세션에 저장한다(NFR-3).
+3. 확인: 로그인 URL에 `scope`가 없고 `code_challenge`(S256)가 있으며, 코드 교환 시 `code_verifier`를 보낸다. 응답에 `refresh_token`이 포함되어야 한다(App 설정의 "Expire user authorization tokens"가 켜져 있어야 함).
+4. 사용자 토큰은 8시간 뒤 만료된다. 만료되면 refresh token으로 다시 발급한다.
+5. 토큰은 서버에서만 다루고 암호화된 httpOnly 쿠키 세션에 저장한다(NFR-3).
 
 ## 6. 설치 토큰 흐름 (대리 커밋)
 

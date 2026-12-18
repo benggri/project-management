@@ -23,6 +23,9 @@ npm run dev
 | `GITHUB_CLIENT_SECRET` | OAuth App Client secret |
 | `AUTH_SECRET` | 세션 쿠키 암호화 키 (32자 이상). `openssl rand -base64 32`로 생성 |
 | `APP_BASE_URL` | 앱 주소. 예: `http://localhost:3000` |
+| `GITHUB_APP_ID` | 선택. 숫자 App ID. 설정하면 GitHub App 모드로 동작 |
+| `GITHUB_APP_SLUG` | App 모드에서 필수. App 설치 링크(`/apps/<slug>/installations/new`)에 쓰는 슬러그 |
+| `GITHUB_APP_PRIVATE_KEY` | App 모드에서 필수. Private key `.pem` 내용 |
 | `VCS_PROVIDER` | 선택. VCS 제공자, 기본값 `github` |
 | `GITHUB_API_URL` | 선택. GitHub REST/GraphQL API 기준 URL (http(s)), 기본값 `https://api.github.com` |
 | `GITHUB_OAUTH_URL` | 선택. GitHub OAuth 기준 URL (http(s)), 기본값 `https://github.com` |
@@ -30,6 +33,10 @@ npm run dev
 GitHub Enterprise Server를 쓰려면 예를 들어 `GITHUB_API_URL=https://ghe.example.com/api/v3`, `GITHUB_OAUTH_URL=https://ghe.example.com`으로 설정합니다(GraphQL은 자동으로 `https://ghe.example.com/api/graphql`을 사용). E2E 테스트는 이 변수로 로컬 목 서버를 가리킵니다. 세션 쿠키의 `secure`는 `APP_BASE_URL`이 `https://`일 때만 켜집니다.
 
 OAuth App의 Authorization callback URL은 `${APP_BASE_URL}/api/auth/callback/github`로 설정합니다.
+
+## GitHub App 모드
+
+`GITHUB_APP_ID`가 있으면 OAuth App 대신 GitHub App 사용자 토큰으로 로그인합니다(PKCE, scope 없음). 사용자 토큰은 8시간 뒤 만료되며 proxy가 만료 10분 전부터 refresh token으로 갱신하고, 만료된 요청(401)은 `/api/auth/session-expired`에서 한 번 더 갱신을 시도합니다. 저장소 목록은 App이 설치된 저장소만 보여주고, 저장소를 만들 수 있는 계정도 App이 설치된 계정으로 제한됩니다. 설정은 `docs/guideline/github-app/`을 참고하세요. refresh 모으기(single-flight)는 단일 프로세스 전제입니다.
 
 ## 스크립트
 
@@ -46,7 +53,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-로컬 GitHub 목 서버(`e2e/mock-github`, 포트 4010)와 프로덕션 빌드 앱(포트 3100)을 띄워 실행하며 실제 `.env.local`은 사용하지 않습니다. 스크린샷은 저장소 루트 `docs/e2e-test/`에 저장됩니다. 한글이 깨지지 않으려면 한글 폰트(예: `fonts-noto-cjk`)가, ✅/⏳/❌ 이모지가 보이려면 `fonts-noto-color-emoji`가 시스템에 설치되어 있어야 합니다.
+로컬 GitHub 목 서버(`e2e/mock-github`, 포트 4010)와 프로덕션 빌드 앱(OAuth 모드 포트 3100, GitHub App 모드 포트 3101; Playwright 프로젝트 `oauth`·`app`)을 띄워 실행하며 실제 `.env.local`은 사용하지 않습니다. 스크린샷은 저장소 루트 `docs/e2e-test/`에 저장됩니다. 한글이 깨지지 않으려면 한글 폰트(예: `fonts-noto-cjk`)가, ✅/⏳/❌ 이모지가 보이려면 `fonts-noto-color-emoji`가 시스템에 설치되어 있어야 합니다.
 
 ## 폴더 구조
 

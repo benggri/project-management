@@ -1,15 +1,19 @@
+import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { COLLABORATORS, ACME_APP_DOCS, EXISTING_TAGS, WRITE_LOGINS, buildLargeDocs } from "./fixtures.ts";
+import { createAppState, type MockInstallation } from "./app.ts";
 import { RepoState, WRITE_REPO, createWriteState, permissionsOf } from "./state.ts";
 
 const PORT = Number(process.env.MOCK_GITHUB_PORT ?? 4010);
 const TOKEN = "mock-access-token";
+const APP_CLIENT_ID = "e2e-app-client";
 const MOCK_ORIGIN = `http://localhost:${PORT}`;
 const SHA = "a".repeat(40);
 
 let expired = false;
 let commitsFail = false;
 let write = createWriteState();
+let app = createAppState();
 
 const REPOS: Record<string, { status: number; docs?: Record<string, string> | null }> = {
   "acme/app": { status: 200, docs: ACME_APP_DOCS },
@@ -66,6 +70,28 @@ function existingFullName(full: string): boolean {
 
 function stateRepo(full: string): RepoState | undefined {
   return write.repos.get(full.toLowerCase());
+}
+
+// App 사용자 토큰이 볼 수 있는 저장소(설치된 계정의 전체 또는 선택 목록).
+function installedRepos(inst: MockInstallation): string[] {
+  const owner = inst.account.toLowerCase();
+  if (inst.repos !== "all") return inst.repos.map((n) => `${inst.account}/${n}`).filter(existingFullName);
+  const names = [
+    ...Object.entries(REPOS).filter(([, r]) => r.status === 200).map(([k]) => k),
+    ...[...write.repos.values()].map((r) => r.full),
+  ];
+  return names.filter((n) => n.toLowerCase().startsWith(`${owner}/`));
+}
+
+function isInstalled(full: string): boolean {
+  const key = full.toLowerCase();
+  const inst = app.installationsFor(write.viewer);
+  // acme/secret·acme/forbidden 같은 고정 응답 저장소는 설치 여부와 무관하게 원래 응답을 유지한다.
+  return inst.some(
+    (i) =>
+      i.account.toLowerCase() === key.split("/")[0] &&
+      (i.repos === "all" || installedRepos(i).some((n) => n.toLowerCase() === key)),
+  );
 }
 
 function repoJson(full: string) {
@@ -418,6 +444,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     expired = false;
     commitsFail = false;
     write = createWriteState();
+    app = createAppState();
     return json(res, 200, { expired });
   }
   if (method === "POST" && path === "/__mock/viewer") {
@@ -500,6 +527,32 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     target.tags.add(body.tag);
     return json(res, 200, { ok: true });
   }
+  if (method === "GET" && path === "/__mock/state") return json(res, 200, { refreshCount: app.refreshCount });
+  if (method === "POST" && path === "/__mock/token-lifetime") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { seconds?: number };
+    if (typeof body.seconds !== "number" || body.seconds <= 0) return json(res, 400, { message: "invalid seconds" });
+    app.nextLifetime = body.seconds;
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/revoke-user-token") {
+    app.revokeAccessTokens();
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/refresh-fail") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { mode?: string };
+    if (body.mode !== "auth" && body.mode !== "transient") return json(res, 400, { message: "invalid mode" });
+    app.refreshFail = body.mode;
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/installations") {
+    const body = JSON.parse((await readBody(req)) || "{}") as {
+      login?: string;
+      items?: { account: string; kind: "org" | "user"; repos: "all" | string[] }[];
+    };
+    if (!Array.isArray(body.items)) return json(res, 400, { message: "invalid installations" });
+    app.setInstallations(body.login ?? write.viewer, body.items);
+    return json(res, 200, { ok: true });
+  }
   if (method === "POST" && path === "/__mock/commits-fail") {
     commitsFail = true;
     return json(res, 200, { commitsFail });
@@ -511,20 +564,62 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const state = url.searchParams.get("state");
     if (!redirectUri || !state) return json(res, 400, { error: "bad_request" });
     const target = new URL(redirectUri);
+    app.challenge = url.searchParams.get("code_challenge");
     target.searchParams.set("code", "mock-code");
     target.searchParams.set("state", state);
     res.writeHead(302, { Location: target.toString() });
     return res.end();
   }
   if (method === "POST" && path === "/login/oauth/access_token") {
-    const body = JSON.parse((await readBody(req)) || "{}") as { code?: string };
+    const body = JSON.parse((await readBody(req)) || "{}") as {
+      code?: string;
+      client_id?: string;
+      code_verifier?: string;
+      grant_type?: string;
+      refresh_token?: string;
+    };
+    if (body.client_id === APP_CLIENT_ID) {
+      if (body.grant_type === "refresh_token") {
+        if (app.refreshFail === "transient") return json(res, 502, { message: "Bad Gateway" });
+        const tokens = app.refresh(body.refresh_token ?? "");
+        if (app.refreshFail === "auth" || !tokens) return json(res, 200, { error: "bad_refresh_token" });
+        return json(res, 200, tokens);
+      }
+      const verifier = body.code_verifier ?? "";
+      const ok = !!app.challenge && createHash("sha256").update(verifier).digest("base64url") === app.challenge;
+      if (body.code !== "mock-code" || !ok) return json(res, 200, { error: "bad_verification_code" });
+      app.challenge = null;
+      return json(res, 200, app.issue(write.viewer));
+    }
     if (body.code !== "mock-code") return json(res, 200, { error: "bad_verification_code" });
     return json(res, 200, { access_token: TOKEN, token_type: "bearer", scope: "repo,read:org,read:user" });
   }
 
   // 이하는 인증이 필요한 API
-  if (expired || req.headers.authorization !== `Bearer ${TOKEN}`) {
+  const bearer = req.headers.authorization?.replace(/^Bearer /, "") ?? "";
+  const appToken = app.isAccessToken(bearer);
+  if (expired || (bearer !== TOKEN && !appToken)) {
     return json(res, 401, { message: "Bad credentials" });
+  }
+
+  if (method === "GET" && path === "/user/installations") {
+    const items = app.installationsFor(write.viewer);
+    return json(res, 200, {
+      total_count: items.length,
+      installations: items.map((i) => ({
+        id: i.id,
+        html_url: `${MOCK_ORIGIN}/settings/installations/${i.id}`,
+        repository_selection: i.repos === "all" ? "all" : "selected",
+        account: { login: i.account, type: i.kind === "org" ? "Organization" : "User" },
+      })),
+    });
+  }
+  const instRepos = /^\/user\/installations\/(\d+)\/repositories$/.exec(path);
+  if (method === "GET" && instRepos) {
+    const inst = app.installationsFor(write.viewer).find((i) => String(i.id) === instRepos[1]);
+    if (!inst) return json(res, 404, { message: "Not Found" });
+    const repositories = installedRepos(inst).map((n) => repoJson(n));
+    return json(res, 200, { total_count: repositories.length, repositories });
   }
 
   if (method === "GET" && path === "/user") {
@@ -570,6 +665,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (method === "POST" && path === "/graphql") {
     const { query } = JSON.parse(await readBody(req)) as { query: string };
     const full = /repository\(owner:"([^"]+)", name:"([^"]+)"\)/.exec(query);
+    if (appToken && full && !isInstalled(`${full[1]}/${full[2]}`)) return json(res, 200, { data: { repository: null } });
     const gqlRepo = full ? stateRepo(`${full[1]}/${full[2]}`) : undefined;
     if (gqlRepo) return json(res, 200, writeGraphql(gqlRepo, query));
     const docs = full ? REPOS[`${full[1]}/${full[2]}`]?.docs : null;
@@ -583,6 +679,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
+  if (appToken && m && !isInstalled(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`)) {
+    return json(res, 404, { message: "Not Found" });
+  }
   const target = m ? stateRepo(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`) : undefined;
   if (m && target) return handleWriteRepo(target, req, res, url, method, m[3] ?? "");
   if (method === "GET" && m) {
