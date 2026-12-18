@@ -16,7 +16,7 @@ import { setFields } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { canTransition } from "@/lib/pm/transitions";
 import type { VcsClient } from "@/lib/vcs";
-import { loadCandidatePool } from "./breakdown";
+import { assigneeProblemIn, loadCandidatePool } from "./assignment";
 import { permissionContext, type RepoState } from "./context";
 import { commitOrPropose, directTarget, lockReason, readForWrite } from "./direct";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
@@ -119,7 +119,7 @@ export async function saveBoard(
   const { cards } = boardCards(state);
   const byPath = new Map(cards.map((c) => [c.path, c]));
   const ctx = permissionContext(state);
-  const { entries, collaborators } = await loadCandidatePool(vcs, state);
+  const pool = await loadCandidatePool(vcs, state);
   const stale: BoardSaveResult["stale"] = [];
   const rejected: BoardSaveResult["rejected"] = [];
   let denied = false;
@@ -172,9 +172,9 @@ export async function saveBoard(
         continue;
       }
       const to = change.assignee.to;
-      const candidates = assigneeCandidates(entries, collaborators, card.type, card.layer);
-      if (to === change.assignee.from || (to !== null && !candidates.includes(to))) {
-        reject(change.path, INVALID_REQUEST_MESSAGE, false);
+      const problem = to === change.assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, to);
+      if (problem) {
+        reject(change.path, problem, false);
         continue;
       }
     }

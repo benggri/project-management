@@ -9,7 +9,7 @@ import { DocEditForm } from "@/components/write/doc-edit-form";
 import { WriteResultView } from "@/components/write/write-result";
 import { LAYERS } from "@/lib/pm/members-write";
 import type { DocEditData } from "@/lib/write/doc-edit";
-import type { WriteResult } from "@/lib/write/result";
+import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
 
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 
@@ -219,7 +219,7 @@ export function DocEditPanel({
         </Button>
       ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
         <DisabledReason
-          decision={data.edit.decision.allowed ? { allowed: false, reason: "문서를 읽을 수 없습니다" } : data.edit.decision}
+          decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
         >
           <Button type="button" variant="outline" size="sm">
             제목·본문 수정

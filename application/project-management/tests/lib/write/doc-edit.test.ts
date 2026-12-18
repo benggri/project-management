@@ -273,7 +273,7 @@ describe("updateAssignment", () => {
 
   it("refuses developer", async () => {
     const f = setup({ viewer: "dave" });
-    const r = await updateAssignment(f.client, (await f.state())!, input(["dave", "erin"], ["frontend", "frontend"]));
+    const r = await updateAssignment(f.client, (await f.state())!, { path: T1, assignee: { from: "dave", to: "erin" }, layer: { from: "frontend", to: "frontend" } });
     expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
   });
 
@@ -334,6 +334,37 @@ describe("editWorkDocument", () => {
     await f.client.createChangeRequest(state0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
     const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: "T", body: "x" });
     expect(message(r)).toMatch(/수정 중인 문서입니다/);
+  });
+});
+
+describe("document missing on the pm:direct branch", () => {
+  const NEW_TASK = `${STORY}/task/TASK-002-b.md`;
+  // pm:direct 브랜치를 딴 뒤 기본 브랜치에 새로 생긴 문서는 그 브랜치에 없다.
+  const staleDirectBranch = async () => {
+    const f = setup();
+    const s0 = (await f.state())!;
+    const head = (await f.client.getBranchHead(s0.ref, "main"))!;
+    await f.client.createBranch(s0.ref, "pm/old", head);
+    await f.client.commitFiles(s0.ref, "pm/old", { message: "m", files: [{ path: "docs/x.md", content: "x", baseBlobSha: null }] });
+    await f.client.createChangeRequest(s0.ref, { head: "pm/old", base: "main", title: "t", body: "", labels: ["pm:direct"] });
+    await f.client.commitFiles(s0.ref, "main", { message: "m", files: [{ path: NEW_TASK, content: task("todo"), baseBlobSha: null }] });
+    return f;
+  };
+
+  it("refuses every save with an accurate reason instead of a conflict", async () => {
+    const f = await staleDirectBranch();
+    const state = (await f.state())!;
+    const e = await loadDocEdit(f.client, state, NEW_TASK);
+    expect(e?.edit.baseBlobSha).toBeNull();
+    const r = await editWorkDocument(f.client, state, { path: NEW_TASK, baseBlobSha: sha(task("todo")), title: "T", body: "x" });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    const a = await updateAssignment(f.client, state, {
+      path: NEW_TASK,
+      assignee: { from: null, to: "erin" },
+      layer: { from: null, to: null },
+    });
+    expect(a).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    expect(f.callsOf("commitFiles").filter((c) => c.args[1] === "pm/old")).toHaveLength(1);
   });
 });
 

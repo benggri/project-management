@@ -1,6 +1,7 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
+import { epicOf, storyChain } from "@/lib/pm/board";
 import { buildGraph, resolvedLinks } from "@/lib/pm/graph";
 import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -8,14 +9,11 @@ import { createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { lastRunMemo } from "@/lib/pm/test-run";
 import type { VcsClient } from "@/lib/vcs";
-import { assigneeProblem, layerProblem } from "./assignment";
-import { loadCandidatePool } from "./breakdown";
+import { assigneeProblem, layerProblem, loadCandidatePool } from "./assignment";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
-import { commitOrPropose } from "./direct";
+import { commitOrPropose, directTarget, viaSuffix, withNumberRetry } from "./direct";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
-const MAX_ATTEMPTS = 3;
-const DIRECT_MESSAGE = "저장소에 반영했습니다";
 const NO_STORY = "Story를 선택하세요";
 
 export interface BugFormData {
@@ -27,8 +25,6 @@ export interface BugFormData {
   decision: Decision;
 }
 
-const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
-
 export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: string | null): Promise<BugFormData> {
   const g = buildGraph(state.docs);
   const named = (d: { id: string | null; title: string | null; path: string }) => {
@@ -39,8 +35,7 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
     .filter((d) => d.type === "story")
     .sort((a, b) => compareIds(a.id ?? a.path, b.id ?? b.path))
     .map((story) => {
-      let epic = null;
-      for (let p = g.parentOf(story.path); p && !epic; p = g.parentOf(p.path)) if (p.type === "epic") epic = p;
+      const epic = epicOf(g, story);
       return { path: story.path, label: [epic, story].filter((d) => d !== null).map(named).join(" ▸ ") };
     });
 
@@ -53,13 +48,8 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
     for (const task of g.docs) {
       if (task.type !== "task") continue;
       if (!resolvedLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
-      const story = g.parentOf(task.path);
-      for (let p = story; p; p = g.parentOf(p.path)) {
-        if (p.type === "story") {
-          hit.add(p.path);
-          break;
-        }
-      }
+      const storyPath = storyChain(g, task).storyPath;
+      if (storyPath) hit.add(storyPath);
     }
     defaultStory = stories.find((s) => hit.has(s.path))?.path ?? null;
     const memo = lastRunMemo(test.body);
@@ -92,6 +82,8 @@ export async function createBug(
   if (problem) return invalid(problem);
   const story = state.docs.find((doc) => doc.path === input.story);
   if (story?.type !== "story") return invalid(NO_STORY);
+  // Story 파일이 BUG를 쓸 브랜치에 있어야 한다(열린 PR에만 있는 Story는 거부). 새 파일만 쓰므로 잠금은 보지 않는다.
+  if (!(await vcs.readFile(state.ref, directTarget(state).branch, story.path))) return invalid(NO_STORY);
   if (input.test !== null && state.docs.find((doc) => doc.path === input.test)?.type !== "test") {
     return invalid(INVALID_REQUEST_MESSAGE);
   }
@@ -111,24 +103,20 @@ export async function createBug(
   );
 
   const dir = story.path.slice(0, story.path.lastIndexOf("/"));
-  // 앞 시도에서 계획한 경로는 extraUsed로 제외된다.
-  const extraUsed: string[] = [];
-  let result: WriteResult | null = null;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  return withNumberRetry(async (extraUsed) => {
     const id = nextDocId("BUG", [...state.allDocPaths, ...extraUsed]);
     const slug = slugify(title);
     const path = `${dir}/bug/${id}${slug ? `-${slug}` : ""}.md`;
     const message = `pm: ${id} 등록`;
-    result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
-    if (result.ok) {
-      return {
+    const result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
+    if (!result.ok) return { result, paths: [path] };
+    return {
+      paths: [path],
+      result: {
         ok: true,
-        message: `${id}을(를) 만들었습니다${via(result)}`,
+        message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
         links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
-      };
-    }
-    if (result.code !== "conflict") return result;
-    extraUsed.push(path);
-  }
-  return result!;
+      },
+    };
+  });
 }

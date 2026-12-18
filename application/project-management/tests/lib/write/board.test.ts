@@ -94,7 +94,7 @@ describe("saveBoard", () => {
   it("rejects assignee outside candidates", async () => {
     const f = setup();
     const r = await saveBoard(f.client, (await f.state())!, [{ path: T2, assignee: { from: null, to: "bob" } }], label);
-    expect(r.result).toMatchObject({ ok: false, code: "invalid" });
+    expect(r.result).toMatchObject({ ok: false, code: "invalid", message: "담당자를 후보에서 고르세요" });
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
   });
 

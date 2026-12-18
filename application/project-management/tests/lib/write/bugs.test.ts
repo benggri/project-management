@@ -114,11 +114,32 @@ describe("createBug", () => {
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 
+  it("refuses a story that is not on the target branch", async () => {
+    const f = setup();
+    const state = (await f.state())!;
+    const ghost = "docs/development/epic/EPIC-001-auth/story/STORY-009-ghost/story.md";
+    state.docs = [...state.docs, { ...state.docs.find((d) => d.path === STORY_1)!, path: ghost, id: "STORY-009" }];
+    expect(await createBug(f.client, state, { ...input, story: ghost })).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "Story를 선택하세요",
+    });
+    expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
+  });
+
   it("rejects assignee outside candidates", async () => {
     const f = setup();
     const state = (await f.state())!;
-    expect(await createBug(f.client, state, { ...input, assignee: "bob" })).toMatchObject({ ok: false, code: "invalid" });
-    expect(await createBug(f.client, state, { ...input, layer: "nope" })).toMatchObject({ ok: false, code: "invalid" });
+    expect(await createBug(f.client, state, { ...input, assignee: "bob" })).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "담당자를 후보에서 고르세요",
+    });
+    expect(await createBug(f.client, state, { ...input, layer: "nope" })).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "레이어를 확인하세요",
+    });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 

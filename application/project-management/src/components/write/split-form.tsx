@@ -18,7 +18,7 @@ import type { WriteResult } from "@/lib/write/result";
 import type { SplitActionState } from "@/app/repos/[owner]/[repo]/requirements/[id]/split/actions";
 
 const MAX_ITEMS = 20;
-type Row = { key: number; kind: "FR" | "NFR"; title: string };
+type Row = { key: number; kind: "FR" | "NFR"; title: string; body: string };
 const KIND_ITEMS = [
   { value: "FR", label: "FR" },
   { value: "NFR", label: "NFR" },
@@ -36,7 +36,7 @@ export function SplitForm({
   action: (prev: SplitActionState | null, form: FormData) => Promise<SplitActionState>;
 }) {
   const nextKey = useRef(1);
-  const [rows, setRows] = useState<Row[]>([{ key: 0, kind: "FR", title: "" }]);
+  const [rows, setRows] = useState<Row[]>([{ key: 0, kind: "FR", title: "", body: "" }]);
   // 성공한 항목은 목록에서 빼서 다시 제출해도 중복 생성되지 않게 한다.
   const [done, setDone] = useState<{ title: string; result: WriteResult }[]>([]);
   const [state, formAction, pending] = useActionState(async (prev: SplitActionState | null, form: FormData) => {
@@ -47,7 +47,7 @@ export function SplitForm({
       setDone((d) => [...d, ...r.results.filter((_, i) => ok.has(i))]);
       setRows((cur) => {
         const left = cur.filter((_, i) => !ok.has(i));
-        return left.length > 0 ? left : [{ key: nextKey.current++, kind: "FR", title: "" }];
+        return left.length > 0 ? left : [{ key: nextKey.current++, kind: "FR", title: "", body: "" }];
       });
     }
     return r;
@@ -110,7 +110,7 @@ export function SplitForm({
                   <Trash2 aria-hidden /> 삭제
                 </Button>
               </div>
-              <MarkdownEditor name="body" defaultValue="" label="본문" />
+              <MarkdownEditor name="body" value={row.body} onChange={(body) => update(row.key, { body })} label="본문" />
             </fieldset>
           ))}
           <div className="flex gap-2">
@@ -118,7 +118,7 @@ export function SplitForm({
               type="button"
               variant="outline"
               disabled={rows.length >= MAX_ITEMS || pending}
-              onClick={() => setRows((cur) => [...cur, { key: nextKey.current++, kind: "FR", title: "" }])}
+              onClick={() => setRows((cur) => [...cur, { key: nextKey.current++, kind: "FR", title: "", body: "" }])}
             >
               <Plus aria-hidden /> 항목 추가
             </Button>

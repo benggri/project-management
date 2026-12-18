@@ -21,6 +21,7 @@ export function TestForm({
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [selected, setSelected] = useState<string[]>(data.start ? [data.start.path] : []);
   return (
     <form action={formAction} className="flex max-w-3xl flex-col gap-4">
@@ -47,7 +48,7 @@ export function TestForm({
           </label>
         ))}
       </fieldset>
-      <MarkdownEditor name="body" defaultValue="" label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} label="본문" />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>

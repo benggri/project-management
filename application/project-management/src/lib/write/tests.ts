@@ -8,12 +8,10 @@ import { can, type Decision } from "@/lib/pm/permissions";
 import { appendRunRow, emptyRunTable, formatRunRow } from "@/lib/pm/test-run";
 import type { VcsClient } from "@/lib/vcs";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
-import { commitOrPropose, lockReason, readForWrite } from "./direct";
+import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
-const MAX_ATTEMPTS = 3;
-const DIRECT_MESSAGE = "저장소에 반영했습니다";
 const NO_REQUIREMENT = "연결 요구사항을 1개 이상 고르세요";
 const NOT_READY = "준비(ready) 상태로 바꾼 뒤 기록하세요";
 
@@ -25,8 +23,6 @@ export interface TestFormData {
 
 export const bugFromTestHref = (owner: string, repo: string, testPath: string): string =>
   `/repos/${owner}/${repo}/bugs/new?test=${encodeURIComponent(testPath)}`;
-
-const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
 
 export async function loadTestForm(_vcs: VcsClient, state: RepoState, startPath: string | null): Promise<TestFormData> {
   const requirements = state.docs
@@ -68,30 +64,26 @@ export async function createTest(
     `# ${title}\n\n${body ? `${body}\n\n` : ""}${emptyRunTable()}`,
   );
 
-  // 앞 시도에서 계획한 경로는 extraUsed로 제외된다.
-  const extraUsed: string[] = [];
-  let result: WriteResult | null = null;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  return withNumberRetry(async (extraUsed) => {
     const id = nextDocId("TEST", [...state.allDocPaths, ...extraUsed]);
     const slug = slugify(title);
     const path = `docs/test/${id}${slug ? `-${slug}` : ""}.md`;
     const message = `pm: ${id} 작성`;
-    result = await commitOrPropose(vcs, state, {
+    const result = await commitOrPropose(vcs, state, {
       message,
       title: message,
       files: [{ path, content, baseBlobSha: null }],
     });
-    if (result.ok) {
-      return {
+    if (!result.ok) return { result, paths: [path] };
+    return {
+      paths: [path],
+      result: {
         ok: true,
-        message: `${id}을(를) 만들었습니다${via(result)}`,
+        message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
         links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
-      };
-    }
-    if (result.code !== "conflict") return result;
-    extraUsed.push(path);
-  }
-  return result!;
+      },
+    };
+  });
 }
 
 export async function recordTestRun(
@@ -135,7 +127,7 @@ export async function recordTestRun(
       return r.code === "conflict" ? { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] } : r;
     }
     const links = input.passed ? [] : [{ label: "BUG 만들기", url: bugFromTestHref(state.ref.owner, state.ref.name, input.path) }];
-    return { ok: true, message: `실행 결과를 기록했습니다(${label})${via(r)}`, links: [...links, ...r.links] };
+    return { ok: true, message: `실행 결과를 기록했습니다(${label})${viaSuffix(r)}`, links: [...links, ...r.links] };
   } catch (e) {
     return toWriteError(e);
   }

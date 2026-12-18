@@ -48,8 +48,9 @@ export async function breakdownAction(_prev: WriteResult | null, form: FormData)
   return withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"));
     if (!state) return invalid("저장소를 찾을 수 없습니다");
-    if (!(await loadBreakdown(vcs, state, text("startId")))) return invalid("원본 요구사항을 찾을 수 없습니다");
-    const result = await createBreakdown(vcs, state, input);
+    const start = await loadBreakdown(vcs, state, text("startId"));
+    if (!start) return invalid("원본 요구사항을 찾을 수 없습니다");
+    const result = await createBreakdown(vcs, state, input, start.start.path);
     if (wroteSomething(result)) revalidateRepoLayout();
     return result;
   });

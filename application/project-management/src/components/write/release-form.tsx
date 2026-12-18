@@ -22,6 +22,7 @@ export function ReleaseForm({
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [date, setDate] = useState(data.today);
   const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [tag, setTag] = useState("");
   const [targetRepo, setTargetRepo] = useState("");
   const [requirements, setRequirements] = useState<string[]>([]);
@@ -100,7 +101,7 @@ export function ReleaseForm({
           </label>
         ))}
       </fieldset>
-      <MarkdownEditor name="body" defaultValue="" label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} label="본문" />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>

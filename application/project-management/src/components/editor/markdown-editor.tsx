@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId } from "react";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/shared/ui";
 
 export function MarkdownEditor({
   name,
-  defaultValue,
+  value,
+  onChange,
+  initialValue = "",
   label,
   maxLength,
 }: {
   name: string;
-  defaultValue: string;
+  value: string;
+  onChange: (value: string) => void;
+  initialValue?: string;
   label: string;
   maxLength?: number;
 }) {
   const id = useId();
-  const [value, setValue] = useState(defaultValue);
-  const dirty = value !== defaultValue;
+  const dirty = value !== initialValue;
 
   useEffect(() => {
     if (!dirty) return;
@@ -43,7 +46,7 @@ export function MarkdownEditor({
           name={name}
           value={value}
           maxLength={maxLength}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => onChange(e.target.value)}
           className="min-h-64 font-mono"
         />
       </TabsContent>

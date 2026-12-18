@@ -33,6 +33,7 @@ export function DocEditForm({
   const [open, setOpen] = useState(false);
   // 액션 후 React가 비제어 필드를 초기화하므로, 충돌해도 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState(initialTitle);
+  const [body, setBody] = useState(initialBody);
   if (!open) {
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -53,7 +54,7 @@ export function DocEditForm({
         </label>
         <Input id="edit-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <MarkdownEditor name="body" defaultValue={initialBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={initialBody} label="본문" />
       <WriteResultView result={result} onReload={() => router.refresh()} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending} aria-busy={pending}>

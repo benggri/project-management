@@ -10,6 +10,27 @@ import {
   type WriteResult,
 } from "./result";
 
+export const DIRECT_MESSAGE = "저장소에 반영했습니다";
+export const viaSuffix = (result: { message: string }): string =>
+  result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`;
+
+const MAX_ATTEMPTS = 3;
+
+// 번호 경로가 충돌하면 앞 시도의 경로를 제외하고 다시 시도한다(최대 3회).
+export async function withNumberRetry(
+  attempt: (extraUsed: string[]) => Promise<{ result: WriteResult; paths: string[] }>,
+): Promise<WriteResult> {
+  const extraUsed: string[] = [];
+  let result: WriteResult | null = null;
+  for (let n = 1; n <= MAX_ATTEMPTS; n++) {
+    const tried = await attempt(extraUsed);
+    result = tried.result;
+    if (result.ok || result.code !== "conflict") return result;
+    extraUsed.push(...tried.paths);
+  }
+  return result!;
+}
+
 export interface DirectTarget {
   branch: string;
   changeRequest: ChangeRequest | null;
@@ -76,7 +97,7 @@ export async function commitOrPropose(
   }
   try {
     await vcs.commitFiles(ref, repo.defaultBranch, { message: input.message, files: input.files });
-    return { ok: true, message: "저장소에 반영했습니다", links: [] };
+    return { ok: true, message: DIRECT_MESSAGE, links: [] };
   } catch (e) {
     if (!(e instanceof VcsProtectedError)) return toWriteError(e);
   }

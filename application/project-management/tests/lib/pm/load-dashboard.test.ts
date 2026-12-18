@@ -100,6 +100,24 @@ describe("loadDashboard", () => {
     expect(read.kind === "ok" && read.permissions).toEqual({ roles: [], permission: "read", membersKnown: true });
   });
 
+  it("read-only client with a role in members.md gets 내 REQ 진행", async () => {
+    const req = {
+      path: "docs/requirements/REQ-001.md",
+      content: "---\ntype: requirement\ntitle: 요청\nx-pm-author: kim\n---\n# 요청\n",
+    };
+    const withRole = [
+      ...docs.filter((d) => d.path !== "docs/members.md"),
+      req,
+      { path: "docs/members.md", content: "---\ntype: members\nx-pm-members:\n  - login: kim\n    roles: [client]\n---\n" },
+    ];
+    const r = await loadDashboard(fake("read", withRole), ref);
+    if (r.kind !== "ok") throw new Error("expected ok");
+    expect(r.myWork.map((l) => l.title)).toEqual(["내 REQ 진행"]);
+    expect(r.permissions.roles).toEqual([]);
+    const none = await loadDashboard(fake("read", [...withRole.filter((d) => d.path !== "docs/members.md")]), ref);
+    expect(none.kind === "ok" && none.myWork).toEqual([]);
+  });
+
   it("members null for read permission", async () => {
     const vcs = fake("read");
     const r = await loadDashboard(vcs, ref);

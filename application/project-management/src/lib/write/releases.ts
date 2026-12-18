@@ -8,10 +8,9 @@ import { can, type Decision } from "@/lib/pm/permissions";
 import { isValidDate, isValidRepoName, isValidTagName, releasePath } from "@/lib/pm/release";
 import type { VcsClient } from "@/lib/vcs";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
-import { commitOrPropose } from "./direct";
+import { commitOrPropose, viaSuffix } from "./direct";
 import { forbidden, invalid, type WriteResult } from "./result";
 
-const DIRECT_MESSAGE = "저장소에 반영했습니다";
 const BAD_DATE = "날짜는 YYYY-MM-DD 형식으로 입력하세요";
 const BAD_TAG = "태그 이름이 올바르지 않습니다";
 const BAD_REPO = "저장소는 owner/name 형식으로 입력하세요";
@@ -26,7 +25,6 @@ export interface ReleaseFormData {
   decision: Decision;
 }
 
-const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
 
 export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promise<ReleaseFormData> {
   const g = buildGraph(state.docs);
@@ -97,7 +95,7 @@ export async function createRelease(
   if (result.ok) {
     return {
       ok: true,
-      message: `${id}을(를) 만들었습니다${via(result)}`,
+      message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
       links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
     };
   }

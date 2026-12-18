@@ -84,10 +84,12 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
   for (const message of memberWarnings) warnings.push({ path: membersDoc?.path ?? MEMBERS_PATH, message });
 
   let members: ReconciledMember[] | null = null;
-  // 쓰기 권한 미만이면 역할과 무관하게 거부되므로 뷰어 조회를 생략한다.
   const writable = atLeast(repo.permission, "write");
-  const viewer = writable ? (await vcs.getViewer()).login : null;
-  const roles = viewer !== null ? rolesOf(viewer, entries) : [];
+  // 읽기 전용 멤버도 "내 할 일"(WORK §1.1·§5.8)에 역할이 필요하므로, 역할 파일이 있으면 뷰어를 조회한다.
+  const viewer = writable || membersDoc !== undefined ? (await vcs.getViewer()).login : null;
+  const myRoles = viewer !== null ? rolesOf(viewer, entries) : [];
+  // 쓰기 판단용 역할은 쓰기 권한이 있을 때만 의미가 있다.
+  const roles = writable ? myRoles : [];
   const permissions: PermissionContext = { roles, permission: repo.permission, membersKnown: membersDoc !== undefined };
   const membersEdit = can("members.edit", permissions);
   if (writable) {
@@ -144,7 +146,7 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
     viewer !== null
       ? buildMyWork({
           viewer,
-          roles,
+          roles: myRoles,
           graph,
           rows,
           reviews: reviewRowsOf(

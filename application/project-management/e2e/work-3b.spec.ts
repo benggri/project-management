@@ -150,6 +150,19 @@ test("qa creates test, readies it, records failure then pass", async ({ page }) 
   await expect(page.getByRole("row", { name: /frank/ })).toHaveCount(2);
 });
 
+test("failed TEST submit keeps the body", async ({ page }) => {
+  await loginAs(page, "frank");
+  await page.goto(FR_001);
+  await page.getByRole("link", { name: "TEST 작성" }).click();
+  await page.getByLabel("제목").fill("본문 유지 확인");
+  await page.getByRole("textbox", { name: "본문" }).fill("남아 있어야 하는 본문");
+  await page.getByRole("checkbox", { name: "FR-001 카카오 로그인" }).uncheck();
+  await page.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByText("연결 요구사항을 1개 이상 고르세요")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue("남아 있어야 하는 본문");
+  await expect(page.getByLabel("제목")).toHaveValue("본문 유지 확인");
+});
+
 test("broken run history is refused", async ({ page }) => {
   await loginAs(page, "frank");
   await page.goto(TEST_001);

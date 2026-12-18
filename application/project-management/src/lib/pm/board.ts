@@ -28,13 +28,21 @@ export interface BoardChange {
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 const idOf = (d: ParsedDoc) => d.id ?? d.path;
 
-export function storyChain(g: DocGraph, doc: ParsedDoc): { storyPath: string | null; storyLabel: string | null } {
+function chainOf(g: DocGraph, doc: ParsedDoc): { story: ParsedDoc | null; epic: ParsedDoc | null } {
   let story: ParsedDoc | null = null;
   let epic: ParsedDoc | null = null;
   for (let p = g.parentOf(doc.path); p; p = g.parentOf(p.path)) {
     if (p.type === "story" && !story) story = p;
     else if (p.type === "epic" && !epic) epic = p;
   }
+  return { story, epic };
+}
+
+// 문서의 상위 Epic(Story의 Epic 포함). 보드·BUG·분해 화면이 같은 규칙을 쓴다.
+export const epicOf = (g: DocGraph, doc: ParsedDoc): ParsedDoc | null => chainOf(g, doc).epic;
+
+export function storyChain(g: DocGraph, doc: ParsedDoc): { storyPath: string | null; storyLabel: string | null } {
+  const { story, epic } = chainOf(g, doc);
   const labels = [epic, story].filter((d): d is ParsedDoc => d !== null).map(idOf);
   return { storyPath: story?.path ?? null, storyLabel: labels.length ? labels.join(" ▸ ") : null };
 }

@@ -8,17 +8,15 @@ import { releaseStatusDecision } from "@/lib/pm/release";
 import { testStatusDecision } from "@/lib/pm/test-run";
 import { canTransition, type BoardType } from "@/lib/pm/transitions";
 import { VcsAuthError, atLeast, type VcsClient } from "@/lib/vcs";
-import { assigneeProblem, layerProblem } from "./assignment";
-import { loadCandidatePool } from "./breakdown";
+import { assigneeProblem, layerProblem, loadCandidatePool } from "./assignment";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
-import { commitOrPropose, lockReason, readForWrite } from "./direct";
+import { commitOrPropose, lockReason, readForWrite, viaSuffix } from "./direct";
 import { saveBoard } from "./board";
-import { forbidden, invalid, toWriteError, type WriteResult } from "./result";
+import { NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
 export const EDIT_TYPES = ["epic", "story", "task", "ops-task", "bug", "test", "release"];
 const ASSIGN_TYPES: readonly string[] = ["task", "bug", "ops-task"];
 const LAYER_TYPES: readonly string[] = ["task", "bug"];
-const DIRECT_MESSAGE = "저장소에 반영했습니다";
 export const CHANGED_FIRST_MESSAGE = "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요";
 
 export interface DocEditData {
@@ -42,7 +40,6 @@ const idOf = (doc: ParsedDoc) => doc.id ?? doc.type;
 const changedFirst = (): WriteResult => ({ ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] });
 // 저장소 쪽 충돌(VcsConflictError)도 같은 문구로 보여준다.
 const unify = (r: WriteResult): WriteResult => (!r.ok && r.code === "conflict" ? changedFirst() : r);
-const via = (result: { message: string }) => (result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`);
 
 interface TagInfo {
   name: string | null;
@@ -143,7 +140,7 @@ export async function changeDocStatus(
     const r = await saveBoard(vcs, state, [{ path: input.path, status: { from: input.from, to: input.to } }], label);
     if (r.stale.length > 0) return changedFirst();
     if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
-    return { ...r.result, message: `${id} 상태를 바꿨습니다${via(r.result)}` };
+    return { ...r.result, message: `${id} 상태를 바꿨습니다${viaSuffix(r.result)}` };
   }
   if (doc.type !== "test" && doc.type !== "release") return invalid("이 문서는 상태를 바꿀 수 없습니다");
 
@@ -159,12 +156,14 @@ export async function changeDocStatus(
           input.to,
           input.to === "released" ? await tagInfo(vcs, state, doc) : undefined,
         );
+  // 권한(역할) 거부는 forbidden, 상태 전이 규칙 위반은 invalid로 구분한다.
   if (!d.allowed) return invalid(d.reason);
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);
 
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const current = parseDocument({ path: input.path, content: base.content })?.status ?? null;
   if (current !== input.from) return changedFirst();
   try {
@@ -174,7 +173,7 @@ export async function changeDocStatus(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, { "x-pm-status": input.to }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${via(r)}` } : unify(r);
+    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${viaSuffix(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -211,6 +210,7 @@ export async function updateAssignment(
 
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const fields = parseDocument({ path: input.path, content: base.content })?.fields ?? {};
   const layerStale = LAYER_TYPES.includes(doc.type) && str(fields["x-pm-layer"]) !== layer.from;
   if (str(fields["x-pm-assignee"]) !== assignee.from || layerStale) return changedFirst();
@@ -225,7 +225,7 @@ export async function updateAssignment(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${via(r)}` } : unify(r);
+    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${viaSuffix(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -248,6 +248,7 @@ export async function editWorkDocument(
 
   const base = await readForWrite(vcs, state, input.path);
   if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   if (base.baseBlobSha !== input.baseBlobSha) return changedFirst();
   const id = idOf(doc);
   try {
@@ -257,7 +258,7 @@ export async function editWorkDocument(
       message,
       files: [{ path: input.path, content: setFields(replaceBody(base.content, input.body), { title }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${via(r)}` } : unify(r);
+    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${viaSuffix(r)}` } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }

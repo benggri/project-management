@@ -30,6 +30,7 @@ export function BugForm({
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState("");
+  const [body, setBody] = useState(data.defaultBody);
   const [story, setStory] = useState(data.defaultStory ?? "");
   const [layer, setLayer] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -95,7 +96,7 @@ export function BugForm({
           </select>
         </div>
       </div>
-      <MarkdownEditor name="body" defaultValue={data.defaultBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.defaultBody} label="본문" />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>

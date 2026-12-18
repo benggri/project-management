@@ -33,6 +33,8 @@ export const DIRECT_CONTINUED_MESSAGE = (id: string) => `브랜치 보호로 PR 
 export const DIRECT_TOO_MANY_FILES = (id: string) =>
   `PR #${id}의 변경 파일이 너무 많습니다. GitHub에서 병합한 뒤 다시 시도하세요`;
 export const LOCKED_MESSAGE = (id: string) => `다른 변경 요청(PR #${id})에서 수정 중인 문서입니다`;
+export const NOT_ON_DIRECT_BRANCH_MESSAGE =
+  "이어서 반영 중인 변경 요청(pm:direct) 브랜치에 이 문서가 없어 수정할 수 없습니다. 그 변경 요청을 처리한 뒤 다시 시도하세요";
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 
 export const MEMBERS_BROKEN_MESSAGE =

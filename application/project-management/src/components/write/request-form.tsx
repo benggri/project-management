@@ -21,6 +21,7 @@ export function RequestForm({
   const [proxy, setProxy] = useState(false);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [requestedBy, setRequestedBy] = useState("");
   return (
     <form action={formAction} className="flex max-w-3xl flex-col gap-4">
@@ -32,7 +33,7 @@ export function RequestForm({
         </label>
         <Input id="request-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <MarkdownEditor name="body" defaultValue="" label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} label="본문" />
       {canProxy ? (
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">
