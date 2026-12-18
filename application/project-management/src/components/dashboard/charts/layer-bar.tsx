@@ -42,7 +42,8 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
               fill={s.fill}
               fillOpacity={s.opacity}
               stroke={s.stroke}
-              strokeWidth={1}
+              strokeWidth={1.5}
+              strokeDasharray={s.dash || undefined}
               isAnimationActive={false}
             />
           ))}

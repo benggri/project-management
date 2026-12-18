@@ -5,6 +5,7 @@ import { useId } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Badge, Button, Separator, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/shared/ui";
+import { HeaderMenuPortal } from "@/components/shell/header-menu-slot";
 import type { Decision } from "@/lib/pm/permissions";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +87,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
 export function RepoSidebar(props: Props) {
   return (
     <>
-      <div className="sticky top-12 z-10 flex h-12 items-center border-b bg-background px-4 md:hidden">
+      <HeaderMenuPortal>
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" />}>
             <Menu aria-hidden="true" />
@@ -99,7 +100,7 @@ export function RepoSidebar(props: Props) {
             <SidebarNav {...props} />
           </SheetContent>
         </Sheet>
-      </div>
+      </HeaderMenuPortal>
       <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-56 shrink-0 overflow-y-auto border-r bg-sidebar p-3 md:block">
         <SidebarNav {...props} />
       </aside>

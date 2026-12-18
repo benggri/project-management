@@ -24,16 +24,36 @@ export function ChartFrame({ summary, children, size = "md" }: { summary: string
   );
 }
 
+const MARKER_PATH: Record<Series["marker"], string> = {
+  circle: "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11Z",
+  square: "M3 3h10v10H3Z",
+  triangle: "M8 2.5 14 13.5H2Z",
+  diamond: "M8 1.5 14.5 8 8 14.5 1.5 8Z",
+  cross: "M6 2h4v4h4v4h-4v4H6v-4H2V6h4Z",
+  bar: "M2 5h12v6H2Z",
+};
+
+function MarkerSwatch({ series: s }: { series: Series }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0" data-marker={s.marker}>
+      <path
+        d={MARKER_PATH[s.marker]}
+        fill={s.fill}
+        fillOpacity={s.opacity}
+        stroke="var(--foreground)"
+        strokeWidth={1.5}
+        strokeDasharray={s.dash || undefined}
+      />
+    </svg>
+  );
+}
+
 export function SeriesLegend({ items }: { items: (Series & { value: number })[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {items.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="size-3 rounded-sm border"
-            style={{ backgroundColor: s.fill, borderColor: s.stroke, opacity: s.opacity }}
-          />
+          <MarkerSwatch series={s} />
           <span>{s.label}</span>
           <span className="font-medium tabular-nums">{s.value}</span>
         </li>

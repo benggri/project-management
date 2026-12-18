@@ -12,18 +12,43 @@ const TONE_COLOR: Record<Tone, { fill: string }> = {
 // 같은 톤의 두 번째 값은 불투명도 60%로 구분한다.
 const DIMMED = new Set(["testing", "none"]);
 
+export type Marker = "circle" | "square" | "triangle" | "diamond" | "cross" | "bar";
+
+// 색 말고 모양·윤곽선 점선으로도 계열을 구분한다. 같은 묶음(문서·Task·릴리스 등) 안에서 겹치지 않게 짝을 맞췄다.
+const ENCODINGS: { dash: string; marker: Marker }[] = [
+  { dash: "", marker: "circle" },
+  { dash: "5 3", marker: "square" },
+  { dash: "2 2", marker: "triangle" },
+  { dash: "8 3 2 3", marker: "diamond" },
+  { dash: "1 3", marker: "cross" },
+  { dash: "10 4", marker: "bar" },
+];
+
+const ENCODING_INDEX: Record<string, number> = {
+  draft: 0, "in-review": 1, approved: 2, "changes-requested": 3,
+  todo: 0, "in-progress": 1, review: 2, testing: 3, done: 4, none: 5,
+  open: 0, closed: 1,
+  ready: 2, passed: 3, failed: 4,
+  accepted: 0, rejected: 1,
+  planned: 2, released: 3,
+};
+
+export const encodingOf = (key: string) => ENCODINGS[ENCODING_INDEX[key] ?? 5];
+
 export interface Series {
   key: string;
   label: string;
   fill: string;
   stroke: string;
   opacity: number;
+  dash: string;
+  marker: Marker;
 }
 
 export function seriesOf(key: string): Series {
   const status = statusLabel(key) ?? STATUS_LABEL.none;
   const { fill } = TONE_COLOR[status.tone];
   const dimmed = DIMMED.has(key);
-  // 60% 불투명도만으로는 3:1 대비가 안 되므로 흐린 계열은 원색 윤곽선을 더한다. 나머지는 카드색 구분선.
-  return { key, label: status.label, fill, stroke: dimmed ? fill : "var(--card)", opacity: dimmed ? 0.6 : 1 };
+  // 윤곽선은 전경색 점선으로 그려 색을 못 보는 사용자도 계열을 구분하고, 흐린 계열도 3:1 대비를 얻는다.
+  return { key, label: status.label, fill, stroke: "var(--foreground)", opacity: dimmed ? 0.6 : 1, ...encodingOf(key) };
 }
