@@ -279,10 +279,10 @@ INIT §2.1 매트릭스를 그대로 따른다. 이 계획에서 쓰는 행만 �
   docs/release/.gitkeep
   ```
 
-  `docs/requirements/`는 하위 폴더가 있으므로 `.gitkeep`이 필요 없다. `index.md` 필드 이름은 OKF v0.3을 확인해 맞춘다 **[구현자]**.
+  `docs/requirements/`는 하위 폴더가 있으므로 `.gitkeep`이 필요 없다. `index.md` 필드 이름은 OKF v0.3을 확인해 맞춘다 **[구현자]** → **[구현 확정 2b]** `okf_version: "0.3"`(§11 2b 구현 결과).
 
 - **[사용자-수정 2026-12-18]** 소유자 목록: 본인 계정 + **내가 속한 조직 전부**(`read:org` scope는 이미 있다). 조직의 "멤버 저장소 생성 허용" 설정은 조직 admin에게만 보이므로 미리 거르지 않는다. admin이 아닌 조직에는 "조직 설정에 따라 생성이 거부될 수 있음"을 보조 텍스트로 표시한다. 생성이 403이면 "이 조직에 저장소를 만들 권한이 없습니다", 이름 중복(422)이면 `VcsConflictError` → "같은 이름의 저장소가 있습니다"를 보여주고 입력을 유지한다.
-- **[제안]** 새 저장소는 생성 직후 기본 브랜치·contents 조회가 잠깐 404일 수 있다. 골격 커밋 전 기본 브랜치 head 조회를 짧은 간격으로 몇 번(예: 최대 5회, 총 약 5초) 재시도한다 **[구현자]** 간격·횟수.
+- **[제안]** 새 저장소는 생성 직후 기본 브랜치·contents 조회가 잠깐 404일 수 있다. 골격 커밋 전 기본 브랜치 head 조회를 짧은 간격으로 몇 번(예: 최대 5회, 총 약 5초) 재시도한다 **[구현자]** 간격·횟수 → **[구현 확정 2b]** 1000ms × 5회(§11 2b 구현 결과).
 - **[제안]** 저장소는 만들었지만 골격 커밋이 실패하면 저장소를 지우지 않는다(§4.5). 저장소 링크와 함께 "골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요"를 보여준다(`partial` 결과).
 - **[제안]** `index.md` 내용: `type: index`, `title`(저장소 이름), `description`(입력한 설명, 비었으면 생략), `okf_version`. 본문은 `# <저장소 이름>` 한 줄. `members.md` 본문은 `# 멤버` 한 줄.
 - 화면 진입점: 저장소 목록 화면 상단의 [새 저장소] 버튼 **[제안]**.
@@ -485,21 +485,21 @@ REQ-012 소셜 로그인                       ○검토 중   PR ↗  Issue ↗
 
 - `VcsClient` 쓰기 메서드의 정확한 시그니처와 GitHub 구현 API 선택(Git Data API vs `createCommitOnBranch`).
 - 열린 PR 읽기 GraphQL 쿼리 모양과 캐시 키.
-- OKF v0.3의 `verified`, `index.md` 필드 이름.
+- OKF v0.3의 `verified`, `index.md` 필드 이름. → `index.md`는 2b에서 결정됨(아래 2b 구현 결과).
 - Server Action 구성(파일 배치, `useActionState` 사용 방식, 재검증 방식).
 - 검토 화면 의견 목록의 페이지네이션(기본 최근 100건이면 충분).
-- (2b) `listCreatableOwners`·`createRepository`의 정확한 시그니처, 조직 목록 API(`/user/orgs` vs `/user/memberships/orgs`), 생성 직후 재시도 간격·횟수.
-- (2b) 빈 저장소(docs/ 없음)에서도 열린 `pm:init` PR을 읽을 수 있게 할지 확인(현재 `readDocs` 빈 상태 경로).
-- (2b) `members.md` 노드 편집 함수의 위치(`lib/pm/members-write.ts` 등)와 편집 상태 모델.
+- (2b) `listCreatableOwners`·`createRepository`의 정확한 시그니처, 조직 목록 API(`/user/orgs` vs `/user/memberships/orgs`), 생성 직후 재시도 간격·횟수. → 결정됨(아래 2b 구현 결과).
+- (2b) 빈 저장소(docs/ 없음)에서도 열린 `pm:init` PR을 읽을 수 있게 할지 확인(현재 `readDocs` 빈 상태 경로). → 결정됨(아래 2b 구현 결과).
+- (2b) `members.md` 노드 편집 함수의 위치(`lib/pm/members-write.ts` 등)와 편집 상태 모델. → 결정됨(아래 2b 구현 결과).
 
 ### 2b 구현 결과 (구현자 결정 기록)
 
 - **시그니처**: `VcsClient.listCreatableOwners(): Promise<CreatableOwner[]>`(본인 + 조직, login 오름차순, `{login, kind, admin}`), `createRepository(input: {owner, name, description, private}): Promise<RepoSummary>`(`auto_init`으로 초기 커밋 포함). `src/lib/vcs/types.ts`.
 - **조직 목록**: `GET /user` + `GET /user/memberships/orgs?state=active`(`/user/orgs` 대신 — 관리자 여부 `role` 확인용). 생성 시 422 → conflict(이름 중복), 403 → forbidden(조직 생성 권한 없음).
 - **생성 직후 재시도**: 기본 브랜치 head 조회를 1000ms × 최대 5회 재시도(`src/lib/write/repos.ts`). 생성 후 실패하면 partial 결과로 저장소 링크와 앱 내 대시보드 링크를 함께 보여준다.
-- **`index.md`**: `okf_version: "0.3"`(`src/lib/pm/skeleton.ts`). 골격은 `.gitkeep` 5개(`SKELETON_PATHS`)와 `index.md`.
+- **`index.md`**: `okf_version: "0.3"`(`src/lib/pm/skeleton.ts`). 골격은 `index.md`·`members.md`와 `.gitkeep` 5개(`SKELETON_PATHS` 7개 경로).
 - **빈 저장소 `pm:init`**: 커밋이 하나라도 있으면 읽기·제안 가능. 커밋이 없는 저장소는 버튼을 비활성화하고 첫 커밋 필요 사유를 표시(`skeletonDecision`).
-- **멤버 편집**: `members.md`의 YAML 노드를 텍스트 스플라이싱으로 제자리 수정(주석·알 수 없는 키 보존). 주석이 있는 flow 목록이나 flow 항목에 키 추가는 `FrontMatterError`로 거부(따옴표 안의 `#`가 있는 flow 목록도 거부). 검증 순서: 중복 추가 → 변경 없음 → 역할 0개 → owner 없음. 열린 `pm:members` PR이 있으면 가장 오래된 PR의 브랜치에 이어서 커밋.
+- **멤버 편집**: 편집 함수는 `lib/pm/members-write.ts`. `members.md`의 YAML 노드를 텍스트 스플라이싱으로 제자리 수정(주석·알 수 없는 키 보존). 주석이 있는 flow 목록이나 flow 항목에 키 추가는 `FrontMatterError`로 거부(따옴표 안의 `#`가 있는 flow 목록도 거부). 검증 순서: 중복 추가 → 변경 없음 → 역할 0개 → owner 없음. 열린 `pm:members` PR이 있으면 가장 오래된 PR의 브랜치에 이어서 커밋.
 - **운영 PR 제외**: `pm:init`/`pm:members`/`pm:direct` PR은 검토 목록과 사이드바 개수에서 제외.
 - **링크 라벨**: `WriteResult` 링크 라벨에는 ↗를 넣지 않고 뷰가 외부 링크에만 붙인다. `/`로 시작하는 내부 링크는 `next/link`.
 - **기타**: 성공/부분 성공 문구는 2a 어조로 자체 작성. `역할 편집`은 `role=link`인 일반 Link. Server Action 시그니처는 `(_prev, form)`이며 owner/repo는 hidden input. `DirectBanner`는 `role=status`.
