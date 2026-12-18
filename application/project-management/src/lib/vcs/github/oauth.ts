@@ -47,10 +47,9 @@ export function createGithubOAuth(cfg: {
       u.searchParams.set("redirect_uri", redirectUri);
       u.searchParams.set("state", state);
       if (cfg.mode === "app") {
-        if (codeChallenge) {
-          u.searchParams.set("code_challenge", codeChallenge);
-          u.searchParams.set("code_challenge_method", "S256");
-        }
+        if (!codeChallenge) throw new Error("code challenge is required in app mode");
+        u.searchParams.set("code_challenge", codeChallenge);
+        u.searchParams.set("code_challenge_method", "S256");
       } else {
         u.searchParams.set("scope", SCOPE);
       }
@@ -72,12 +71,12 @@ export function createGithubOAuth(cfg: {
       if (cfg.mode !== "app") throw new Error("refresh not supported");
       const res = await post({ grant_type: "refresh_token", refresh_token: refreshToken });
       const json = (await res.json().catch(() => null)) as TokenResponse | null;
+      if (res.status >= 500) throw new Error(`GitHub token refresh failed: ${res.status}`);
       if (json?.error || res.status === 400 || res.status === 401) {
         throw new VcsAuthError(`GitHub token refresh rejected: ${json?.error ?? res.status}`);
       }
-      if (!res.ok || !json?.access_token) {
-        throw new Error(`GitHub token refresh failed: ${res.ok ? "invalid response" : res.status}`);
-      }
+      if (!res.ok) throw new Error(`GitHub token refresh failed: ${res.status}`);
+      if (!json?.access_token || !json.refresh_token) throw new Error("invalid refresh response");
       return toTokens({ ...json, access_token: json.access_token });
     },
   };

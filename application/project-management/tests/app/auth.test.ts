@@ -32,6 +32,7 @@ const BASE = "http://localhost:3000";
 
 beforeEach(() => {
   jar.clear();
+  maxAges.length = 0;
   process.env.GITHUB_CLIENT_ID = "cid";
   process.env.GITHUB_CLIENT_SECRET = "csecret";
   process.env.AUTH_SECRET = "x".repeat(32);
@@ -190,6 +191,20 @@ describe("auth routes", () => {
     await cb(`state=${state}&code=c`);
     expect(maxAges.at(-1)).toBeGreaterThan(900);
     expect(maxAges.at(-1)).toBeLessThanOrEqual(940);
+  });
+
+  it("callback in app mode without refresh expiry keeps the default cookie lifetime", async () => {
+    appMode();
+    await login();
+    const state = (await getSession()).oauthState!;
+    server.use(
+      http.post("https://github.com/login/oauth/access_token", () => HttpResponse.json({ access_token: "ghu_a" })),
+      http.get("https://api.github.com/user", () =>
+        HttpResponse.json({ login: "alice", name: "Alice", avatar_url: "a" }),
+      ),
+    );
+    await cb(`state=${state}&code=c`);
+    expect(maxAges.at(-1)).toBe(14 * 24 * 3600 - 60);
   });
 
   it("callback in oauth mode stores authMode oauth", async () => {

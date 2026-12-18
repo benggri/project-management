@@ -178,6 +178,24 @@ describe("app mode", () => {
     expect(eNet).not.toBeInstanceOf(VcsAuthError);
   });
 
+  it("refresh maps 503 with an error body to plain Error", async () => {
+    server.use(http.post(TOKEN_URL, () => HttpResponse.json({ error: "temporarily_unavailable" }, { status: 503 })));
+    const err = await app.refresh("ghr_x").catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(VcsAuthError);
+  });
+
+  it("refresh without refresh_token in a successful response is a plain Error", async () => {
+    server.use(http.post(TOKEN_URL, () => HttpResponse.json({ access_token: "ghu_leak" })));
+    const err = await app.refresh("ghr_x").catch((e) => e);
+    expect(err).not.toBeInstanceOf(VcsAuthError);
+    expect(err.message).toBe("invalid refresh response");
+  });
+
+  it("app authorizeUrl without codeChallenge throws", () => {
+    expect(() => app.authorizeUrl({ state: "s", redirectUri })).toThrow();
+  });
+
   it("refresh is not supported in oauth mode", async () => {
     const o = createGithubOAuth({ clientId: "cid", clientSecret: "sec", mode: "oauth" });
     await expect(o.refresh("x")).rejects.toThrow("refresh not supported");
