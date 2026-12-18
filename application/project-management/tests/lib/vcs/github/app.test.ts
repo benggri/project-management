@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/msw/server";
+import { createServiceVcsClient } from "@/lib/vcs";
 import { createInstallationClient, parsePrivateKey, signAppJwt } from "@/lib/vcs/github/app";
 import { createGithubClient } from "@/lib/vcs/github/client";
 import { VcsServiceUnavailableError } from "@/lib/vcs/types";
@@ -86,30 +87,57 @@ describe("createInstallationClient", () => {
     expect(viewerAuth).toBe("Bearer ghs_inst");
   });
 
-  it("installation 404 → VcsServiceUnavailableError", async () => {
-    server.use(http.get(`${API}/repos/acme/app/installation`, () => new HttpResponse(null, { status: 404 })));
-    const err = await createInstallationClient(repo, cfg).catch((e) => e);
-    expect(err).toBeInstanceOf(VcsServiceUnavailableError);
-    expect(err.message).toContain("404");
-    expect(err.message).not.toMatch(/Bearer|eyJ|BEGIN/);
-  });
-
-  it("access_tokens 422 → VcsServiceUnavailableError, no secrets in message", async () => {
+  const leak = /Bearer|eyJ|BEGIN|ghs_/;
+  it.each([401, 403, 404, 422, 500, 502])("installation lookup %i → VcsServiceUnavailableError", async (status) => {
     server.use(
-      http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })),
-      http.post(`${API}/app/installations/77/access_tokens`, () =>
-        HttpResponse.json({ token: "ghs_leak", message: "bad" }, { status: 422 }),
+      http.get(`${API}/repos/acme/app/installation`, () =>
+        HttpResponse.json({ token: "ghs_leak", message: "bad" }, { status }),
       ),
     );
     const err = await createInstallationClient(repo, cfg).catch((e) => e);
     expect(err).toBeInstanceOf(VcsServiceUnavailableError);
-    expect(err.message).toContain("422");
-    expect(err.message).not.toMatch(/ghs_|eyJ|BEGIN/);
+    expect(err.message).toContain(String(status));
+    expect(err.message).not.toMatch(leak);
+  });
+
+  it.each([401, 403, 404, 422, 500, 502])("access_tokens %i → VcsServiceUnavailableError", async (status) => {
+    server.use(
+      http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })),
+      http.post(`${API}/app/installations/77/access_tokens`, () =>
+        HttpResponse.json({ token: "ghs_leak", message: "bad" }, { status }),
+      ),
+    );
+    const err = await createInstallationClient(repo, cfg).catch((e) => e);
+    expect(err).toBeInstanceOf(VcsServiceUnavailableError);
+    expect(err.message).toContain(String(status));
+    expect(err.message).not.toMatch(leak);
+  });
+
+  it("access_tokens network error → VcsServiceUnavailableError", async () => {
+    server.use(
+      http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })),
+      http.post(`${API}/app/installations/77/access_tokens`, () => HttpResponse.error()),
+    );
+    const err = await createInstallationClient(repo, cfg).catch((e) => e);
+    expect(err).toBeInstanceOf(VcsServiceUnavailableError);
+    expect(err.message).not.toMatch(leak);
+  });
+
+  it("request timeout → VcsServiceUnavailableError", async () => {
+    server.use(http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })));
+    const spy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    try {
+      await expect(createInstallationClient(repo, cfg)).rejects.toBeInstanceOf(VcsServiceUnavailableError);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("network error → VcsServiceUnavailableError", async () => {
     server.use(http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.error()));
-    await expect(createInstallationClient(repo, cfg)).rejects.toBeInstanceOf(VcsServiceUnavailableError);
+    const err = await createInstallationClient(repo, cfg).catch((e) => e);
+    expect(err).toBeInstanceOf(VcsServiceUnavailableError);
+    expect(err.message).not.toMatch(leak);
   });
 
   it("invalid private key → VcsServiceUnavailableError", async () => {
@@ -173,5 +201,32 @@ describe("author identity", () => {
     expect(await byService("kim", app)).toBe(false);
     expect(await byService("pm-app-evil", app)).toBe(false);
     expect(await byService("pm-app[bot]")).toBe(false);
+  });
+});
+
+describe("createServiceVcsClient", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const baseEnv = () => {
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("APP_BASE_URL", "http://localhost:3000");
+    vi.stubEnv("GITHUB_CLIENT_ID", "cid");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "sec");
+  };
+
+  it("throws VcsServiceUnavailableError in OAuth mode", async () => {
+    baseEnv();
+    vi.stubEnv("GITHUB_APP_ID", "");
+    await expect(createServiceVcsClient(repo)).rejects.toBeInstanceOf(VcsServiceUnavailableError);
+  });
+
+  it("maps invalid app config to a generic VcsServiceUnavailableError", async () => {
+    baseEnv();
+    vi.stubEnv("GITHUB_APP_ID", "123");
+    vi.stubEnv("GITHUB_APP_PRIVATE_KEY", "TOPSECRETKEY");
+    vi.stubEnv("GITHUB_APP_SLUG", "Bad Slug!");
+    const err = await createServiceVcsClient(repo).catch((e) => e);
+    expect(err).toBeInstanceOf(VcsServiceUnavailableError);
+    expect(err.message).toBe("GitHub App configuration is invalid");
   });
 });

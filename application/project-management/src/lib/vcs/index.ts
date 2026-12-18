@@ -1,4 +1,4 @@
-import { appConfig, appInstallUrl, authMode, env } from "@/lib/env";
+import { appConfig, type AppConfig, appInstallUrl, authMode, env } from "@/lib/env";
 import { createInstallationClient } from "./github/app";
 import { createGithubClient } from "./github/client";
 import { createGithubOAuth } from "./github/oauth";
@@ -34,9 +34,15 @@ export function createVcsClient(tokens: TokenSet): VcsClient {
 
 // 설치 토큰은 캐시하지 않고 호출마다 새로 발급한다.
 export async function createServiceVcsClient(repo: RepoRef): Promise<VcsClient> {
-  if (env().vcsProvider !== "github") throw new Error("Unsupported VCS_PROVIDER");
   if (authMode() !== "app") throw new VcsServiceUnavailableError("GitHub App mode is not enabled");
-  return createInstallationClient(repo, appConfig());
+  let cfg: AppConfig;
+  try {
+    if (env().vcsProvider !== "github") throw new Error("Unsupported VCS_PROVIDER");
+    cfg = appConfig();
+  } catch {
+    throw new VcsServiceUnavailableError("GitHub App configuration is invalid");
+  }
+  return createInstallationClient(repo, cfg);
 }
 
 export const installUrl = (): string | null => appInstallUrl();

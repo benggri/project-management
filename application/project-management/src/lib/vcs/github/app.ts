@@ -3,6 +3,8 @@ import { githubApiUrl, type AppConfig } from "@/lib/env";
 import { createGithubClient } from "@/lib/vcs/github/client";
 import { VcsServiceUnavailableError, type RepoRef, type VcsClient } from "@/lib/vcs/types";
 
+const REQUEST_TIMEOUT_MS = 10_000;
+
 const invalidKey = () => new VcsServiceUnavailableError("invalid app private key");
 
 // 원문 PEM, \n 이스케이프된 PEM(따옴표 포함 가능), base64로 감싼 PEM을 받는다. PKCS#1·PKCS#8 모두 허용.
@@ -47,9 +49,10 @@ async function appRequest<T>(jwt: string, method: string, path: string, body?: u
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
-    throw new VcsServiceUnavailableError("GitHub App request failed: network error");
+    throw new VcsServiceUnavailableError("GitHub App request failed: network error or timeout");
   }
   if (!res.ok) throw new VcsServiceUnavailableError(`GitHub App request failed: ${res.status}`);
   try {

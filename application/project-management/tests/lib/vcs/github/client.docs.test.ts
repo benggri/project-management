@@ -259,6 +259,22 @@ describe("github client: readDocs", () => {
       });
     });
 
+    it("readDocs marks slug-only author as byService in app mode", async () => {
+      const repo = { owner: "acme", name: "prs-bot" };
+      mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [{ ...pull("headB", [{ path: "docs/b.md" }]), author: { login: "pm-app" } }, pull("headC", [])],
+      });
+      const app = await createGithubClient("t-docs-pr-3", { mode: "app", appSlug: "pm-app" }).readDocs(repo, "feat/x");
+      expect(app.changeRequests.map((c) => c.changeRequest.byService)).toEqual([true, false]);
+      // 스냅샷 메모는 저장소·sha 기준이라 OAuth 확인은 다른 저장소로 한다.
+      const repo2 = { owner: "acme", name: "prs-bot-oauth" };
+      mockRepo(repo2, [{ path: "docs/a.md", type: "blob" }], {
+        pulls: () => [{ ...pull("headB", [{ path: "docs/b.md" }]), author: { login: "pm-app" } }, pull("headC", [])],
+      });
+      const oauth = await createGithubClient("t-docs-pr-4").readDocs(repo2, "feat/x");
+      expect(oauth.changeRequests.map((c) => c.changeRequest.byService)).toEqual([false, false]);
+    });
+
     it("memo key changes when change request head moves", async () => {
       const repo = { owner: "acme", name: "prs-memo" };
       let head = "h1";

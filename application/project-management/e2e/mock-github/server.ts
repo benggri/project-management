@@ -83,6 +83,13 @@ function installedRepos(inst: MockInstallation): string[] {
   return names.filter((n) => n.toLowerCase().startsWith(`${owner}/`));
 }
 
+const viewerIds = new Map<string, number>();
+// 처음 본 로그인 순서대로 안정적이고 서로 다른 숫자 id를 준다.
+function viewerId(login: string): number {
+  if (!viewerIds.has(login)) viewerIds.set(login, 1001 + viewerIds.size);
+  return viewerIds.get(login)!;
+}
+
 function isInstalled(full: string, login: string): boolean {
   const key = full.toLowerCase();
   const inst = app.installationsFor(login);
@@ -640,8 +647,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (method === "GET" && path === "/user") {
-    const id = 1000 + [...write.viewer].reduce((n, c) => n + c.charCodeAt(0), 0);
-    return json(res, 200, { id, login: write.viewer, name: write.viewer, avatar_url: "" });
+    return json(res, 200, { id: viewerId(write.viewer), login: write.viewer, name: write.viewer, avatar_url: "" });
   }
   if (method === "GET" && path === "/user/repos") {
     const stateRepos = [...write.repos.values()].map((r) => repoJson(r.full));
