@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { LifecycleForm } from "@/components/write/lifecycle-form";
+import { LIFECYCLE_TYPES } from "@/lib/pm/lifecycle";
 import { pathFromSegments } from "@/lib/pm/detail";
 import { loadRepoState } from "@/lib/write/context";
 import { loadLifecycleForm } from "@/lib/write/lifecycle";
@@ -16,6 +17,6 @@ export async function LifecycleContent({ owner, repo, segments }: { owner: strin
     const state = await loadRepoState(vcs, owner, repo);
     return state ? loadLifecycleForm(vcs, state, path) : null;
   });
-  if (!data) notFound();
+  if (!data || !LIFECYCLE_TYPES.includes(data.type)) notFound();
   return <LifecycleForm owner={owner} repo={repo} data={data} action={changeLifecycleAction} />;
 }

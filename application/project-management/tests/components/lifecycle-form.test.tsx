@@ -109,4 +109,40 @@ describe("LifecycleForm", () => {
     expect(button("되살리기")).toBeDefined();
     expect(host.querySelector("fieldset")).toBeNull();
   });
+
+  it("lock replaces the form with the reason", async () => {
+    await mount({ ...base, lock: "다른 변경 요청(PR #7)에서 수정 중인 문서입니다" });
+    expect(host.querySelector("form")).toBeNull();
+    expect(host.textContent).toContain("PR #7");
+  });
+
+  it("not-allowed state shows the reason, disables submit and fields", async () => {
+    await mount({ ...base, decision: { allowed: false, reason: "권한이 없습니다" } });
+    expect(host.textContent).toContain("권한이 없습니다");
+    expect(button("대체하기")!.disabled).toBe(true);
+    const fields = host.querySelector("fieldset[disabled]")!;
+    expect(fields.contains(host.querySelector("input[name=title]"))).toBe(true);
+  });
+
+  it("resets target when it is no longer a candidate", async () => {
+    const two = {
+      ...base,
+      candidates: [...base.candidates, { path: "docs/development/TASK-003-c.md", id: "TASK-003", title: "c" }],
+    };
+    const action = vi.fn(async () => ok);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => root!.render(<LifecycleForm owner="o" repo="r" data={two} action={action} />));
+    await act(async () => radio("기존 문서로 대체").click());
+    const select = () => host.querySelector("select[name=target]") as HTMLSelectElement;
+    await act(async () => {
+      select().value = "docs/development/TASK-003-c.md";
+      select().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(select().value).toBe("docs/development/TASK-003-c.md");
+    await act(async () => root!.render(<LifecycleForm owner="o" repo="r" data={base} action={action} />));
+    expect(select().value).toBe("");
+    expect(button("대체하기")!.disabled).toBe(true);
+  });
 });
