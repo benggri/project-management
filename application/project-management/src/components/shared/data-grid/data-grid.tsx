@@ -105,7 +105,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
             {...attributes}
             {...listeners}
             aria-label={`열 이동: ${label}`}
-            className="cursor-grab touch-none rounded text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="cursor-grab touch-none rounded text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <GripVertical className="size-3.5" aria-hidden />
           </button>
@@ -114,7 +114,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
           <button
             type="button"
             onClick={column.getToggleSortingHandler()}
-            className="inline-flex items-center gap-1 rounded outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex items-center gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {label}
             <Icon className="size-3.5" aria-hidden />
@@ -220,7 +220,7 @@ export function DataGrid<T extends RowData>({
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="max-h-[min(70vh,640px)] overflow-auto rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="max-h-[min(70vh,640px)] overflow-auto rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <DndContext
           id={`grid-${gridId}`}

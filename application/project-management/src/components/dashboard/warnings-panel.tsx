@@ -38,7 +38,7 @@ export function WarningsPanel({
         )
       ) : (
         <Collapsible defaultOpen={warningsDefaultOpen(count)}>
-          <CollapsibleTrigger className="flex items-center gap-1 rounded text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <CollapsibleTrigger className="flex items-center gap-1 rounded text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
             경고 {count}건
             <ChevronDown className="size-4" aria-hidden />
           </CollapsibleTrigger>

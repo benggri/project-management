@@ -25,7 +25,7 @@ export function ChartFrame({ summary, children }: { summary: string; children: R
 
 export function SeriesLegend({ items }: { items: (Series & { value: number })[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {items.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
           <span

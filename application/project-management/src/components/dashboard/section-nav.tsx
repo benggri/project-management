@@ -8,11 +8,11 @@ export function SectionNav({ myWork, work, warnings, members }: { myWork?: boole
     { href: "#members", label: members !== null ? `멤버 ${members}` : "멤버" },
   ];
   return (
-    <nav aria-label="섹션" className="sticky top-0 z-10 -mx-6 border-b bg-background/95 px-6 py-2 backdrop-blur">
+    <nav aria-label="섹션" className="sticky top-0 z-10 -mx-6 border-b bg-background/95 px-6 py-2 supports-backdrop-filter:backdrop-blur motion-reduce:bg-background">
       <ul className="flex gap-4 overflow-x-auto text-sm whitespace-nowrap">
         {links.map((l) => (
           <li key={l.href}>
-            <a href={l.href} className="rounded px-1 py-0.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            <a href={l.href} className="rounded-sm px-1 py-0.5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring underline-offset-4 hover:text-foreground hover:underline">
               {l.label}
             </a>
           </li>
