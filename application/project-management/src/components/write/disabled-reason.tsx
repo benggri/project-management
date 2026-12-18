@@ -11,7 +11,7 @@ export function DisabledReason({ decision, inline = false, children }: { decisio
       ? cloneElement(
           c as ReactElement<Record<string, unknown>>,
           inline
-            ? { "aria-disabled": true, "aria-describedby": id, tabIndex: 0, title: decision.reason }
+            ? { role: "link", "aria-disabled": true, "aria-describedby": id, tabIndex: 0 }
             : { disabled: true, "aria-describedby": id },
         )
       : c,

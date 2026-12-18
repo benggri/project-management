@@ -1,5 +1,5 @@
 import { assigneeCandidates } from "@/lib/pm/assignees";
-import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
+import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, isRequirement, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
 import { parseMembers, type MemberEntry } from "@/lib/pm/members";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -22,7 +22,6 @@ export interface BreakdownData {
   candidates: { task: Record<string, string[]>; ops: string[] };
 }
 
-const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
 const brief = (d: ParsedDoc) => ({ path: d.path, id: d.id ?? d.path, title: d.title ?? d.id ?? d.path });
 
 async function loadCandidatePool(

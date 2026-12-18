@@ -17,6 +17,21 @@ describe("DisabledReason", () => {
     expect(html).toContain("owner 역할이 필요합니다");
   });
 
+  it("inline mode keeps the child focusable with an aria-disabled link role and a described reason", () => {
+    const html = renderToStaticMarkup(
+      <DisabledReason inline decision={{ allowed: false, reason: "manager 역할이 필요합니다" }}>
+        <span>분해</span>
+      </DisabledReason>,
+    );
+    expect(html).toContain('role="link"');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).not.toContain("title=");
+    expect(html).not.toContain("disabled=\"\"");
+    const id = /aria-describedby="([^"]+)"/.exec(html)![1];
+    expect(html).toContain(`<span id="${id}" class="sr-only">manager 역할이 필요합니다</span>`);
+  });
+
   it("renders children untouched when allowed", () => {
     const html = renderToStaticMarkup(
       <DisabledReason decision={{ allowed: true }}>

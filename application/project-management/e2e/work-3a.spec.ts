@@ -110,7 +110,11 @@ test("breakdown disabled for in-review FR and non-manager", async ({ page }) => 
   await page.goto("/repos/acme/work");
   const row = page.locator("#trace").getByRole("row", { name: /FR-002/ });
   await expect(row).toContainText("승인된 요구사항에서만 분해할 수 있습니다");
-  await expect(row.getByRole("link", { name: "분해" })).toHaveCount(0);
+  const disabled = row.getByRole("link", { name: "분해" });
+  await expect(disabled).toHaveAttribute("aria-disabled", "true");
+  await expect(disabled).not.toHaveAttribute("href");
+  await disabled.focus();
+  await expect(disabled).toBeFocused();
   await expect(page.locator("#trace").getByRole("row", { name: /(?<![A-Z])FR-001/ }).getByRole("link", { name: "분해" })).toBeVisible();
 
   await mockControl("viewer", { login: "dave" });

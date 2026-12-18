@@ -7,7 +7,7 @@ import { atLeast } from "@/lib/vcs/types";
 export const MAX_BREAKDOWN_ITEMS = 20;
 export const NOT_APPROVED_MESSAGE = "승인된 요구사항에서만 분해할 수 있습니다";
 
-const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
+export const isRequirement = (d: ParsedDoc) => d.type === "functional-requirement" || d.type === "non-functional-requirement";
 // 열린 PR에만 있거나 열린 PR이 바꾸는 문서(review 겹침)는 병합된 것이 아니다.
 export const isApprovedMerged = (d: ParsedDoc) => isRequirement(d) && d.status === "approved" && !d.review;
 
@@ -17,6 +17,11 @@ export function breakdownDecision(ctx: PermissionContext, doc: ParsedDoc): Decis
 }
 
 // 역할 파일이 없거나 쓰기 권한이 없으면 목록·상세에서 [분해]를 아예 보이지 않는다.
+// [분해]를 보일지와 활성 여부. null이면 보이지 않는다.
+export function breakdownAction(ctx: PermissionContext, doc: ParsedDoc): Decision | null {
+  return doc.id && isRequirement(doc) && breakdownOffered(ctx) ? breakdownDecision(ctx, doc) : null;
+}
+
 export const breakdownOffered = (ctx: PermissionContext): boolean => ctx.membersKnown && atLeast(ctx.permission, "write");
 
 export interface BreakdownItem {

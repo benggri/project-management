@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { DocDetailView } from "@/components/detail/doc-detail";
 import { Button, Skeleton, buttonVariants } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
-import { breakdownDecision, breakdownOffered } from "@/lib/pm/breakdown";
+import { breakdownAction } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
@@ -20,9 +20,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   if (!detail) notFound();
   const repoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const { doc } = detail;
-  const ctx = permissionContext(state);
-  const isRequirement = doc.type === "functional-requirement" || doc.type === "non-functional-requirement";
-  const decision = doc.id && isRequirement && breakdownOffered(ctx) ? breakdownDecision(ctx, doc) : null;
+  const decision = breakdownAction(permissionContext(state), doc);
   const actions = decision ? (
     decision.allowed ? (
       <div>

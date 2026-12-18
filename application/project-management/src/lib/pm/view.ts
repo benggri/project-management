@@ -1,6 +1,6 @@
 import { compareIds } from "@/lib/pm/compare";
 import type { Summary, TraceRow } from "@/lib/pm/graph";
-import { breakdownDecision, breakdownOffered } from "@/lib/pm/breakdown";
+import { breakdownAction } from "@/lib/pm/breakdown";
 import type { Decision, PermissionContext } from "@/lib/pm/permissions";
 import { reviewBadge, type ReviewBadge } from "@/lib/pm/review";
 
@@ -49,7 +49,7 @@ export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | 
     badge: reviewBadge(r.requirement),
     req: r.req ? (r.req.id ?? r.req.path) : null,
     splitReq: r.req?.id && r.req.status === "accepted" ? r.req.id : null,
-    breakdown: permissions && r.requirement.id && breakdownOffered(permissions) ? breakdownDecision(permissions, r.requirement) : null,
+    breakdown: permissions ? breakdownAction(permissions, r.requirement) : null,
     tasks: { done: r.tasks.done, total: r.tasks.total },
     tests: { passed: r.tests.passed, failed: r.tests.failed, total: r.tests.total },
     releases: r.releases.map((x) => ({
