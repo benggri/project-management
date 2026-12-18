@@ -278,7 +278,6 @@ test("manager reassigns and moves unassigned task", async ({ page }) => {
   await expect(card(page, "TASK-004")).toHaveAccessibleName(/진행 중, 담당 dave/);
 
   await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "OPS" });
-  await expect(page).toHaveURL(/type=ops-task/);
   await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "전체" });
   await drag(page, "OPS-001", "완료");
   await expect(page.getByText("변경 대기 2건")).toBeVisible();
@@ -348,4 +347,35 @@ test("read-only viewer sees reason", async ({ page }) => {
 test("unknown status column", async ({ page }) => {
   await openBoard(page, "bob");
   await expect(column(page, "상태 없음").getByRole("button", { name: cardName("TASK-005") })).toBeVisible();
+});
+
+test("filters changed back to back are all kept and OPS drops the layer", async ({ page }) => {
+  await openBoard(page, "bob");
+  await page.getByRole("combobox", { name: "레이어" }).selectOption({ label: "BE" });
+  await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "dave" });
+  await expect(page).toHaveURL(/layer=backend/);
+  await expect(page).toHaveURL(/assignee=dave/);
+  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "OPS" });
+  await expect(page).toHaveURL(/type=ops-task/);
+  await expect(page).not.toHaveURL(/layer=/);
+  await expect(page.getByRole("combobox", { name: "레이어" })).toBeDisabled();
+});
+
+test("cancel clears an earlier conflict message", async ({ page }) => {
+  await openBoard(page, "dave");
+  await drag(page, "TASK-001", "진행 중");
+  await drag(page, "TASK-002", "테스트 중");
+  await mockControl("set-field", {
+    repo: "acme/work",
+    path: `${TASK_DIR}/TASK-002-oauth-api.md`,
+    field: "x-pm-status",
+    value: "review",
+  });
+  await page.getByRole("button", { name: "저장" }).click();
+  const notice = page.getByRole("status").filter({ hasText: "다른 사람이 먼저 바꿨습니다" });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText("변경 대기 1건")).toBeVisible();
+  await page.getByRole("button", { name: "취소" }).click();
+  await expect(page.getByText("변경 대기 0건")).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });

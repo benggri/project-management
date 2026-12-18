@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DndContext,
@@ -102,10 +102,19 @@ export function WorkBoard({
     layer: params.get("layer") ?? "",
     assignee: params.get("assignee") ?? (roles.includes("developer") ? "me" : "all"),
   };
+  if (filters.type === "ops-task") filters.layer = "";
+
+  // router.replace는 URL을 바로 바꾸지 않으므로, 연달아 바꾼 필터가 서로 덮어쓰지 않게 마지막 쿼리를 들고 있는다.
+  const latestQuery = useRef<string | null>(null);
+  useEffect(() => {
+    if (latestQuery.current === params.toString()) latestQuery.current = null;
+  }, [params]);
   const setFilter = (key: keyof BoardFilterValues, value: string) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(latestQuery.current ?? window.location.search);
     next.set(key, value);
-    router.replace(`?${next.toString()}`, { scroll: false });
+    if (key === "type" && value === "ops-task") next.delete("layer");
+    latestQuery.current = next.toString();
+    router.replace(`?${latestQuery.current}`, { scroll: false });
   };
 
   const [pending, setPending] = useState<BoardChange[]>([]);
@@ -113,14 +122,16 @@ export function WorkBoard({
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [seenCards, setSeenCards] = useState(data.cards);
+  const [dismissed, setDismissed] = useState<BoardSaveResult | null>(null);
+  const [refreshing, startRefresh] = useTransition();
+  const [wasRefreshing, setWasRefreshing] = useState(false);
   const [awaitingCards, setAwaitingCards] = useState(false);
   const focusAfterRender = useRef<string | null>(null);
 
-  // 충돌 뒤 다시 읽은 카드가 도착하면 남은 대기를 새 값에 맞춰 다시 검사한다.
-  if (data.cards !== seenCards) {
-    setSeenCards(data.cards);
-    if (awaitingCards) {
+  // 충돌 뒤 다시 읽기(전환)가 끝나면 남은 대기를 그때의 카드에 맞춰 한 번 다시 검사한다.
+  if (refreshing !== wasRefreshing) {
+    setWasRefreshing(refreshing);
+    if (!refreshing && awaitingCards) {
       const { kept, dropped } = reapplyPending(pending, data.cards, label);
       setAwaitingCards(false);
       setPending(kept);
@@ -140,7 +151,7 @@ export function WorkBoard({
     } else if (out.result.ok) {
       setPending([]);
     }
-    if (code !== "invalid" && code !== "forbidden") router.refresh();
+    if (code !== "invalid" && code !== "forbidden") startRefresh(() => router.refresh());
     return out;
   }, null);
 
@@ -272,11 +283,12 @@ export function WorkBoard({
   const cancel = () => {
     setPending([]);
     setNotes([]);
+    setDismissed(saved);
     setLimitMessage(null);
     setAnnouncement("");
   };
 
-  const result = saved?.result;
+  const result = saved === dismissed ? undefined : saved?.result;
   const withheld = !result || result.ok ? null : result;
 
   return (
