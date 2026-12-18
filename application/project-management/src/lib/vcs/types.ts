@@ -52,6 +52,7 @@ export interface TokenSet {
   accessToken: string;
   refreshToken?: string;
   expiresAt?: number;
+  refreshExpiresAt?: number;
 }
 
 export interface FileContent {

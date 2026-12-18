@@ -6,6 +6,14 @@ export interface Env {
   vcsProvider: "github";
 }
 
+export type AuthMode = "oauth" | "app";
+
+export interface AppConfig {
+  appId: string;
+  privateKey: string;
+  slug: string;
+}
+
 function required(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`Missing environment variable: ${name}`);
@@ -34,6 +42,25 @@ export const githubGraphqlUrl = () => {
 };
 export const githubOAuthUrl = () => httpUrl("GITHUB_OAUTH_URL", "https://github.com");
 
+export const authMode = (): AuthMode => (process.env.GITHUB_APP_ID ? "app" : "oauth");
+
+export function appConfig(): AppConfig {
+  if (authMode() !== "app") throw new Error("GitHub App mode is not enabled");
+  const appId = required("GITHUB_APP_ID");
+  if (!/^\d+$/.test(appId)) throw new Error("GITHUB_APP_ID is invalid");
+  const privateKey = required("GITHUB_APP_PRIVATE_KEY");
+  const slug = required("GITHUB_APP_SLUG");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error("GITHUB_APP_SLUG is invalid");
+  return { appId, privateKey, slug };
+}
+
+export function appInstallUrl(): string | null {
+  if (authMode() !== "app") return null;
+  const base = githubOAuthUrl();
+  const prefix = new URL(base).hostname === "github.com" ? "apps" : "github-apps";
+  return `${base}/${prefix}/${appConfig().slug}/installations/new`;
+}
+
 export function env(): Env {
   const authSecret = required("AUTH_SECRET");
   if (authSecret.length < 32) {
@@ -53,9 +80,12 @@ export function env(): Env {
   if (protocol !== "http:" && protocol !== "https:") {
     throw new Error("APP_BASE_URL must be a valid http(s) URL");
   }
+  const githubClientId = required("GITHUB_CLIENT_ID");
+  const githubClientSecret = required("GITHUB_CLIENT_SECRET");
+  if (authMode() === "app") appConfig();
   return {
-    githubClientId: required("GITHUB_CLIENT_ID"),
-    githubClientSecret: required("GITHUB_CLIENT_SECRET"),
+    githubClientId,
+    githubClientSecret,
     authSecret,
     appBaseUrl,
     vcsProvider,
