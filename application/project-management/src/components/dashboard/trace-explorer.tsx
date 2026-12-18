@@ -243,7 +243,7 @@ export function TraceExplorer({
   const reset = () => onFilterChange(EMPTY_FILTER);
 
   return (
-    <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-14 flex-col gap-3">
+    <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-24 flex-col gap-3">
       <h2 id="trace-heading" className="text-section font-semibold">
         추적표
       </h2>

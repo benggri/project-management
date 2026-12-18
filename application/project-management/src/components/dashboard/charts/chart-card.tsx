@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChartColumn, TriangleAlert } from "lucide-react";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shared/ui";
+import { cn } from "@/lib/utils";
 import type { Series } from "@/components/dashboard/charts/series";
 
 export interface ChartTable {
@@ -14,10 +15,10 @@ export interface ChartTable {
 const subscribe = () => () => {};
 
 // 서버·첫 클라이언트 렌더는 같은 자리표시자를 그리고, 마운트 뒤에만 Recharts를 그린다.
-export function ChartFrame({ summary, children }: { summary: string; children: ReactNode }) {
+export function ChartFrame({ summary, children, size = "md" }: { summary: string; children: ReactNode; size?: "sm" | "md" }) {
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   return (
-    <div role="img" aria-label={summary} className="h-56 w-full overflow-hidden">
+    <div role="img" aria-label={summary} className={cn("w-full overflow-hidden", size === "sm" ? "h-40" : "h-56")}>
       {mounted ? children : <Skeleton className="size-full" />}
     </div>
   );
@@ -43,7 +44,7 @@ export function SeriesLegend({ items }: { items: (Series & { value: number })[] 
 
 export function ChartCardSkeleton() {
   return (
-    <div aria-hidden className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <div aria-hidden className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
       <Skeleton className="h-5 w-32" />
       <Skeleton className="h-5 w-48" />
       <Skeleton className="h-56 w-full" />
@@ -60,6 +61,7 @@ export function ChartCard({
   state = "ok",
   note,
   legend,
+  size,
 }: {
   title: string;
   summary: string;
@@ -68,16 +70,17 @@ export function ChartCard({
   state?: "ok" | "empty" | "error";
   note?: string;
   legend?: ReactNode;
+  size?: "sm" | "md";
 }) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <div data-testid="chart-card" className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+    <div data-testid="chart-card" className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
       <h3 className="text-sm font-semibold">{title}</h3>
       {state === "ok" ? (
         <>
           <p className="text-sm text-muted-foreground">{summary}</p>
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
-          <ChartFrame summary={summary}>{children}</ChartFrame>
+          <ChartFrame summary={summary} size={size}>{children}</ChartFrame>
           {legend}
           <Button
             variant="outline"

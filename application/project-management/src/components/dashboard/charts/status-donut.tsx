@@ -19,6 +19,7 @@ export function StatusDonut({
     <ChartCard
       title={title}
       summary={summary}
+      size="sm"
       state={items.length === 0 ? "empty" : "ok"}
       table={{ head: ["상태", "건수"], rows: items.map((s) => [s.label, s.value]) }}
       legend={<SeriesLegend items={items} />}
