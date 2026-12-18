@@ -245,6 +245,18 @@ export async function commentConversation(token: string, repo: RepoRef, id: stri
   await githubFetch(token, `${repoPath(repo)}/issues/${seg(id)}/comments`, { method: "POST", body: { body } });
 }
 
+export async function listConversationComments(
+  token: string,
+  repo: RepoRef,
+  id: string,
+): Promise<{ author: string; body: string; at: string }[]> {
+  const res = await githubFetch<{ user: { login: string } | null; body: string | null; created_at: string }[]>(
+    token,
+    `${repoPath(repo)}/issues/${seg(id)}/comments?per_page=${MAX_REVIEWS}`,
+  );
+  return (res.data ?? []).map((c) => ({ author: c.user?.login ?? "", body: c.body ?? "", at: c.created_at }));
+}
+
 export async function getBranchProtection(
   token: string,
   repo: RepoRef,

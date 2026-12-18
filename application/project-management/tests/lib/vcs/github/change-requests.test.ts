@@ -263,6 +263,26 @@ describe("conversations", () => {
     expect(body).toEqual({ state: "closed", state_reason: "not_planned" });
   });
 
+  it("listConversationComments maps issue comments in order", async () => {
+    server.use(
+      http.get(`${R}/issues/7/comments`, () =>
+        HttpResponse.json([
+          { user: { login: "a" }, body: "first", created_at: "2026-12-17T01:00:00Z" },
+          { user: null, body: null, created_at: "2026-12-17T02:00:00Z" },
+        ]),
+      ),
+    );
+    expect(await client().listConversationComments(repo, "7")).toEqual([
+      { author: "a", body: "first", at: "2026-12-17T01:00:00Z" },
+      { author: "", body: "", at: "2026-12-17T02:00:00Z" },
+    ]);
+  });
+
+  it("listConversationComments returns [] on 404", async () => {
+    server.use(http.get(`${R}/issues/7/comments`, () => new HttpResponse(null, { status: 404 })));
+    expect(await client().listConversationComments(repo, "7")).toEqual([]);
+  });
+
   it("commentConversation posts a comment", async () => {
     let body: Record<string, unknown> = {};
     server.use(

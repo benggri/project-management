@@ -327,6 +327,8 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     commentConversation: async (_r, id, body) => {
       mustIssue(id).comments.push(body);
     },
+    listConversationComments: async (_r, id) =>
+      (issues.get(id)?.comments ?? []).map((body) => ({ author: viewer, body, at: "2026-12-17T00:00:00Z" })),
     getBranchProtection: async () => "unknown",
   };
 

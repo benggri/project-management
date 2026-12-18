@@ -45,6 +45,7 @@ function fake(
     createConversation: vi.fn(),
     updateConversation: vi.fn(),
     commentConversation: vi.fn(),
+    listConversationComments: vi.fn(),
     getBranchProtection: vi.fn(),
   };
 }

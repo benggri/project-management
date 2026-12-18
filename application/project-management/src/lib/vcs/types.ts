@@ -180,6 +180,8 @@ export interface VcsClient {
     input: { title?: string; body?: string; state?: "closed"; closeReason?: "completed" | "not-planned" },
   ): Promise<void>;
   commentConversation(repo: RepoRef, id: string, body: string): Promise<void>;
+  // 시간순, 최대 100건. Issue가 없으면 빈 배열
+  listConversationComments(repo: RepoRef, id: string): Promise<{ author: string; body: string; at: string }[]>;
   // 권한이 없어 확인 못 하면 "unknown"
   getBranchProtection(
     repo: RepoRef,

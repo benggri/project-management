@@ -96,6 +96,7 @@ export function createGithubClient(token: string): VcsClient {
     createConversation: (repo, input) => cr.createConversation(token, repo, input),
     updateConversation: (repo, id, input) => cr.updateConversation(token, repo, id, input),
     commentConversation: (repo, id, body) => cr.commentConversation(token, repo, id, body),
+    listConversationComments: (repo, id) => cr.listConversationComments(token, repo, id),
     getBranchProtection: (repo, branch) => cr.getBranchProtection(token, repo, branch),
 
     async tagExists(repo, tag) {

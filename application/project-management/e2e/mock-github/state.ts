@@ -300,6 +300,10 @@ export function createWriteState(): MockWriteState {
   const work = new RepoState(WORK_REPO);
   work.seedMain(buildWorkDocs());
   work.collaborators = WORK_COLLABORATORS.map((c) => ({ ...c }));
+  // 문서 fixture의 x-pm-issue(issues/1·2)와 번호를 맞춘다.
+  const nfrIssue = work.newItem("issue", "carol", { title: "NFR-001 응답 시간" });
+  nfrIssue.comments.push({ user: "carol", body: "응답 시간 기준을 확인 부탁드립니다", created_at: work.timestamp() });
+  work.newItem("issue", "carol", { title: "FR-002 네이버 로그인" });
   return {
     repos: new Map([
       [WRITE_REPO, write],
