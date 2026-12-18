@@ -127,6 +127,14 @@ describe("changeDocStatus", () => {
     expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 
+  it("refuses released when the x-pm-tag field is missing", async () => {
+    const f = setup({ extra: { [REL]: "---\ntype: release\ntitle: 배포\nx-pm-status: planned\n---\n\n# 배포\n" } });
+    f.client.tagExists = async () => true;
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: "태그(x-pm-tag)가 없습니다" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
   it("treats tag lookup errors as missing", async () => {
     const f = setup();
     f.client.tagExists = async () => {
@@ -142,7 +150,7 @@ describe("changeDocStatus", () => {
     const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "released" }, label);
     expect(r).toMatchObject({ ok: true });
     expect(f.file("main", REL)).toBe(release("released"));
-    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: RELEASE-2026-12-20 상태 planned → released");
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: RELEASE-2026-12-20 released");
   });
 
   it("checks tag in x-pm-repo", async () => {
@@ -163,6 +171,7 @@ describe("changeDocStatus", () => {
     expect(r).toMatchObject({ ok: true });
     expect(f.file("main", REL)).toBe(release("planned"));
     expect(f.callsOf("tagExists")).toHaveLength(0);
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("pm: RELEASE-2026-12-20 planned");
   });
 
   it("returns conflict when status changed", async () => {

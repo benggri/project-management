@@ -168,7 +168,7 @@ export async function changeDocStatus(
   const current = parseDocument({ path: input.path, content: base.content })?.status ?? null;
   if (current !== input.from) return changedFirst();
   try {
-    const title = `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
+    const title = doc.type === "release" ? `pm: ${id} ${input.to}` : `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
     const r = await commitOrPropose(vcs, state, {
       title,
       message: title,
