@@ -147,6 +147,8 @@ export async function changeDocStatus(
   if (doc.type !== "test" && doc.type !== "release") return invalid("이 문서는 상태를 바꿀 수 없습니다");
 
   const ctx = permissionContext(state);
+  const perm = workEditDecision(ctx, doc.type);
+  if (!perm.allowed) return forbidden(perm.reason);
   const d =
     doc.type === "test"
       ? testStatusDecision(ctx, input.from, input.to)
@@ -272,4 +274,11 @@ export async function tryLoadDocEdit(vcs: VcsClient, state: RepoState, path: str
     if (e instanceof VcsAuthError) throw e;
     return null;
   }
+}
+
+// 쓰기 권한이나 역할이 없는 사람에게는 읽기 없이 거부 사유 한 줄만 보여준다.
+export function editRefusal(state: RepoState, type: string): string | null {
+  if (!EDIT_TYPES.includes(type)) return null;
+  const d = workEditDecision(permissionContext(state), type);
+  return d.allowed ? null : d.reason;
 }

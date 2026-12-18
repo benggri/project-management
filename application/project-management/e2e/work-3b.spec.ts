@@ -102,3 +102,11 @@ test("manager reassigns with layer and edits body", async ({ page }) => {
   await expect(page.getByText("고친 본문")).toBeVisible();
   await expect(frontMatter(page, "x-note")).toContainText("디자인 확정");
 });
+
+test("read-only viewer sees a single refusal line instead of the edit section", async ({ page }) => {
+  await loginAs(page, "erin");
+  await page.goto(TASK_002);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("TASK-002");
+  await expect(page.getByRole("region", { name: "편집" })).toHaveCount(0);
+  await expect(page.getByRole("article").getByText("저장소 쓰기 권한이 없습니다")).toHaveCount(1);
+});

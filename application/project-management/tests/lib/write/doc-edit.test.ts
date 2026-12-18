@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsConflictError } from "@/lib/vcs";
-import { changeDocStatus, editWorkDocument, loadDocEdit, tryLoadDocEdit, updateAssignment } from "@/lib/write/doc-edit";
+import { changeDocStatus, editWorkDocument, loadDocEdit, editRefusal, tryLoadDocEdit, updateAssignment } from "@/lib/write/doc-edit";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
 const STORY = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
@@ -105,6 +105,19 @@ describe("changeDocStatus", () => {
     const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "passed" }, label);
     expect(r).toMatchObject({ ok: false, message: "이 상태에서는 바꿀 수 없습니다" });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("refuses developer changing test status as forbidden", async () => {
+    const f = setup({ viewer: "dave" });
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: TEST, from: "draft", to: "ready" }, label);
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "다음 역할 중 하나가 필요합니다: qa, manager" });
+    expect(f.callsOf("commitFiles")).toHaveLength(0);
+  });
+
+  it("refuses developer changing release status as forbidden", async () => {
+    const f = setup({ viewer: "dave" });
+    const r = await changeDocStatus(f.client, (await f.state())!, { path: REL, from: "planned", to: "planned" }, label);
+    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "다음 역할 중 하나가 필요합니다: owner, manager" });
   });
 
   it("refuses released without tag", async () => {
@@ -312,6 +325,18 @@ describe("editWorkDocument", () => {
     await f.client.createChangeRequest(state0.ref, { head: "pm/other", base: "main", title: "t", body: "", labels: ["pm:request"] });
     const r = await editWorkDocument(f.client, (await f.state())!, { path: T1, baseBlobSha: blob(), title: "T", body: "x" });
     expect(message(r)).toMatch(/수정 중인 문서입니다/);
+  });
+});
+
+describe("editRefusal", () => {
+  it("gives the refusal line without any VCS call", async () => {
+    const f = setup({ viewer: "dave" });
+    const state = (await f.state())!;
+    const before = f.calls.length;
+    expect(editRefusal(state, "task")).toBe("manager 역할이 필요합니다");
+    expect(editRefusal(state, "functional-requirement")).toBeNull();
+    expect(f.calls).toHaveLength(before);
+    expect(editRefusal((await setup().state())!, "task")).toBeNull();
   });
 });
 

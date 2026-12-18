@@ -12,7 +12,7 @@ import { breakdownAction } from "@/lib/pm/breakdown";
 import { buildDocDetail, pathFromSegments } from "@/lib/pm/detail";
 import { buildGraph } from "@/lib/pm/graph";
 import { withVcs } from "@/lib/with-vcs";
-import { tryLoadDocEdit } from "@/lib/write/doc-edit";
+import { editRefusal, tryLoadDocEdit } from "@/lib/write/doc-edit";
 import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, permissionContext, reviewPath } from "@/lib/write/context";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, updateAssignmentAction } from "./actions";
@@ -44,8 +44,9 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       </DisabledReason>
     )
   ) : undefined;
+  const refusal = edit ? null : editRefusal(state, doc.type);
   const actions =
-    breakdown || edit ? (
+    breakdown || edit || refusal ? (
       <>
         {breakdown}
         {edit ? (
@@ -57,6 +58,8 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
             assignmentAction={updateAssignmentAction}
             editAction={editWorkDocumentAction}
           />
+        ) : refusal ? (
+          <p className="text-sm text-muted-foreground">{refusal}</p>
         ) : null}
       </>
     ) : undefined;
