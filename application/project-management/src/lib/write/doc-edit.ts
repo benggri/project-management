@@ -11,7 +11,7 @@ import { testStatusDecision } from "@/lib/pm/test-run";
 import { canTransition, type BoardType } from "@/lib/pm/transitions";
 import { VcsAuthError, atLeast, type VcsClient } from "@/lib/vcs";
 import { assigneeProblem, layerProblem, loadCandidatePool } from "./assignment";
-import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { contentT, permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, lockReason, readForWrite, viaSuffix } from "./direct";
 import { saveBoard } from "./board";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
@@ -188,7 +188,11 @@ export async function changeDocStatus(
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   if ((parsed?.status ?? null) !== input.from) return changedFirst();
   try {
-    const title = doc.type === "release" ? `pm: ${id} ${input.to}` : `pm: ${id} 상태 ${input.from ?? "없음"} → ${input.to}`;
+    const t = contentT(state);
+    const title =
+      doc.type === "release"
+        ? `pm: ${id} ${input.to}`
+        : t.t("content.statusChange", { id, from: input.from ?? t.t("content.none"), to: input.to });
     const r = await commitOrPropose(vcs, state, {
       title,
       message: title,
@@ -242,7 +246,7 @@ export async function updateAssignment(
     const patch: Record<string, unknown> = {};
     if (assigneeChanged) patch["x-pm-assignee"] = assignee.to ?? undefined;
     if (layerChanged) patch["x-pm-layer"] = layer.to ?? undefined;
-    const title = `pm: ${id} 담당·레이어 변경`;
+    const title = contentT(state).t("content.assignLayerChange", { id });
     const r = await commitOrPropose(vcs, state, {
       title,
       message: title,
@@ -277,7 +281,7 @@ export async function editWorkDocument(
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   const id = idOf(doc);
   try {
-    const message = `pm: ${id} 수정`;
+    const message = contentT(state).t("content.docSave", { id });
     const r = await commitOrPropose(vcs, state, {
       title: message,
       message,

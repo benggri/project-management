@@ -21,6 +21,7 @@ import { lifecycleDecision, type Decision } from "@/lib/pm/permissions";
 import { VcsChangeRequestPartialError, type FileChange, type VcsClient } from "@/lib/vcs";
 import {
   branchName,
+  contentT,
   discardBranch,
   openChangeRequestDocs,
   permissionContext,
@@ -184,7 +185,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
     if (input.method === "new") return await replaceWithNew(vcs, state, input, doc, base.content, replacementTitle);
     if (input.method === "existing") {
       const to = state.docs.find((d) => d.path === input.target)!;
-      const message = `pm: ${old} → ${idOf(to)} 대체`;
+      const message = contentT(state).t("content.supersedeCommit", { old, new: idOf(to) });
       const r = await commitOrPropose(vcs, state, {
         title: message,
         message,
@@ -192,7 +193,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
       });
       return r.ok ? { ...r, message: `${old}을(를) ${idOf(to)}(으)로 대체했습니다${viaSuffix(r)}` } : unify(r);
     }
-    const title = input.method === "retire" ? `pm: ${old} 폐기` : `pm: ${old} 되살리기`;
+    const title = contentT(state).t(input.method === "retire" ? "content.retireCommit" : "content.restoreCommit", { old });
     const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
     const content = input.method === "retire" ? retireContent(base.content, null) : restoreContent(base.content);
     const r = await commitOrPropose(vcs, state, {
@@ -220,7 +221,7 @@ async function replaceWithNew(
   return withNumberRetry(async (extraUsed) => {
     const id = nextDocId(kind, [...state.allDocPaths, ...extraUsed]);
     const path = replacementPath(input.path, doc.type, id, title);
-    const message = `pm: ${old} → ${id} 대체`;
+    const message = contentT(state).t("content.supersedeCommit", { old, new: id });
     const r = await commitOrPropose(vcs, state, {
       title: message,
       message: `${message}\n\n${path}`,
@@ -323,15 +324,17 @@ async function reviewedChange(
     return input.method === "new" ? withNumberRetry(attempt) : attempt([]).then((t) => t.result);
   };
   const oldFile = (content: string): FileChange => ({ path: input.path, content, baseBlobSha: input.baseBlobSha });
+  const t = contentT(state);
   const bodyOf = (...lines: string[]) => lines.filter(Boolean).join("\n\n");
 
   if (input.method === "new") {
     return open((id) => {
-      const path = replacementPath(input.path, doc.type, id!, title);
-      const message = `pm: ${old} → ${id} 대체`;
+      const newId = id!;
+      const path = replacementPath(input.path, doc.type, newId, title);
+      const message = t.t("content.supersedeCommit", { old, new: newId });
       return {
         message: `${message}\n\n${path}`,
-        prTitle: `[${id}] ${title} (${old} 대체)`,
+        prTitle: t.t("content.supersedeNewPr", { id: newId, title, old }),
         body: bodyOf(`Supersedes ${old}`, refs),
         files: [
           {
@@ -351,19 +354,19 @@ async function reviewedChange(
   }
   if (input.method === "existing") {
     const target = to!;
-    const message = `pm: ${old} → ${idOf(target)} 대체`;
+    const message = t.t("content.supersedeCommit", { old, new: idOf(target) });
     return open(() => ({
       message,
-      prTitle: `[${old}] ${idOf(target)}로 대체`,
+      prTitle: t.t("content.supersedeExistingPr", { old, target: idOf(target) }),
       body: bodyOf(`Supersedes ${old}`, refs),
       files: [oldFile(retireContent(base.content, bundleLink(target.path)))],
     }));
   }
   const retire = input.method === "retire";
-  const message = retire ? `pm: ${old} 폐기` : `pm: ${old} 되살리기`;
+  const message = t.t(retire ? "content.retireCommit" : "content.restoreCommit", { old });
   return open(() => ({
     message: reason ? `${message}\n\n${reason}` : message,
-    prTitle: `[${old}] ${retire ? "폐기" : "되살리기"}`,
+    prTitle: t.t(retire ? "content.retirePr" : "content.restorePr", { old }),
     body: refs,
     files: [oldFile(retire ? retireContent(base.content, null) : restoreContent(base.content))],
   }));

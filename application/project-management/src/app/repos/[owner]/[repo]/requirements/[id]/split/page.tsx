@@ -9,10 +9,11 @@ import { can } from "@/lib/pm/permissions";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { splitAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function SplitContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
   const { owner, repo, id } = await params;
-  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
+  const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   const req = state?.docs.find((d) => d.type === "requirement" && d.id === id);
   if (!state || !req) notFound();
   const decision = can("requirement.split", permissionContext(state));

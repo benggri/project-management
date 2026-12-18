@@ -8,10 +8,11 @@ import { SERVICE_NOTICE } from "@/lib/write/result";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { createRequestAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function NewRequestContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
+  const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   const ctx = state ? permissionContext(state) : null;
   const decision = ctx
     ? can("request.create", ctx)

@@ -12,6 +12,7 @@ import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { recordTestRun } from "@/lib/write/tests";
 import type { VcsClient } from "@/lib/vcs";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 const text = (form: FormData, key: string) => {
   const v = form.get(key);
@@ -20,7 +21,7 @@ const text = (form: FormData, key: string) => {
 
 export async function commentConversationAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"));
+    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"), await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return commentOnConversation(vcs, state, { path: text(form, "path"), body: text(form, "body") });
   });
@@ -32,7 +33,7 @@ const orNull = (v: string) => (v === "" ? null : v);
 
 async function run(form: FormData, write: (vcs: VcsClient, state: RepoState) => Promise<WriteResult>): Promise<WriteResult> {
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"));
+    const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"), await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return write(vcs, state);
   });

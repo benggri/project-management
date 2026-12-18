@@ -8,6 +8,7 @@ import { loadRepoState } from "@/lib/write/context";
 import { INVALID_REQUEST_MESSAGE, invalid } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 const rejectedAs = (message: string): BoardSaveResult => ({ result: invalid(message), stale: [], rejected: [] });
 
@@ -25,7 +26,7 @@ export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormD
   if (!Array.isArray(changes)) return rejectedAs(INVALID_REQUEST_MESSAGE);
 
   return withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
     if (!state) return rejectedAs("저장소를 찾을 수 없습니다");
     const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? msg("status.none"));
     if (wroteSomething(out.result)) revalidateRepoLayout();

@@ -6,13 +6,14 @@ import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { VcsAuthError } from "@/lib/vcs";
 import { buildReviewRows } from "@/lib/write/review-rows";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 const noWrite = { allowed: false, reason: msg("pm.permission.noWrite") } as const;
 
 async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const state = await withVcs((vcs) =>
-    loadRepoState(vcs, owner, repo).catch((e) => {
+  const state = await withVcs(async (vcs) =>
+    loadRepoState(vcs, owner, repo, await getLocale()).catch((e) => {
       if (e instanceof VcsAuthError) throw e;
       return null;
     }),

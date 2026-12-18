@@ -6,11 +6,12 @@ import { MAX_BOARD_CHANGES, TOO_MANY_CHANGES_MESSAGE, loadBoard } from "@/lib/wr
 import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { saveBoardAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function BoardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadBoard(vcs, state) : null;
   });
   if (!data) notFound();

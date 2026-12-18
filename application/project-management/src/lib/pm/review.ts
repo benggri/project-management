@@ -1,4 +1,5 @@
 import { msg, type Msg } from "@/i18n/types";
+import { parseProxyAuthor } from "@/lib/pm/markers";
 import { bodyHash } from "@/lib/pm/okf-write";
 import type { LifecycleChange } from "@/lib/pm/lifecycle";
 import type { DocReview, ParsedDoc } from "@/lib/pm/okf";
@@ -99,14 +100,10 @@ export interface ReviewRow {
   updatedAt: string;
 }
 
-const SERVICE_AUTHOR_LINE = /^작성자: @([A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?) \(GitHub App 대리 작성\)$/;
-
 // 봇이 만든 PR의 본문 줄에서만 대리 작성 대상을 읽는다. 사람이 쓴 본문의 같은 줄은 무시한다.
 export function serviceAuthorOf(cr: Pick<ChangeRequest, "byService" | "body">): string | null {
   if (!cr.byService) return null;
-  // 앱은 대리 작성 줄을 항상 본문 맨 끝 단락에 붙인다. 앞쪽 내용으로 위조할 수 없게 마지막 단락만 본다.
-  const last = cr.body.trimEnd().split(/\r?\n\r?\n/).at(-1) ?? "";
-  return SERVICE_AUTHOR_LINE.exec(last)?.[1] ?? null;
+  return parseProxyAuthor(cr.body);
 }
 
 const LIFECYCLE_BADGE: Record<LifecycleChange["kind"], Exclude<ReviewBadge, null>> = {

@@ -6,6 +6,7 @@ import { forbidden, invalid, type WriteResult } from "@/lib/write/result";
 import { can } from "@/lib/pm/permissions";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 export type SplitActionState = { results: { title: string; result: WriteResult }[] } | { error: WriteResult };
 
@@ -24,7 +25,7 @@ export async function splitAction(_prev: SplitActionState | null, form: FormData
   const items: SplitItem[] = kinds.map((k, i) => ({ kind: k as "FR" | "NFR", title: titles[i], body: bodies[i] }));
 
   return withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
     if (!state) return { error: invalid("저장소를 찾을 수 없습니다") };
     const decision = can("requirement.split", permissionContext(state));
     if (!decision.allowed) return { error: forbidden(decision.reason) };

@@ -9,6 +9,7 @@ import { invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import type { VcsClient } from "@/lib/vcs";
+import { getLocale } from "@/i18n/server";
 
 const VERDICTS: readonly string[] = ["accept", "reject", "approve", "request-changes", "close"];
 
@@ -29,7 +30,7 @@ async function withState(
   const crId = text("changeRequestId");
   if (crId !== "" && !ID_PATTERN.test(crId)) return invalid("잘못된 변경 요청 번호입니다");
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return fn(vcs, state);
   });

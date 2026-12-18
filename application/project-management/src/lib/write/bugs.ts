@@ -11,7 +11,7 @@ import { can, type Decision } from "@/lib/pm/permissions";
 import { lastRunMemo } from "@/lib/pm/test-run";
 import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblem, layerProblem, loadCandidatePool } from "./assignment";
-import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { contentT, permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, directTarget, viaSuffix, withNumberRetry } from "./direct";
 import { INVALID_REQUEST_MESSAGE, STORY_NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
@@ -54,7 +54,9 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
     }
     defaultStory = stories.find((s) => hit.has(s.path))?.path ?? null;
     const memo = lastRunMemo(test.body);
-    defaultBody = `관련 TEST: ${test.id ?? test.path}${memo ? `\n\n마지막 실행 메모: ${memo}` : ""}`;
+    const t = contentT(state);
+    const note = memo ? `\n\n${t.t("content.bugLastNote", { memo })}` : "";
+    defaultBody = t.t("content.bugRelatedTest", { id: test.id ?? test.path }) + note;
   }
 
   const { entries, collaborators } = await loadCandidatePool(vcs, state);
@@ -111,7 +113,7 @@ export async function createBug(
     const id = nextDocId("BUG", [...state.allDocPaths, ...extraUsed]);
     const slug = slugify(title);
     const path = `${dir}/bug/${id}${slug ? `-${slug}` : ""}.md`;
-    const message = `pm: ${id} 등록`;
+    const message = contentT(state).t("content.bugRegister", { id });
     const result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
     if (!result.ok) return { result, paths: [path] };
     return {

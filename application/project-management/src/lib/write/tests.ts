@@ -6,9 +6,10 @@ import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
 import { parseDocument } from "@/lib/pm/okf";
 import { createDocument, replaceBody, setFields } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
+import { RUN_HISTORY, runTableLocale } from "@/lib/pm/markers";
 import { appendRunRow, emptyRunTable, formatRunRow } from "@/lib/pm/test-run";
 import type { VcsClient } from "@/lib/vcs";
-import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { contentT, permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry } from "./direct";
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
 import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
@@ -62,14 +63,14 @@ export async function createTest(
       ["x-pm-status", "draft"],
       ["x-pm-requirements", requirements.map(bundleLink)],
     ],
-    `# ${title}\n\n${body ? `${body}\n\n` : ""}${emptyRunTable()}`,
+    `# ${title}\n\n${body ? `${body}\n\n` : ""}${emptyRunTable(state.locale)}`,
   );
 
   return withNumberRetry(async (extraUsed) => {
     const id = nextDocId("TEST", [...state.allDocPaths, ...extraUsed]);
     const slug = slugify(title);
     const path = `docs/test/${id}${slug ? `-${slug}` : ""}.md`;
-    const message = `pm: ${id} 작성`;
+    const message = contentT(state).t("content.createDoc", { id });
     const result = await commitOrPropose(vcs, state, {
       message,
       title: message,
@@ -106,14 +107,16 @@ export async function recordTestRun(
   const parsed = parseDocument({ path: input.path, content: base.content });
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   if (!parsed || !["ready", "passed", "failed"].includes(parsed.status ?? "")) return invalid(NOT_READY);
-  const row = formatRunRow({ at: input.now ?? new Date(), login: state.viewer.login, passed: input.passed, memo: input.memo });
+  const tableLocale = runTableLocale(parsed.body) ?? state.locale;
+  const row = formatRunRow({ at: input.now ?? new Date(), login: state.viewer.login, passed: input.passed, memo: input.memo, locale: tableLocale });
   if (typeof row !== "string") return invalid(row.error);
-  const body = appendRunRow(parsed.body, row);
+  const body = appendRunRow(parsed.body, row, tableLocale);
   if (typeof body !== "string") return invalid(body.error);
 
   const id = doc.id ?? doc.type;
+  const result = input.passed ? RUN_HISTORY[state.locale].pass : RUN_HISTORY[state.locale].fail;
+  const message = contentT(state).t("content.testRunCommit", { id, result });
   const label = input.passed ? "통과" : "실패";
-  const message = `pm: ${id} 실행 결과 기록(${label})`;
   try {
     const r = await commitOrPropose(vcs, state, {
       message,

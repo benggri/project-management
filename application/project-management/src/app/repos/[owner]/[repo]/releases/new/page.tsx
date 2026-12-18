@@ -7,11 +7,12 @@ import { loadRepoState } from "@/lib/write/context";
 import { loadReleaseForm } from "@/lib/write/releases";
 import { withVcs } from "@/lib/with-vcs";
 import { createReleaseAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function NewReleaseContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadReleaseForm(vcs, state) : null;
   });
   return (

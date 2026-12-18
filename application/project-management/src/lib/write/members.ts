@@ -16,7 +16,7 @@ import {
   type Permission,
   type VcsClient,
 } from "@/lib/vcs";
-import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
+import { branchLink, branchName, contentT, discardBranch, permissionContext, type RepoState } from "./context";
 import {
   CONFLICT_MESSAGE,
   INVALID_REQUEST_MESSAGE,
@@ -44,12 +44,14 @@ export interface MembersEditorData {
 
 const lower = (s: string) => s.toLowerCase();
 
-function summarize(edits: MemberEdit[]): string {
+function summarize(state: RepoState, edits: MemberEdit[]): string {
+  const t = contentT(state);
   return edits
     .map((e) => {
-      if (e.op === "remove") return `- ${e.login}: 삭제`;
-      const detail = `역할 ${e.roles.join(", ")}${e.layers.length ? ` · 레이어 ${e.layers.join(", ")}` : ""}`;
-      return `- ${e.login}: ${e.op === "add" ? "추가 " : ""}${detail}`;
+      if (e.op === "remove") return t.t("content.memberRemoved", { login: e.login });
+      const layers = e.layers.length ? t.t("content.memberLayers", { layers: e.layers.join(", ") }) : "";
+      const detail = t.t("content.memberRoles", { roles: e.roles.join(", ") }) + layers;
+      return t.t("content.memberLine", { login: e.login, added: e.op === "add" ? t.t("content.memberAdded") : "", detail });
     })
     .join("\n");
 }
@@ -169,7 +171,7 @@ export async function editMembers(
 
     if (open) {
       await vcs.commitFiles(ref, target, {
-        message: "docs: 역할 변경",
+        message: contentT(state).t("content.rolesCommit"),
         files,
         expectedHeadSha: open.headSha,
       });
@@ -186,13 +188,13 @@ export async function editMembers(
     branch = branchName("members");
     await vcs.createBranch(ref, branch, head);
     created.push(branchLink(ref, branch));
-    await vcs.commitFiles(ref, branch, { message: "docs: 역할 변경", files });
+    await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.rolesCommit"), files });
     try {
       const pr = await vcs.createChangeRequest(ref, {
         head: branch,
         base: repo.defaultBranch,
-        title: "역할 변경",
-        body: summarize(input.edits),
+        title: contentT(state).t("content.rolesTitle"),
+        body: summarize(state, input.edits),
         labels: ["pm:members"],
       });
       return {

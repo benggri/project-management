@@ -1,3 +1,5 @@
+import { createTranslator } from "@/i18n/translate";
+import type { Locale } from "@/i18n/types";
 import { skeletonFiles } from "@/lib/pm/skeleton";
 import {
   VcsAuthError,
@@ -66,9 +68,10 @@ export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
   input: CreateRepositoryInput,
   // installations를 넘기면 다시 조회하지 않는다(null은 OAuth 모드).
-  opts: { sleep?: (ms: number) => Promise<void>; installations?: ServiceInstallation[] | null } = {},
+  opts: { sleep?: (ms: number) => Promise<void>; installations?: ServiceInstallation[] | null; locale?: Locale } = {},
 ): Promise<WriteResult> {
   const sleep = opts.sleep ?? defaultSleep;
+  const locale = opts.locale ?? "ko";
   const problem = validateRepoName(input.name);
   if (problem) return invalid(problem);
 
@@ -117,9 +120,10 @@ export async function createRepositoryWithSkeleton(
       viewer: viewer.login,
       title: input.name,
       description: input.description,
+      locale,
     });
     await vcs.commitFiles(ref, repo.defaultBranch, {
-      message: "docs: 골격 초기화",
+      message: createTranslator(locale).t("content.skeletonCommit"),
       files: files.map((f) => ({
         path: f.path,
         content: f.content,

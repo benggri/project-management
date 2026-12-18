@@ -18,7 +18,7 @@ import { can, type Decision } from "@/lib/pm/permissions";
 import { canTransition } from "@/lib/pm/transitions";
 import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, loadCandidatePool } from "./assignment";
-import { permissionContext, type RepoState } from "./context";
+import { contentT, permissionContext, type RepoState } from "./context";
 import { commitOrPropose, directTarget, lockReason, readForWrite, type WriteBase } from "./direct";
 import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, koText, type WriteResult } from "./result";
 
@@ -224,10 +224,11 @@ export async function saveBoard(
     return fail({ ok: false, code: "conflict", message: stale[0].message, links: [] }, stale);
   }
 
-  const title = `pm: 상태·담당자 변경 ${planned.length}건`;
+  const t = contentT(state);
+  const title = t.t("content.boardTitle", { count: planned.length });
   const result = await commitOrPropose(vcs, state, {
     title,
-    message: `${title}\n\n${planned.map((p) => koText(describeChange(p.change, p.card))).join("\n")}`,
+    message: `${title}\n\n${planned.map((p) => t.msg(describeChange(p.change, p.card))).join("\n")}`,
     files,
   });
   return fail(result);

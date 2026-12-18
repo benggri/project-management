@@ -7,11 +7,12 @@ import { loadBreakdown } from "@/lib/write/breakdown";
 import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { breakdownAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function BreakdownContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
   const { owner, repo, id } = await params;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadBreakdown(vcs, state, id) : null;
   });
   if (!data) notFound();

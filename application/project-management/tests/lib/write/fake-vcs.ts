@@ -365,7 +365,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
       failures.set(method, [...(failures.get(method) ?? []), error]);
     },
     file: (branchName: string, path: string) => branches.get(branchName)?.files.get(path),
-    state: () => loadRepoState(client, ref.owner, ref.name),
+    state: () => loadRepoState(client, ref.owner, ref.name, "ko"),
   };
 }
 

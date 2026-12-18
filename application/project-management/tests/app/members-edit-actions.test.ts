@@ -4,6 +4,7 @@ import type { WriteResult } from "@/lib/write/result";
 const vcs = {};
 const edit = vi.fn<(...a: unknown[]) => Promise<WriteResult>>();
 
+vi.mock("@/i18n/server", () => ({ getLocale: async () => "ko" }));
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn(vcs) }));
 vi.mock("@/lib/write/context", () => ({ loadRepoState: async () => ({ state: true }) }));
 vi.mock("@/lib/write/members", () => ({ editMembers: (...a: unknown[]) => edit(...a) }));

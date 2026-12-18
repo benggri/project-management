@@ -1,4 +1,5 @@
-import type { Msg } from "@/i18n/types";
+import { createTranslator } from "@/i18n/translate";
+import type { Locale, Msg } from "@/i18n/types";
 import { cache } from "react";
 import { authMode } from "@/lib/env";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
@@ -30,9 +31,10 @@ export interface RepoState {
   membersPath: string | null;
   skeleton: SkeletonStatus;
   ops: OpsChangeRequests;
+  locale: Locale;
 }
 
-export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: string): Promise<RepoState | null> => {
+export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: string, locale: Locale): Promise<RepoState | null> => {
   const ref = { owner, name };
   const repo = await vcs.getRepository(ref);
   if (!repo) return null;
@@ -78,6 +80,7 @@ export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: s
       snapshot.changeRequests.map((c) => c.changeRequest),
       repo.defaultBranch,
     ),
+    locale,
   };
 });
 
@@ -109,6 +112,9 @@ export function kindOfPath(path: string): DocKind | null {
   const m = /^(REQ|FR|NFR)-/.exec(docIdFromPath(path) ?? "");
   return m ? (m[1] as DocKind) : null;
 }
+
+// GitHub에 쓰는 문구(커밋 메시지·PR/Issue 제목·본문)는 쓰는 사람의 언어를 따른다.
+export const contentT = (state: RepoState) => createTranslator(state.locale);
 
 export const MAX_BODY_BYTES = 100 * 1024;
 

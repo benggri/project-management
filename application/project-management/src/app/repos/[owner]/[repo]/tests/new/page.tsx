@@ -7,6 +7,7 @@ import { loadRepoState } from "@/lib/write/context";
 import { loadTestForm } from "@/lib/write/tests";
 import { withVcs } from "@/lib/with-vcs";
 import { createTestAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function NewTestContent({
   params,
@@ -18,7 +19,7 @@ async function NewTestContent({
   const [{ owner, repo }, { requirement }] = await Promise.all([params, searchParams]);
   const start = typeof requirement === "string" ? requirement : null;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadTestForm(vcs, state, start) : null;
   });
   return (

@@ -7,6 +7,7 @@ const redirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
 });
 
+vi.mock("@/i18n/server", () => ({ getLocale: async () => "ko" }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => redirect(u) }));
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn(vcs) }));
 vi.mock("@/lib/write/context", () => ({ loadRepoState: async () => ({ repo: "state" }) }));

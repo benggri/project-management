@@ -7,6 +7,7 @@ import {
   discardBranch,
   branchLink,
   branchName,
+  contentT,
   kindOfPath,
   openChangeRequestDocs,
   permissionContext,
@@ -15,6 +16,7 @@ import {
   validateTitleBody,
   type RepoState,
 } from "./context";
+import { proxyAuthorLine } from "@/lib/pm/markers";
 import {
   PARTIAL_MESSAGE,
   LOCKED_MESSAGE,
@@ -22,7 +24,6 @@ import {
   coAuthorTrailer,
   forbidden,
   invalid,
-  serviceAuthorLine,
   toWriteError,
   type ResultLink,
   type WriteDeps,
@@ -116,7 +117,7 @@ export async function editDocument(
     const id = doc.id ?? kind;
 
     if (existingId) {
-      await vcs.commitFiles(ref, branch, { message: trailer(`docs: ${id} 수정`), files });
+      await vcs.commitFiles(ref, branch, { message: trailer(contentT(state).t("content.docEditCommit", { id })), files });
       return { ok: true, message: `${id} 문서를 저장했습니다`, links, redirectTo: reviewPath(ref, existingId) };
     }
 
@@ -128,13 +129,13 @@ export async function editDocument(
     await vcs.createBranch(ref, branch, head);
     newBranch = branch;
     links = [branchLink(ref, branch)];
-    await vcs.commitFiles(ref, branch, { message: trailer(`docs: ${id} 수정`), files });
+    await vcs.commitFiles(ref, branch, { message: trailer(contentT(state).t("content.docEditCommit", { id })), files });
     const issue = doc.fields["x-pm-issue"];
     const pr = await vcs.createChangeRequest(ref, {
       head: branch,
       base: repo.defaultBranch,
-      title: `[${id}] ${title} 수정`,
-      body: [typeof issue === "string" ? `Refs ${issue.replace(/\s+/g, " ").trim()}` : "", delegated ? serviceAuthorLine(viewer.login) : ""]
+      title: contentT(state).t("content.editPrTitle", { id, title }),
+      body: [typeof issue === "string" ? `Refs ${issue.replace(/\s+/g, " ").trim()}` : "", delegated ? proxyAuthorLine(state.locale, viewer.login) : ""]
         .filter(Boolean)
         .join("\n\n"),
       labels: [label],

@@ -62,6 +62,14 @@ describe("decide", () => {
     expect([...f.issues.values()][0].state).toBe("open");
   });
 
+  it("accept comments on the Issue in the writer's language", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    const state = { ...(await f.state())!, locale: "en" as const };
+    await decide(f.client, state, { changeRequestId: cr.id, expectedHeadSha: cr.headSha, verdict: "accept", comment: "good" });
+    expect([...f.issues.values()][0].comments).toEqual(["Accepted\n\ngood"]);
+  });
+
   it("reject merges rejected and closes conversation not-planned", async () => {
     const f = setup();
     const cr = await openReq(f);

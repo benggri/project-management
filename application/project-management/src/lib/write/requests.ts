@@ -1,9 +1,10 @@
+import { proxyAuthorLine } from "@/lib/pm/markers";
 import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, VcsServiceUnavailableError, createServiceVcsClient, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
-import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import { branchLink, branchName, contentT, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import {
   FAILED_MESSAGE,
   PARTIAL_MESSAGE,
@@ -11,7 +12,6 @@ import {
   coAuthorTrailer,
   forbidden,
   invalid,
-  serviceAuthorLine,
   toWriteError,
   type ResultLink,
   type WriteDeps,
@@ -50,7 +50,8 @@ export async function createRequest(
     }
   }
   const trailer = (message: string) => (delegated ? `${message}${coAuthorTrailer(viewer)}` : message);
-  const authorLine = delegated ? serviceAuthorLine(viewer.login) : null;
+  const t = contentT(state);
+  const authorLine = delegated ? proxyAuthorLine(state.locale, viewer.login) : null;
 
   const created: ResultLink[] = [];
   let id = "";
@@ -82,7 +83,7 @@ export async function createRequest(
         if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
         await vcs.createBranch(ref, branch, head);
         created.push(branchLink(ref, branch));
-        await vcs.commitFiles(ref, branch, { message: trailer(`docs: ${id} 요청 등록`), files: [{ path, content, baseBlobSha: null }] });
+        await vcs.commitFiles(ref, branch, { message: trailer(t.t("content.requestCommit", { id })), files: [{ path, content, baseBlobSha: null }] });
       } catch (e) {
         if (created.length > 0) {
           await discardBranch(vcs, ref, branch, repo.defaultBranch);
@@ -99,7 +100,8 @@ export async function createRequest(
   let issueCreated = false;
   try {
     const summary = input.body.slice(0, 200);
-    const issueBody = `${summary}\n\n문서: ${path}${requestedBy ? `\n요청자: ${requestedBy}` : ""}`;
+    const by = requestedBy ? `\n${t.t("content.issueRequestedBy", { name: requestedBy })}` : "";
+    const issueBody = `${summary}\n\n${t.t("content.issueDoc", { path })}${by}`;
     const withAuthor = (text: string) => (authorLine ? `${text}\n\n${authorLine}` : text);
     const issue = await vcs.createConversation(ref, { title: `[${id}] ${title}`, body: withAuthor(issueBody), labels: ["pm:request"] });
     issueCreated = true;
@@ -107,7 +109,7 @@ export async function createRequest(
     const file = await vcs.readFile(ref, branch, path);
     if (!file) throw new Error("커밋한 문서를 읽을 수 없습니다");
     await vcs.commitFiles(ref, branch, {
-      message: trailer(`docs: ${id} Issue 링크 추가`),
+      message: trailer(t.t("content.issueLinkCommit", { id })),
       files: [{ path, content: setFields(content, { "x-pm-issue": issue.url }), baseBlobSha: file.blobSha }],
     });
     const pr = await vcs.createChangeRequest(ref, {

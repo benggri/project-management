@@ -7,6 +7,7 @@ import { loadBugForm } from "@/lib/write/bugs";
 import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { createBugAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function NewBugContent({
   params,
@@ -18,7 +19,7 @@ async function NewBugContent({
   const [{ owner, repo }, { test }] = await Promise.all([params, searchParams]);
   const testPath = typeof test === "string" ? test : null;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadBugForm(vcs, state, testPath) : null;
   });
   return (

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getLocale } from "@/i18n/server";
 import { creatableOwnersForMode, createRepositoryWithSkeleton } from "@/lib/write/repos";
 import { invalid, REPO_OWNER_NOT_FOUND_MESSAGE, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
@@ -11,6 +12,7 @@ export async function createRepositoryAction(_prev: WriteResult | null, form: Fo
     const v = form.get(key);
     return typeof v === "string" ? v : "";
   };
+  const locale = await getLocale();
   const result = await withVcs(async (vcs) => {
     const installations = await vcs.listInstallations();
     const { owners } = creatableOwnersForMode(await vcs.listCreatableOwners(), installations);
@@ -24,7 +26,7 @@ export async function createRepositoryAction(_prev: WriteResult | null, form: Fo
         description: text("description"),
         private: text("visibility") !== "public",
       },
-      { installations },
+      { installations, locale },
     );
   });
   if (wroteSomething(result)) revalidateRepoLayout();

@@ -90,9 +90,6 @@ const PENDING: string[] = [
   "src/components/write/split-form.tsx",
   "src/components/write/test-form.tsx",
   "src/components/write/write-result.tsx",
-  "src/lib/pm/review.ts",
-  "src/lib/pm/skeleton.ts",
-  "src/lib/pm/test-run.ts",
   "src/lib/vcs/github/change-requests.ts",
   "src/lib/write/assignment.ts",
   "src/lib/write/board.ts",
@@ -111,7 +108,6 @@ const PENDING: string[] = [
   "src/lib/write/repos.ts",
   "src/lib/write/requests.ts",
   "src/lib/write/result.ts",
-  "src/lib/write/skeleton.ts",
   "src/lib/write/split.ts",
   "src/lib/write/tests.ts",
 ];

@@ -80,6 +80,14 @@ describe("saveBoard", () => {
     );
   });
 
+  it("saveBoard writes the commit message in the writer's language", async () => {
+    const f = setup();
+    const state = { ...(await f.state())!, locale: "en" as const };
+    await saveBoard(f.client, state, [move(T1, "in-progress", "review")], label);
+    const message = (f.calls.find((c) => c.method === "commitFiles")!.args[2] as { message: string }).message;
+    expect(message).toBe("pm: Change status/assignee for 1 item\n\n- TASK-001: in-progress → review");
+  });
+
   it("saveBoard returns stale and commits nothing", async () => {
     const f = setup();
     const state = (await f.state())!;

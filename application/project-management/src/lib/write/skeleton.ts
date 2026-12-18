@@ -1,7 +1,7 @@
 import { can } from "@/lib/pm/permissions";
 import { NO_FIRST_COMMIT_REASON, SKELETON_PATHS, skeletonFiles } from "@/lib/pm/skeleton";
 import { VcsAuthError, VcsChangeRequestPartialError, type VcsClient } from "@/lib/vcs";
-import { branchLink, branchName, discardBranch, permissionContext, type RepoState } from "./context";
+import { branchLink, branchName, contentT, discardBranch, permissionContext, type RepoState } from "./context";
 import {
   MEMBERS_BROKEN_MESSAGE,
   SKELETON_COMPLETE_MESSAGE,
@@ -43,6 +43,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
       status: state.skeleton,
       viewer: viewer.login,
       title: repo.name,
+      locale: state.locale,
     });
     if (files.length === 0) return invalid(SKELETON_COMPLETE_MESSAGE);
 
@@ -51,7 +52,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
     await vcs.createBranch(ref, branch, head);
     created.push(branchLink(ref, branch));
     await vcs.commitFiles(ref, branch, {
-      message: "docs: 골격 초기화",
+      message: contentT(state).t("content.skeletonCommit"),
       files: files.map((f) => ({
         path: f.path,
         content: f.content,
@@ -62,7 +63,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
       const pr = await vcs.createChangeRequest(ref, {
         head: branch,
         base: repo.defaultBranch,
-        title: "docs/ 골격 초기화",
+        title: contentT(state).t("content.skeletonTitle"),
         body: files.map((f) => `- ${f.path}`).join("\n"),
         labels: ["pm:init"],
       });

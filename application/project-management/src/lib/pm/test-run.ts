@@ -1,31 +1,31 @@
-import { msg, type Msg } from "@/i18n/types";
+import { msg, type Locale, type Msg } from "@/i18n/types";
+import { HEADING_RE, RUN_HISTORY, headerLocale, splitCells } from "@/lib/pm/markers";
 import { kstIso } from "@/lib/pm/okf-write";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
 import { STATUSES } from "@/lib/pm/okf";
 
-export const RUN_HEADING = "## 실행 이력";
 export const MAX_MEMO = 500;
 export const RUN_TABLE_PROBLEM: Msg = msg("pm.testRun.tableProblem");
 
-const HEADER = ["일시", "실행자", "결과", "메모"];
-const HEADING_RE = /^##[ \t]+실행 이력[ \t]*$/;
 const SEPARATOR_RE = /^\|[ \t:|-]*-[ \t:|-]*$/;
 
-export const emptyRunTable = (): string => `${RUN_HEADING}\n\n| 일시 | 실행자 | 결과 | 메모 |\n|---|---|---|---|\n`;
+export const emptyRunTable = (locale: Locale = "ko"): string =>
+  `${RUN_HISTORY[locale].heading}\n\n${RUN_HISTORY[locale].header}\n|---|---|---|---|\n`;
 
-export function formatRunRow(r: { at: Date; login: string; passed: boolean; memo: string }): string | { error: Msg } {
+export function formatRunRow(r: {
+  at: Date;
+  login: string;
+  passed: boolean;
+  memo: string;
+  locale?: Locale;
+}): string | { error: Msg } {
   const memo = r.memo.trim().replace(/\r\n|\n|\r/g, " ");
   if ([...memo].length > MAX_MEMO) return { error: msg("pm.testRun.memoTooLong", { max: MAX_MEMO }) };
   const at = kstIso(r.at).slice(0, 16).replace("T", " ");
   const cell = memo.replace(/[\\|]/g, "\\$&");
-  return `| ${at} | ${r.login} | ${r.passed ? "통과" : "실패"} | ${cell}${cell ? " " : ""}|`;
+  const words = RUN_HISTORY[r.locale ?? "ko"];
+  return `| ${at} | ${r.login} | ${r.passed ? words.pass : words.fail} | ${cell}${cell ? " " : ""}|`;
 }
-
-const cells = (line: string): string[] => {
-  const t = line.trim();
-  const inner = t.slice(1, t.endsWith("|") && !t.endsWith("\\|") ? -1 : undefined);
-  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
-};
 
 type Located = { lines: string[]; last: number; sep: number } | "none" | "broken";
 
@@ -38,18 +38,19 @@ function locate(body: string): Located {
   while (i < lines.length && bare(i).trim() === "") i++;
   if (i >= lines.length || !bare(i).startsWith("|")) return "broken";
   if (i + 1 >= lines.length || !SEPARATOR_RE.test(bare(i + 1).trim())) return "broken";
-  if (cells(bare(i)).join("|") !== HEADER.join("|")) return "broken";
+  if (headerLocale(splitCells(bare(i))) === null) return "broken";
   let last = i + 1;
   while (last + 1 < lines.length && bare(last + 1).startsWith("|")) last++;
   return { lines, last, sep: i + 1 };
 }
 
-export function appendRunRow(body: string, row: string): string | { error: Msg } {
+// locale은 실행 이력이 아직 없을 때 새로 쓰는 표의 언어다.
+export function appendRunRow(body: string, row: string, locale: Locale = "ko"): string | { error: Msg } {
   const loc = locate(body);
   if (loc === "broken") return { error: RUN_TABLE_PROBLEM };
   if (loc === "none") {
     const eol = body.includes("\r\n") ? "\r\n" : "\n";
-    const section = (emptyRunTable() + row + "\n").replace(/\n/g, eol);
+    const section = (emptyRunTable(locale) + row + "\n").replace(/\n/g, eol);
     const head = body.replace(/\s+$/, "");
     return head ? head + eol + eol + section : section;
   }
@@ -65,7 +66,7 @@ export function lastRunMemo(body: string): string | null {
   const loc = locate(body);
   if (loc === "none" || loc === "broken" || loc.last === loc.sep) return null;
   const line = loc.lines[loc.last].replace(/\r?\n$/, "");
-  const c = cells(line);
+  const c = splitCells(line);
   if (c.length !== 4) return null;
   return c[3].replace(/\\([\\|])/g, "$1");
 }

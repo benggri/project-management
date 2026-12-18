@@ -8,7 +8,7 @@ import { kstIso, createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { isValidDate, isValidRepoName, isValidTagName, releasePath } from "@/lib/pm/release";
 import type { VcsClient } from "@/lib/vcs";
-import { permissionContext, validateTitleBody, type RepoState } from "./context";
+import { contentT, permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, viaSuffix } from "./direct";
 import { forbidden, invalid, type WriteResult } from "./result";
 
@@ -96,7 +96,7 @@ export async function createRelease(
     `# ${title}${body ? `\n\n${body}` : ""}`,
   );
   const id = `RELEASE-${date}`;
-  const message = `pm: ${id} 작성`;
+  const message = contentT(state).t("content.createDoc", { id });
   const result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
   if (result.ok) {
     return {

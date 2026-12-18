@@ -11,11 +11,12 @@ import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { loadMembersEditor } from "@/lib/write/members";
 import { withVcs } from "@/lib/with-vcs";
 import { editMembersAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function MembersEditContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   const loaded = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return null;
     const decision = can("members.edit", permissionContext(state));
     return { decision, data: decision.allowed ? await loadMembersEditor(vcs, state) : null };

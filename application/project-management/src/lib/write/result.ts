@@ -75,7 +75,6 @@ export const SERVICE_TOKEN_MESSAGE =
 export const APP_PERMISSION_MESSAGE =
   "GitHub App 권한이 부족합니다. 관리자에게 App 권한 설정을 확인해 달라고 요청하세요";
 export const SERVICE_NOTICE = "저장소 쓰기 권한이 없어 GitHub App이 대신 PR을 만듭니다. 작성자로 회원님이 기록됩니다.";
-export const serviceAuthorLine = (login: string) => `작성자: @${login} (GitHub App 대리 작성)`;
 export const coAuthorTrailer = (user: VcsUser) => `\n\nCo-authored-by: ${user.login} <${user.commitEmail}>`;
 
 // Task 6: WriteResult.message가 Msg가 되면 이 ko 번역(lib/pm의 Msg를 받는 자리)을 없앤다.

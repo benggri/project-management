@@ -7,6 +7,7 @@ import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { forbidden, invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 export async function createRequestAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const text = (key: string) => {
@@ -17,7 +18,7 @@ export async function createRequestAction(_prev: WriteResult | null, form: FormD
   const repo = text("repo");
   const proxy = form.get("proxy") !== null;
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     const decision = can("request.create", permissionContext(state));
     if (!decision.allowed) return forbidden(decision.reason);

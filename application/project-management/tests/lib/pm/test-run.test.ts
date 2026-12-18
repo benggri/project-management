@@ -57,6 +57,29 @@ describe("appendRunRow", () => {
   });
 });
 
+describe("run table language", () => {
+  const koBody = `# T\n\n${emptyRunTable("ko")}${row}\n`;
+
+  it("english writer appends to korean run table in korean", () => {
+    const enRow = formatRunRow({ at, login: "frank", passed: true, memo: "", locale: "ko" });
+    expect(enRow).toBe(row);
+    expect(appendRunRow(koBody, enRow as string, "en")).toBe(`${koBody}${row}\n`);
+  });
+
+  it("english writer starts an english run table", () => {
+    const enRow = formatRunRow({ at, login: "frank", passed: true, memo: "", locale: "en" }) as string;
+    expect(enRow).toBe("| 2026-12-18 11:00 | frank | Pass | |");
+    const out = appendRunRow("# T\n", enRow, "en") as string;
+    expect(out).toBe(`# T\n\n## Run history\n\n| Date | Run by | Result | Note |\n|---|---|---|---|\n${enRow}\n`);
+    expect(formatRunRow({ at, login: "f", passed: false, memo: "", locale: "en" })).toContain("| Fail |");
+  });
+
+  it("appends to an english table whose header is english", () => {
+    const body = emptyRunTable("en");
+    expect(appendRunRow(body, "| a | b | Pass | |", "ko")).toBe(`${body}| a | b | Pass | |\n`);
+  });
+});
+
 describe("memo round-trip and empty body", () => {
   it("round-trips backslashes and pipes", () => {
     for (const memo of ["end\\", "a\\|b", "\\\\", "x|y"]) {

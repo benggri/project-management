@@ -6,6 +6,7 @@ import { invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 export async function initSkeletonAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const text = (key: string) => {
@@ -15,7 +16,7 @@ export async function initSkeletonAction(_prev: WriteResult | null, form: FormDa
   const owner = text("owner");
   const repo = text("repo");
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return initSkeleton(vcs, state);
   });

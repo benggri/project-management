@@ -4,7 +4,7 @@ import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
-import { branchLink, branchName, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import { branchLink, branchName, contentT, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, koText, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
@@ -85,7 +85,7 @@ export async function splitRequirement(
           if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
           await vcs.createBranch(ref, branch, head);
           created.push(branchLink(ref, branch));
-          await vcs.commitFiles(ref, branch, { message: `docs: ${id} 분리 등록`, files: [{ path, content, baseBlobSha: null }] });
+          await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.splitCommit", { id }), files: [{ path, content, baseBlobSha: null }] });
         } catch (e) {
           if (created.length > 0) {
             await discardBranch(vcs, ref, branch, repo.defaultBranch);
@@ -100,7 +100,7 @@ export async function splitRequirement(
           head: branch,
           base: repo.defaultBranch,
           title: `[${id}] ${item.title}`,
-          body: `원본 요구사항: ${reqId}${issue ? `\n${issue}` : ""}`,
+          body: `${contentT(state).t("content.splitSource", { id: reqId })}${issue ? `\n${issue}` : ""}`,
           labels: ["pm:requirement"],
         });
         results.push({

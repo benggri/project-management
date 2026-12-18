@@ -20,6 +20,13 @@ describe("createRepositoryWithSkeleton", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
+  it("commits the skeleton in the writer's language", async () => {
+    const f = createFakeVcs();
+    await createRepositoryWithSkeleton(f.client, { ...input, owner }, { locale: "en" });
+    expect(f.createdRepos[0].files.get("docs/members.md")).toContain("# Members");
+    expect((f.callsOf("commitFiles")[0].args[2] as { message: string }).message).toBe("docs: Initialize skeleton");
+  });
+
   it("retries branch head", async () => {
     const f = createFakeVcs({ headAppearsAfter: 2 });
     const sleep = vi.fn(async () => {});

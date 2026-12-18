@@ -27,6 +27,7 @@ import {
 import { MULTI_DOC_MESSAGE, SERVICE_NOTICE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 const NO_DOC_MESSAGE = "문서가 없는 변경 요청은 앱에서 결정할 수 없습니다";
 const text = (v: unknown) => (typeof v === "string" ? v : null);
@@ -35,7 +36,7 @@ const FINAL_STATUS: Record<string, string> = { accepted: "수락", rejected: "�
 async function ReviewContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
   const { owner, repo, id } = await params;
   const data = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return null;
     const cr = await vcs.getChangeRequest(state.ref, id);
     if (!cr) return null;

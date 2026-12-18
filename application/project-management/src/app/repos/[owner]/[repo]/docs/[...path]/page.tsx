@@ -22,6 +22,7 @@ import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, openChangeRequestDocs, permissionContext, reviewPath } from "@/lib/write/context";
 import { LIFECYCLE_SEGMENT, LifecycleContent } from "./lifecycle-content";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
+import { getLocale } from "@/i18n/server";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
   const { owner, repo, path: segments } = await params;
@@ -30,7 +31,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
   }
   const path = pathFromSegments(segments);
   if (!path) notFound();
-  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
+  const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   if (!state) notFound();
   const detail = buildDocDetail(buildGraph(state.docs), path);
   if (!detail) notFound();

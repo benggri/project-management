@@ -1,4 +1,5 @@
-import { msg, type Msg } from "@/i18n/types";
+import { createTranslator } from "@/i18n/translate";
+import { msg, type Locale, type Msg } from "@/i18n/types";
 import { parseMembers } from "@/lib/pm/members";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { createDocument } from "@/lib/pm/okf-write";
@@ -47,6 +48,7 @@ export function skeletonFiles(input: {
   viewer: string;
   title: string;
   description?: string;
+  locale?: Locale;
 }): SkeletonFile[] {
   const { existingPaths, status, viewer, title, description } = input;
   const files: SkeletonFile[] = [];
@@ -72,7 +74,7 @@ export function skeletonFiles(input: {
           ["type", "members"],
           ["x-pm-members", [{ login: viewer, roles: ["owner"] }]],
         ],
-        "# 멤버",
+        `# ${createTranslator(input.locale ?? "ko").t("content.membersHeading")}`,
       ),
     });
   }

@@ -9,7 +9,7 @@ import type { ParsedDoc } from "@/lib/pm/okf";
 import { can, type Decision } from "@/lib/pm/permissions";
 import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, layerProblem, loadCandidatePool } from "./assignment";
-import { permissionContext, type RepoState } from "./context";
+import { contentT, permissionContext, type RepoState } from "./context";
 import { commitOrPropose, lockReason, viaSuffix, withNumberRetry } from "./direct";
 import { INVALID_REQUEST_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
@@ -59,7 +59,8 @@ function summarize(state: RepoState, input: BreakdownInput, docs: PlannedDoc[]):
   const storyId = find("story") ?? idAt(storyExisting);
   const scope = [epicId, storyId].filter(Boolean).join(" ▸ ");
   const count = docs.filter((d) => d.type === "task" || d.type === "ops-task").length;
-  const what = count > 0 ? `작업 ${count}건 추가` : `문서 ${docs.length}건 추가`;
+  const t = contentT(state);
+  const what = count > 0 ? t.t("content.breakdownTasks", { count }) : t.t("content.breakdownDocs", { count: docs.length });
   return `pm: ${scope ? `${scope} ` : ""}${what}`;
 }
 

@@ -6,6 +6,7 @@ import { loadRepoState } from "@/lib/write/context";
 import { invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 const FORMAT_ERROR = "요청 형식이 올바르지 않습니다";
 
@@ -46,7 +47,7 @@ export async function breakdownAction(_prev: WriteResult | null, form: FormData)
   };
 
   return withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, text("owner"), text("repo"));
+    const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     const start = await loadBreakdown(vcs, state, text("startId"));
     if (!start) return invalid("원본 요구사항을 찾을 수 없습니다");

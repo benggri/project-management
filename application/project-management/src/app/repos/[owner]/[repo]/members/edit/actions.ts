@@ -7,6 +7,7 @@ import { editMembers } from "@/lib/write/members";
 import { INVALID_REQUEST_MESSAGE, invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
+import { getLocale } from "@/i18n/server";
 
 const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
@@ -46,7 +47,7 @@ export async function editMembersAction(_prev: WriteResult | null, form: FormDat
   const edits = parseEdits(text("edits"));
   if (!edits) return invalid(INVALID_REQUEST_MESSAGE);
   const result = await withVcs(async (vcs) => {
-    const state = await loadRepoState(vcs, owner, repo);
+    const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return invalid("저장소를 찾을 수 없습니다");
     return editMembers(vcs, state, { baseBlobSha: text("baseBlobSha"), edits });
   });

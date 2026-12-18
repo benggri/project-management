@@ -51,6 +51,12 @@ describe("skeletonFiles", () => {
     expect(parseMembers(members!).entries).toEqual([{ login: "alice", roles: ["owner"], layers: [] }]);
     expect(files.slice(2).every((f) => f.content === "")).toBe(true);
   });
+  it("writes the members heading in the writer's language", () => {
+    const heading = (locale?: "ko" | "en") =>
+      skeletonFiles({ existingPaths: [], status: EMPTY, viewer: "a", title: "T", locale })[1].content;
+    expect(heading()).toContain("# 멤버");
+    expect(heading("en")).toContain("# Members");
+  });
   it("includes description when given", () => {
     const files = skeletonFiles({ existingPaths: [], status: EMPTY, viewer: "a", title: "T", description: "설명" });
     expect(files[0].content).toContain("description: 설명");

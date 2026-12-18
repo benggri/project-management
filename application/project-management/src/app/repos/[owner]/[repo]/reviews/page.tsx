@@ -5,10 +5,11 @@ import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { buildReviewRows } from "@/lib/write/review-rows";
 import { notFound } from "next/navigation";
+import { getLocale } from "@/i18n/server";
 
 async function ReviewsContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const state = await withVcs((vcs) => loadRepoState(vcs, owner, repo));
+  const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   if (!state) notFound();
   const rows = buildReviewRows(state);
   return <ReviewList owner={owner} repo={repo} rows={rows} />;
