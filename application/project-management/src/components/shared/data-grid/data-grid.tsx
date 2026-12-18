@@ -95,7 +95,11 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
       ref={setNodeRef}
       style={style}
       aria-sort={sortable ? (!sorted ? "none" : sorted === "asc" ? "ascending" : "descending") : undefined}
-      className={cn("sticky top-0 bg-background", isDragging ? "z-20 opacity-80" : "z-10")}
+      className={cn(
+        "group/head sticky top-0 h-9 bg-background text-xs font-medium text-muted-foreground",
+        pinned && "left-0",
+        isDragging ? "z-20 opacity-80" : pinned ? "z-20" : "z-10",
+      )}
     >
       <div className="flex items-center gap-1">
         {!pinned && (
@@ -105,7 +109,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
             {...attributes}
             {...listeners}
             aria-label={`열 이동: ${label}`}
-            className="cursor-grab touch-none rounded text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="cursor-grab touch-none rounded text-muted-foreground opacity-0 outline-none group-hover/head:opacity-100 group-focus-within/head:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <GripVertical className="size-3.5" aria-hidden />
           </button>
@@ -203,7 +207,7 @@ export function DataGrid<T extends RowData>({
       <div className="flex items-center justify-end gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-label={`${label} 열 순서 초기화`}
           onClick={() => {
@@ -255,8 +259,8 @@ export function DataGrid<T extends RowData>({
                 const row = rows[item.index];
                 return (
                   <TableRow key={row.id} aria-rowindex={item.index + 2} style={{ height: rowHeight }}>
-                    {row.getAllCells().map((cell) => (
-                      <TableCell key={cell.id} className="overflow-hidden">
+                    {row.getAllCells().map((cell, ci) => (
+                      <TableCell key={cell.id} className={cn("overflow-hidden py-2.5", ci === 0 && "sticky left-0 z-[1] bg-card")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}

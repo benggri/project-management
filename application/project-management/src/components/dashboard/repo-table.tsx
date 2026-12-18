@@ -69,7 +69,7 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
           <TableBody>
             {shown.map((r) => (
               <TableRow key={r.fullName}>
-                <TableCell>
+                <TableCell className="py-2.5">
                   <Link
                     href={`/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}`}
                     className="font-semibold underline-offset-4 hover:underline"
@@ -77,13 +77,13 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
                     {r.fullName}
                   </Link>
                 </TableCell>
-                <TableCell>
+                <TableCell className="py-2.5">
                   <span className="inline-flex items-center gap-1.5">
                     {r.private ? <Lock className="size-4" aria-hidden /> : <Globe className="size-4" aria-hidden />}
                     {r.private ? "비공개" : "공개"}
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="py-2.5">
                   <Badge variant="secondary">{r.permission}</Badge>
                 </TableCell>
               </TableRow>

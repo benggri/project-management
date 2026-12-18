@@ -92,7 +92,7 @@ export function MembersPanel({
   const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} />;
   if (members === null) {
     return (
-      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
+      <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-24 flex-col gap-3">
         {header}
         <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
       </section>
@@ -110,7 +110,7 @@ export function MembersPanel({
       .map(([l, n]) => `${l} ${n}`),
   ];
   return (
-    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-14 flex-col gap-3">
+    <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-24 flex-col gap-3">
       {header}
       <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p>
       <div className="overflow-x-auto">
@@ -129,7 +129,7 @@ export function MembersPanel({
               const s = MEMBER_LABEL[m.state];
               return (
                 <TableRow key={m.login}>
-                  <TableCell>
+                  <TableCell className="py-2.5">
                     <span className="flex items-center gap-2">
                       <Avatar size="sm">
                         {m.avatarUrl ? <AvatarImage src={m.avatarUrl} alt="" /> : null}
@@ -138,7 +138,7 @@ export function MembersPanel({
                       {m.login}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="py-2.5">
                     {m.roles.length ? (
                       <span className="flex flex-wrap gap-1">
                         {m.roles.map((r) => (
@@ -151,9 +151,9 @@ export function MembersPanel({
                       "-"
                     )}
                   </TableCell>
-                  <TableCell>{m.layers.length ? m.layers.join(", ") : "-"}</TableCell>
-                  <TableCell>{m.permission}</TableCell>
-                  <TableCell>
+                  <TableCell className="py-2.5">{m.layers.length ? m.layers.join(", ") : "-"}</TableCell>
+                  <TableCell className="py-2.5">{m.permission}</TableCell>
+                  <TableCell className="py-2.5">
                     <StatusBadge tone={s.tone} icon={s.icon}>
                       {s.label}
                     </StatusBadge>
