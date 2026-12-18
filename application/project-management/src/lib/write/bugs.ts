@@ -8,6 +8,7 @@ import { createDocument } from "@/lib/pm/okf-write";
 import { can, type Decision } from "@/lib/pm/permissions";
 import { lastRunMemo } from "@/lib/pm/test-run";
 import type { VcsClient } from "@/lib/vcs";
+import { assigneeProblem, layerProblem } from "./assignment";
 import { loadCandidatePool } from "./breakdown";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose } from "./direct";
@@ -94,13 +95,8 @@ export async function createBug(
   if (input.test !== null && state.docs.find((doc) => doc.path === input.test)?.type !== "test") {
     return invalid(INVALID_REQUEST_MESSAGE);
   }
-  if (input.layer !== null && !(LAYERS as readonly string[]).includes(input.layer)) return invalid("레이어를 확인하세요");
-  if (input.assignee !== null) {
-    const { entries, collaborators } = await loadCandidatePool(vcs, state);
-    if (!assigneeCandidates(entries, collaborators, "bug", input.layer).includes(input.assignee)) {
-      return invalid("담당자를 후보에서 고르세요");
-    }
-  }
+  const bad = layerProblem(input.layer) ?? (await assigneeProblem(vcs, state, "bug", input.layer, input.assignee));
+  if (bad) return invalid(bad);
 
   const content = createDocument(
     [

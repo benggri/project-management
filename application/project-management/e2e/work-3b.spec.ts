@@ -171,13 +171,14 @@ test("qa files bug from failed test", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 TEST: TEST-001/);
   await shot(page, "63-bug-new");
   await page.getByLabel("제목").fill("토큰 갱신 실패");
+  await expect(page.getByLabel("레이어").getByRole("option", { name: "레이어 없음" })).toHaveCount(1);
   await page.getByLabel("레이어").selectOption({ label: "BE" });
   await page.getByLabel("담당자").selectOption("dave");
   await page.getByRole("button", { name: "만들기" }).click();
   await expect(page.getByText("BUG-002을(를) 만들었습니다")).toBeVisible();
   await shot(page, "64-bug-created");
   await page.getByRole("link", { name: "BUG-002", exact: true }).click();
-  await expect(page).toHaveURL(/\/story\/STORY-001-kakao\/bug\/BUG-002(-|\.md)/);
+  await expect(page).toHaveURL(/\/story\/STORY-001-kakao\/bug\/BUG-002\.md$/);
   await expect(frontMatter(page, "x-pm-tests")).toContainText("TEST-001");
   await expect(frontMatter(page, "x-pm-status")).toContainText("open");
 });

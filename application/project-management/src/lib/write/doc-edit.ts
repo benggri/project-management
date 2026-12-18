@@ -8,6 +8,7 @@ import { releaseStatusDecision } from "@/lib/pm/release";
 import { testStatusDecision } from "@/lib/pm/test-run";
 import { canTransition, type BoardType } from "@/lib/pm/transitions";
 import { VcsAuthError, atLeast, type VcsClient } from "@/lib/vcs";
+import { assigneeProblem, layerProblem } from "./assignment";
 import { loadCandidatePool } from "./breakdown";
 import { permissionContext, validateTitleBody, type RepoState } from "./context";
 import { commitOrPropose, lockReason, readForWrite } from "./direct";
@@ -198,15 +199,12 @@ export async function updateAssignment(
   const layer = LAYER_TYPES.includes(doc.type) ? input.layer : { from: input.layer.from, to: input.layer.from };
   const assigneeChanged = assignee.to !== assignee.from;
   const layerChanged = layer.to !== layer.from;
-  if (layerChanged && layer.to !== null && !(LAYERS as readonly string[]).includes(layer.to)) {
-    return invalid("레이어를 확인하세요");
-  }
+  const badLayer = layerChanged ? layerProblem(layer.to) : null;
+  if (badLayer) return invalid(badLayer);
   if (!assigneeChanged && !layerChanged) return invalid("바뀐 내용이 없습니다");
-  if (assignee.to !== null && (assigneeChanged || layerChanged)) {
-    const { entries, collaborators } = await loadCandidatePool(vcs, state);
-    if (!assigneeCandidates(entries, collaborators, doc.type as BoardType, layer.to).includes(assignee.to)) {
-      return invalid("담당자를 후보에서 고르세요");
-    }
+  if (assigneeChanged || layerChanged) {
+    const badAssignee = await assigneeProblem(vcs, state, doc.type as BoardType, layer.to, assignee.to);
+    if (badAssignee) return invalid(badAssignee);
   }
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);

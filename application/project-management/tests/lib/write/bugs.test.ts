@@ -91,6 +91,12 @@ describe("createBug", () => {
     expect((commits[0].args[2] as { message: string }).message).toBe("pm: BUG-002 등록");
   });
 
+  it("uses a bare id path when the title has no ASCII letters", async () => {
+    const f = setup();
+    await createBug(f.client, (await f.state())!, { ...input, title: "토큰 갱신 실패" });
+    expect(f.file("main", `${STORY_1_DIR}/bug/BUG-002.md`)).toContain("title: 토큰 갱신 실패");
+  });
+
   it("omits empty optional keys and works without a test", async () => {
     const f = setup();
     await createBug(f.client, (await f.state())!, { ...input, layer: null, assignee: null, body: "", test: null });

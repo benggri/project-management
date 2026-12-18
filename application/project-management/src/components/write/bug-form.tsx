@@ -73,7 +73,7 @@ export function BugForm({
               if (assignee && !(data.candidates[e.target.value] ?? data.candidates[""] ?? []).includes(assignee)) setAssignee("");
             }}
           >
-            <option value="">선택 안 함</option>
+            <option value="">레이어 없음</option>
             {LAYER_OPTIONS.map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
