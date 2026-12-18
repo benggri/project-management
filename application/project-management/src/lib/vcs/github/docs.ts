@@ -1,5 +1,6 @@
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
 import {
+  MAX_CR_FILES,
   PM_LABELS,
   type ChangeRequest,
   type DocsSnapshot,
@@ -25,7 +26,6 @@ function remember(key: string, snapshot: DocsSnapshot) {
 }
 
 const EMPTY: DocsSnapshot = { commitSha: null, docs: [], truncated: false, changeRequests: [] };
-const MAX_CR_FILES = 20;
 
 interface BlobRef {
   sha: string;

@@ -219,6 +219,9 @@ async function handleWriteRepo(
     }
     const body = await readJson();
     if (!r.commits.has(body.sha ?? "")) return json(res, 422, { message: "Object does not exist" });
+    if (r.protectDefault && name === "main") {
+      return json(res, 422, { message: `Protected branch update failed for refs/heads/${name}.` });
+    }
     r.branches.set(name, body.sha as string);
     return json(res, 200, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
   }
@@ -433,6 +436,36 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const target = stateRepo(body.repo ?? "");
     if (!target) return json(res, 400, { message: "unknown repo" });
     target.protectMerge = true;
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/protect-branch") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { repo?: string };
+    const target = stateRepo(body.repo ?? "");
+    if (!target) return json(res, 400, { message: "unknown repo" });
+    target.protectDefault = true;
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/__mock/set-field") {
+    const body = JSON.parse((await readBody(req)) || "{}") as {
+      repo?: string;
+      path?: string;
+      field?: string;
+      value?: string | null;
+    };
+    const target = stateRepo(body.repo ?? "");
+    const head = target?.branches.get("main");
+    const file = target && head && body.path ? target.readFile(head, body.path) : null;
+    if (!target || !file || !body.path || !body.field || body.value === undefined) {
+      return json(res, 400, { message: "invalid set-field" });
+    }
+    const lines = file.content.split("\n");
+    const end = lines.indexOf("---", 1);
+    const prefix = `${body.field}:`;
+    const at = lines.slice(0, end).findIndex((l, i) => i > 0 && l.startsWith(prefix));
+    const next = body.value === null ? [] : [`${prefix} ${body.value}`];
+    if (at >= 0) lines.splice(at, 1, ...next);
+    else lines.splice(end, 0, ...next);
+    target.commitChanges("main", `set ${body.field}`, { [body.path]: lines.join("\n") });
     return json(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/__mock/seed-change-request") {

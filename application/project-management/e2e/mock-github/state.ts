@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { buildWriteDocs, WRITE_COLLABORATORS, type WriteLogin } from "./fixtures.ts";
+import { buildWorkDocs, buildWriteDocs, WORK_COLLABORATORS, WRITE_COLLABORATORS, type WriteLogin } from "./fixtures.ts";
 
 export const WRITE_REPO = "acme/write";
 export const BLANK_REPO = "acme/blank";
+export const WORK_REPO = "acme/work";
 
 export interface Collaborator {
   login: string;
@@ -76,6 +77,7 @@ export class RepoState {
   isPrivate = true;
   description: string | null = null;
   protectMerge = false;
+  protectDefault = false;
   conflictNextCommit = false;
   conflictBranch: string | null = null;
 
@@ -294,10 +296,14 @@ export function createWriteState(): MockWriteState {
   const blank = new RepoState(BLANK_REPO);
   blank.seedMain({ "README.md": "# blank\n" });
   blank.collaborators = WRITE_COLLABORATORS.map((c) => ({ ...c }));
+  const work = new RepoState(WORK_REPO);
+  work.seedMain(buildWorkDocs());
+  work.collaborators = WORK_COLLABORATORS.map((c) => ({ ...c }));
   return {
     repos: new Map([
       [WRITE_REPO, write],
       [BLANK_REPO, blank],
+      [WORK_REPO, work],
     ]),
     viewer: "alice",
   };

@@ -1,6 +1,6 @@
 import { bodyHash } from "@/lib/pm/okf-write";
 import type { DocReview, ParsedDoc } from "@/lib/pm/okf";
-import type { ChangeRequest } from "@/lib/vcs/types";
+import { MAX_CR_FILES, type ChangeRequest } from "@/lib/vcs/types";
 
 export interface OpenChangeRequestParsed {
   changeRequest: ChangeRequest;
@@ -19,7 +19,7 @@ export function mergeOpenChangeRequests(
     if (filesTruncated) {
       warnings.push({
         path: `#${changeRequest.id}`,
-        message: `변경 요청 #${changeRequest.id}의 파일이 20개를 넘어 일부만 읽었습니다`,
+        message: `변경 요청 #${changeRequest.id}의 파일이 ${MAX_CR_FILES}개를 넘어 일부만 읽었습니다`,
       });
     }
     for (const doc of docs) {

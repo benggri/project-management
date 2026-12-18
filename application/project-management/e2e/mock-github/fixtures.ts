@@ -131,10 +131,10 @@ export function buildLargeDocs(): Record<string, string> {
 const bodyHash = (body: string) =>
   "sha256:" + createHash("sha256").update(body.replace(/\r\n/g, "\n").trim()).digest("hex");
 
-export const WRITE_LOGINS = ["alice", "bob", "carol", "dave", "erin"] as const;
+export const WRITE_LOGINS = ["alice", "bob", "carol", "dave", "erin", "frank"] as const;
 export type WriteLogin = (typeof WRITE_LOGINS)[number];
 
-export const WRITE_COLLABORATORS: { login: WriteLogin; permissions: Record<string, boolean> }[] = [
+export const WRITE_COLLABORATORS: { login: string; permissions: Record<string, boolean> }[] = [
   { login: "alice", permissions: { admin: true, maintain: true, push: true, triage: true, pull: true } },
   { login: "bob", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
   { login: "carol", permissions: { admin: false, maintain: false, push: true, triage: true, pull: true } },
@@ -196,6 +196,132 @@ export function buildWriteDocs(): Record<string, string> {
         `  body-hash: ${bodyHash("# 응답 시간\n\n로그인 응답은 1초 이내여야 한다.")}`,
       ],
       NFR_BODY,
+    ),
+  };
+}
+
+const perms = (admin: boolean, push: boolean) => ({ admin, maintain: admin, push, triage: push, pull: true });
+
+export const WORK_COLLABORATORS: { login: string; permissions: Record<string, boolean> }[] = [
+  { login: "alice", permissions: perms(true, true) },
+  { login: "bob", permissions: perms(false, true) },
+  { login: "carol", permissions: perms(false, true) },
+  { login: "dave", permissions: perms(false, true) },
+  { login: "frank", permissions: perms(false, true) },
+  { login: "erin", permissions: perms(false, false) },
+];
+
+const FR1 = "/requirements/functional/FR-001-kakao-login.md";
+const FR1_LINK = ["x-pm-requirements:", `  - ${FR1}`];
+const TEST1 = "/test/TEST-001-kakao-login.md";
+const STORY_DIR = "docs/development/epic/EPIC-001-auth/story/STORY-001-kakao";
+
+export function buildWorkDocs(): Record<string, string> {
+  const task = (status: string | null, layer: string, assignee: string | null, extra: string[] = []) =>
+    doc([
+      "type: task",
+      ...(status ? [`x-pm-status: ${status}`] : []),
+      `x-pm-layer: ${layer}`,
+      ...(assignee ? [`x-pm-assignee: ${assignee}`] : []),
+      ...FR1_LINK,
+      ...extra,
+    ]);
+  const frBody = "# 카카오 로그인\n\n카카오 계정으로 로그인한다.";
+  const nfrBody = "# 응답 시간\n\n로그인 응답은 2초 이내여야 한다.";
+  const review = (body: string) => [
+    "x-pm-review:",
+    "  result: approved",
+    "  by: bob",
+    "  at: 2026-12-17T10:00:00+09:00",
+    `  body-hash: ${bodyHash(body)}`,
+  ];
+  return {
+    "docs/index.md": doc(["type: index", "title: acme/work 문서"], "# acme/work 문서"),
+    "docs/members.md": doc(
+      [
+        "type: members",
+        "x-pm-members:",
+        "  - login: alice",
+        "    roles: [owner]",
+        "  - login: bob",
+        "    roles: [manager]",
+        "  - login: carol",
+        "    roles: [client]",
+        "  - login: dave",
+        "    roles: [developer]",
+        "    layers: [frontend, backend]",
+        "  - login: frank",
+        "    roles: [qa]",
+      ],
+      "# 멤버",
+    ),
+    "docs/requirements/REQ-001-social-login.md": doc(
+      ["type: requirement", "title: 소셜 로그인", "x-pm-status: accepted", "x-pm-author: carol"],
+      "# 소셜 로그인\n\n카카오로 로그인하고 싶습니다.",
+    ),
+    "docs/requirements/functional/FR-001-kakao-login.md": doc(
+      [
+        "type: functional-requirement",
+        "title: 카카오 로그인",
+        "x-pm-status: approved",
+        "x-pm-requirement: /requirements/REQ-001-social-login.md",
+        ...review(frBody),
+      ],
+      frBody,
+    ),
+    "docs/requirements/functional/FR-002-naver-login.md": doc(
+      [
+        "type: functional-requirement",
+        "title: 네이버 로그인",
+        "x-pm-status: in-review",
+        "x-pm-requirement: /requirements/REQ-001-social-login.md",
+      ],
+      "# 네이버 로그인\n\n네이버 계정으로 로그인한다.",
+    ),
+    "docs/requirements/non-functional/NFR-001-response-time.md": doc(
+      [
+        "type: non-functional-requirement",
+        "title: 응답 시간",
+        "x-pm-status: approved",
+        "x-pm-requirement: /requirements/REQ-001-social-login.md",
+        ...review(nfrBody),
+      ],
+      nfrBody,
+    ),
+    "docs/development/epic/EPIC-001-auth/epic.md": doc(["type: epic", "title: 인증", "x-pm-requirements:", `  - ${FR1}`], "# 인증"),
+    [`${STORY_DIR}/story.md`]: doc(["type: story", "title: 카카오 로그인", "x-pm-requirements:", `  - ${FR1}`], "# 카카오 로그인"),
+    [`${STORY_DIR}/task/TASK-001-login-button.md`]: task("todo", "frontend", "dave", [
+      "x-pm-tests:",
+      `  - ${TEST1}`,
+      "x-note: 디자인 확정",
+    ]),
+    [`${STORY_DIR}/task/TASK-002-oauth-api.md`]: task("in-progress", "backend", "dave"),
+    [`${STORY_DIR}/task/TASK-003-token-store.md`]: task("testing", "backend", "dave"),
+    [`${STORY_DIR}/task/TASK-004-logout.md`]: task("review", "frontend", null),
+    [`${STORY_DIR}/task/TASK-005-session.md`]: task("blocked", "backend", "dave"),
+    [`${STORY_DIR}/ops-task/OPS-001-kakao-app.md`]: doc(
+      ["type: ops-task", "x-pm-status: todo", "x-pm-assignee: bob", ...FR1_LINK],
+      "# 카카오 앱 등록",
+    ),
+    [`${STORY_DIR}/bug/BUG-001-redirect.md`]: doc(
+      ["type: bug", "x-pm-status: open", "x-pm-layer: backend", "x-pm-assignee: dave", "x-pm-tests:", `  - ${TEST1}`],
+      "# 리다이렉트 오류",
+    ),
+    "docs/test/TEST-001-kakao-login.md": doc(
+      ["type: test", "x-pm-status: ready", "x-pm-requirements:", `  - ${FR1}`],
+      "# 카카오 로그인 테스트\n\n## 실행 이력\n\n| 일시 | 결과 | 실행자 |\n| --- | --- | --- |\n| 2026-12-16 | pass | frank |",
+    ),
+    "docs/release/RELEASE-2026-12-01.md": doc(
+      [
+        "type: release",
+        "x-pm-status: planned",
+        "x-pm-tag: v1.0.0",
+        "x-pm-requirements:",
+        `  - ${FR1}`,
+        "x-pm-tasks:",
+        `  - ${STORY_DIR.replace("docs", "")}/task/TASK-003-token-store.md`,
+      ],
+      "# 1.0.0 릴리스",
     ),
   };
 }

@@ -29,6 +29,10 @@ export const PARTIAL_MESSAGE = (id: string) =>
   `${id} 등록이 일부만 완료되었습니다. 만들어진 항목은 아래 링크에서 확인하고 GitHub에서 이어서 처리하세요.`;
 export const FAILED_MESSAGE = (id: string) => `${id} 등록에 실패했습니다. 잠시 후 다시 시도하세요.`;
 export const MERGE_CONFLICT_MESSAGE = "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.";
+export const DIRECT_CONTINUED_MESSAGE = (id: string) => `브랜치 보호로 PR #${id}에 이어서 반영했습니다`;
+export const DIRECT_TOO_MANY_FILES = (id: string) =>
+  `PR #${id}의 변경 파일이 너무 많습니다. GitHub에서 병합한 뒤 다시 시도하세요`;
+export const LOCKED_MESSAGE = (id: string) => `다른 변경 요청(PR #${id})에서 수정 중인 문서입니다`;
 export const MULTI_DOC_MESSAGE = "문서 1개짜리 PR만 앱에서 승인할 수 있습니다";
 
 export const MEMBERS_BROKEN_MESSAGE =

@@ -31,6 +31,8 @@ export interface FakePr {
   author: string;
   labels: string[];
   fromFork?: boolean;
+  createdAt?: string;
+  filesTruncated?: boolean;
   reviews: ReviewEntry[];
 }
 interface Branch {
@@ -116,7 +118,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
     addedPaths: changedPaths(pr).filter((p) => !branches.get(pr.headBranch)?.origin.has(p)),
     fromFork: pr.fromFork ?? false,
     mergeable: true,
-    createdAt: "2026-12-17T00:00:00Z",
+    createdAt: pr.createdAt ?? `2026-12-17T00:00:${String(Number(pr.id) % 60).padStart(2, "0")}Z`,
     updatedAt: "2026-12-17T00:00:00Z",
   });
   const mustPr = (id: string) => {
@@ -177,7 +179,7 @@ export function createFakeVcs(opts: FakeOptions = {}) {
           .map((pr) => ({
             changeRequest: toCr(pr),
             docs: docsOf(branch(pr.headBranch), changedPaths(pr)),
-            filesTruncated: false,
+            filesTruncated: pr.filesTruncated ?? false,
           })),
       };
     },

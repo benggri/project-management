@@ -32,6 +32,9 @@ export interface RawDoc {
 
 export const PM_LABELS = ["pm:request", "pm:requirement", "pm:members", "pm:init", "pm:direct"] as const;
 
+// 열린 PR 파일을 읽는 한도(GraphQL 한 페이지 최대치)
+export const MAX_CR_FILES = 100;
+
 export interface OpenChangeRequestDocs {
   changeRequest: ChangeRequest;
   docs: RawDoc[];

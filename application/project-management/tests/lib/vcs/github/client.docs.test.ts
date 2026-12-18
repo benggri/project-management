@@ -313,10 +313,10 @@ describe("github client: readDocs", () => {
       expect(cr.changeRequest.fromFork).toBe(true);
     });
 
-    it("flags filesTruncated over 20", async () => {
+    it("flags filesTruncated over 100", async () => {
       const repo = { owner: "acme", name: "prs-trunc" };
       mockRepo(repo, [{ path: "docs/a.md", type: "blob" }], {
-        pulls: () => [pull("h1", [{ path: "docs/b.md" }], 21)],
+        pulls: () => [pull("h1", [{ path: "docs/b.md" }], 101)],
       });
       const snap = await createGithubClient("t-docs-pr-3").readDocs(repo, "feat/x");
       expect(snap.changeRequests[0].filesTruncated).toBe(true);

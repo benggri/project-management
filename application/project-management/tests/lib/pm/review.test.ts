@@ -40,7 +40,7 @@ describe("mergeOpenChangeRequests", () => {
     expect(docs).toHaveLength(1);
     expect(docs[0].review?.changeRequestId).toBe("1");
     expect(warnings.map((w) => w.message)).toEqual([
-      "변경 요청 #1의 파일이 20개를 넘어 일부만 읽었습니다",
+      "변경 요청 #1의 파일이 100개를 넘어 일부만 읽었습니다",
       "여러 변경 요청이 같은 문서를 수정 중: #1, #2",
     ]);
   });
