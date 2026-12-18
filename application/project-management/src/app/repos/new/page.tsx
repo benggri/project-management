@@ -22,7 +22,7 @@ async function NewRepoContent() {
 export default function NewRepoPage() {
   return (
     <main id="main" className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">새 저장소</h1>
+      <h1 className="text-title font-semibold">새 저장소</h1>
       <Suspense fallback={<Skeleton className="h-64 w-full max-w-xl" />}>
         <NewRepoContent />
       </Suspense>

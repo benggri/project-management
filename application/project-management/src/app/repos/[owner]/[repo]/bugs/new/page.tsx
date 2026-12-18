@@ -22,7 +22,7 @@ async function NewBugContent({
   });
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">새 BUG</h1>
+      <h1 className="mb-4 text-title font-semibold">새 BUG</h1>
       {data?.decision.allowed ? (
         <BugForm owner={owner} repo={repo} data={data} action={createBugAction} />
       ) : (

@@ -22,7 +22,7 @@ async function NewTestContent({
   });
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">새 TEST</h1>
+      <h1 className="mb-4 text-title font-semibold">새 TEST</h1>
       {data?.decision.allowed ? (
         <TestForm owner={owner} repo={repo} data={data} action={createTestAction} />
       ) : (

@@ -47,7 +47,7 @@ export function ConversationThread({
   }, null);
   return (
     <section aria-labelledby="conversation-heading" className="flex flex-col gap-3">
-      <h2 id="conversation-heading" className="text-lg font-semibold">
+      <h2 id="conversation-heading" className="text-section font-semibold">
         Issue 댓글
       </h2>
       {loadFailed ? <p className="text-sm text-destructive">댓글을 불러오지 못했습니다</p> : null}

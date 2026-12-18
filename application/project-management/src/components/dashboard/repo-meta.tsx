@@ -15,7 +15,7 @@ export function RepoMeta({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-xl font-semibold">{fullName}</h1>
+      <h1 className="text-title font-semibold">{fullName}</h1>
       <p className="text-sm text-muted-foreground">
         {isPrivate ? "비공개" : "공개"} · {defaultBranch}
         {commitSha ? <> · 커밋 <code>{commitSha.slice(0, 7)}</code></> : null} · <LocalTime iso={fetchedAt} /> 조회

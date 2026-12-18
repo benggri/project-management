@@ -203,7 +203,7 @@ export function DocEditPanel({
   }
   return (
     <section aria-labelledby="doc-edit-heading" className="flex flex-col gap-3 rounded-md border p-4">
-      <h2 id="doc-edit-heading" className="text-lg font-semibold">
+      <h2 id="doc-edit-heading" className="text-section font-semibold">
         편집
       </h2>
       {locked ? <p className="text-sm text-muted-foreground">{data.lock}</p> : null}

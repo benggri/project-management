@@ -36,7 +36,7 @@ function MembersHeader({
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 id="members-heading" className="text-lg font-semibold">
+        <h2 id="members-heading" className="text-section font-semibold">
           멤버
         </h2>
         <DisabledReason decision={editDecision}>

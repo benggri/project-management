@@ -52,7 +52,7 @@ export function ReviewThread({
   }, null);
   return (
     <section aria-labelledby="thread-heading" className="flex flex-col gap-3">
-      <h2 id="thread-heading" className="text-lg font-semibold">
+      <h2 id="thread-heading" className="text-section font-semibold">
         의견
       </h2>
       {entries.length === 0 ? (

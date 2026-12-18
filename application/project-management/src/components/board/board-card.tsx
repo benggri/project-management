@@ -97,7 +97,7 @@ export function BoardCardView({
             onArrow(e.key === "ArrowLeft" ? -1 : 1);
           }}
         >
-          <span className="block font-medium">{card.id}</span>
+          <span className="block font-mono text-[13px] font-medium tabular-nums">{card.id}</span>
           <span className="block break-words">{card.title}</span>
           <span className="block text-xs text-muted-foreground">
             {[layer, card.assignee ? `@${card.assignee}` : "담당자 없음"].filter(Boolean).join(" · ")}

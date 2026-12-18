@@ -21,7 +21,7 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
     sortDescFirst: false,
     cell: ({ row: { original: r } }) => (
       <Link href={`${base}/reviews/${encodeURIComponent(r.changeRequestId)}`} className="underline">
-        {r.docId} {r.title}
+        <span className="font-mono text-[13px] font-medium tabular-nums">{r.docId}</span> {r.title}
       </Link>
     ),
   },

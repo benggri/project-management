@@ -22,7 +22,7 @@ export function ChartsSection({
   const { requirementStatus: req, taskStatus: task, testStatus: test } = charts;
   return (
     <>
-      <h2 id="charts-heading" className="text-lg font-semibold">
+      <h2 id="charts-heading" className="text-section font-semibold">
         현황 차트
       </h2>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

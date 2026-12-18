@@ -31,7 +31,7 @@ export function TestRecordForm({
   );
   return (
     <section aria-labelledby="test-record-heading" className="flex flex-col gap-3 rounded-md border p-4">
-      <h2 id="test-record-heading" className="text-lg font-semibold">
+      <h2 id="test-record-heading" className="text-section font-semibold">
         결과 기록
       </h2>
       <form action={formAction} className="flex flex-col gap-3">

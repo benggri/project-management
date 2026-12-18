@@ -118,7 +118,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
     if (doc.review) {
       conversation = (
         <section aria-labelledby="conversation-heading" className="flex flex-col gap-2">
-          <h2 id="conversation-heading" className="text-lg font-semibold">
+          <h2 id="conversation-heading" className="text-section font-semibold">
             Issue 댓글
           </h2>
           <p className="flex gap-2 text-sm">

@@ -79,7 +79,7 @@ const makeColumns = (repoPath: string, split: Decision | null): DataGridColumnDe
         <div className="line-clamp-2 min-w-0 whitespace-normal">
           {v.id || v.title ? (
             <>
-              <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
+              <Link href={docHrefIn(repoPath, v.path)} className="font-mono text-[13px] font-medium tabular-nums underline">
                 {v.id ?? v.title}
               </Link>{" "}
               {v.id ? v.title : null}
@@ -244,7 +244,7 @@ export function TraceExplorer({
 
   return (
     <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-14 flex-col gap-3">
-      <h2 id="trace-heading" className="text-lg font-semibold">
+      <h2 id="trace-heading" className="text-section font-semibold">
         추적표
       </h2>
       {views.length === 0 ? (

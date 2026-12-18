@@ -15,7 +15,7 @@ async function NewReleaseContent({ params }: { params: Promise<{ owner: string; 
   });
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">새 RELEASE</h1>
+      <h1 className="mb-4 text-title font-semibold">새 RELEASE</h1>
       {data?.decision.allowed ? (
         <ReleaseForm owner={owner} repo={repo} data={data} action={createReleaseAction} />
       ) : (

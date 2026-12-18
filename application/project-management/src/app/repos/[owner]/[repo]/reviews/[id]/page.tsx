@@ -73,7 +73,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   return (
     <article className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-title font-semibold">
           {parsed?.id ?? ""} {parsed?.title ?? cr.title}
         </h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">

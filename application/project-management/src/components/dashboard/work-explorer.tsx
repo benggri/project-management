@@ -61,7 +61,7 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
     sortFn: (a, b) => compareWorkId(a.original, b.original),
     cell: ({ row: { original: v } }) => (
       <div className="line-clamp-2 whitespace-normal">
-        <Link href={docHrefIn(repoPath, v.path)} className="font-semibold underline">
+        <Link href={docHrefIn(repoPath, v.path)} className="font-mono text-[13px] font-medium tabular-nums underline">
           {v.id ?? v.title}
         </Link>{" "}
         {v.id ? v.title : null}
@@ -156,7 +156,7 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
 
   return (
     <>
-      <h2 id="work-heading" className="text-lg font-semibold">
+      <h2 id="work-heading" className="text-section font-semibold">
         작업
       </h2>
       {items.length === 0 ? (

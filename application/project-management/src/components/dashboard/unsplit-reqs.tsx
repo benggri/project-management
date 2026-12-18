@@ -15,7 +15,7 @@ export function UnsplitReqs({
   if (items.length === 0) return null;
   return (
     <section id="unsplit" aria-labelledby="unsplit-heading" className="flex flex-col gap-2">
-      <h2 id="unsplit-heading" className="text-lg font-semibold">
+      <h2 id="unsplit-heading" className="text-section font-semibold">
         분리 대기 REQ
       </h2>
       <ul className="flex flex-col gap-2">

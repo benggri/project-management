@@ -52,7 +52,7 @@ async function MembersEditContent({ params }: { params: Promise<{ owner: string;
 export default function MembersEditPage({ params }: PageProps<"/repos/[owner]/[repo]/members/edit">) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">역할 편집</h1>
+      <h1 className="text-title font-semibold">역할 편집</h1>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <MembersEditContent params={params} />
       </Suspense>

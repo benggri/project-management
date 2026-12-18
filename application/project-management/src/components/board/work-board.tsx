@@ -293,7 +293,7 @@ export function WorkBoard({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={saving}>
-      <h1 className="text-xl font-semibold">작업 보드</h1>
+      <h1 className="text-title font-semibold">작업 보드</h1>
       <BoardFilters values={filters} stories={data.stories} assignees={assignees} onChange={setFilter} />
 
       <form action={formAction} className="flex flex-wrap items-center gap-3">

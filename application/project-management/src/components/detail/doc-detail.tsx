@@ -5,6 +5,7 @@ import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/s
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
+import { cn } from "@/lib/utils";
 
 const FIELD_LABEL: Record<string, string> = {
   "x-pm-requirement": "상위 REQ",
@@ -28,7 +29,7 @@ function renderValue(v: unknown): string {
 
 function RefLink({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
   return (
-    <Link href={docHrefIn(repoPath, doc.path)} className="underline">
+    <Link href={docHrefIn(repoPath, doc.path)} className={cn("underline", doc.id && "font-mono text-[13px] font-medium tabular-nums")}>
       {doc.id ?? doc.title}
     </Link>
   );
@@ -46,7 +47,7 @@ function RefItem({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-section font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -83,7 +84,11 @@ export function DocDetailView({
             <span>{docLabel(doc)}</span>
           </nav>
         ) : null}
-        <h1 className="text-xl font-semibold">{docLabel(doc)}</h1>
+        <h1 className="text-title font-semibold">
+          {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
+          {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
+          {!doc.id ? docLabel(doc) : null}
+        </h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span>유형 {doc.type}</span>
           {shownStatus ? (

@@ -17,7 +17,7 @@ async function ReviewsContent({ params }: { params: Promise<{ owner: string; rep
 export default function ReviewsPage({ params }: PageProps<"/repos/[owner]/[repo]/reviews">) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">검토 중</h1>
+      <h1 className="text-title font-semibold">검토 중</h1>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReviewsContent params={params} />
       </Suspense>

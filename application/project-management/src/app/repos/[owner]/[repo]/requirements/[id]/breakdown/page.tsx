@@ -18,7 +18,7 @@ async function BreakdownContent({ params }: { params: Promise<{ owner: string; r
 
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">
+      <h1 className="mb-4 text-title font-semibold">
         분해: {data.start.id} {data.start.title}
       </h1>
       {data.decision.allowed ? (

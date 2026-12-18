@@ -23,7 +23,7 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
   return (
     <li className="flex flex-wrap items-center gap-2 text-sm">
       <Link href={href} className="underline">
-        {item.id} {item.title}
+        <span className="font-mono text-[13px] font-medium tabular-nums">{item.id}</span> {item.title}
       </Link>
       {label ? (
         <StatusBadge tone={label.tone} icon={label.icon}>
@@ -68,7 +68,7 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
 export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
   return (
     <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-14 flex-col gap-3">
-      <h2 id="my-work-heading" className="text-lg font-semibold">
+      <h2 id="my-work-heading" className="text-section font-semibold">
         내 할 일
       </h2>
       <div className="grid gap-4 md:grid-cols-2">

@@ -19,12 +19,12 @@ async function SplitContent({ params }: { params: Promise<{ owner: string; repo:
 
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">
+      <h1 className="mb-4 text-title font-semibold">
         {req.id} FR/NFR 분리
       </h1>
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label="원본 요구사항" className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{req.title}</h2>
+          <h2 className="text-section font-semibold">{req.title}</h2>
           <MarkdownView source={req.body} />
         </section>
         <section aria-label="분리 항목" className="flex flex-col gap-3">

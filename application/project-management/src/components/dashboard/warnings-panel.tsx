@@ -19,7 +19,7 @@ export function WarningsPanel({
   const count = warnings.length;
   return (
     <section id="warnings" aria-labelledby="warnings-heading" className="flex scroll-mt-14 flex-col gap-3">
-      <h2 id="warnings-heading" className="text-lg font-semibold">
+      <h2 id="warnings-heading" className="text-section font-semibold">
         경고
       </h2>
       {truncated ? (

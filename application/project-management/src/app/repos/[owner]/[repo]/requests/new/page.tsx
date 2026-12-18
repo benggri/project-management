@@ -17,7 +17,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
     : ({ allowed: false, reason: "저장소 쓰기 권한이 없습니다" } as const);
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold">새 요청</h1>
+      <h1 className="mb-4 text-title font-semibold">새 요청</h1>
       {decision.allowed && ctx ? (
         <>
           {decision.via === "service" ? <p className="mb-3 text-sm text-muted-foreground">{SERVICE_NOTICE}</p> : null}
