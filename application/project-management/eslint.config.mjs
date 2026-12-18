@@ -11,7 +11,15 @@ const vcsGithubPattern = {
   message: "@/lib/vcs를 사용하세요",
 };
 
+const headersPath = {
+  name: "next/headers",
+  message: "쿠키·헤더는 src/i18n/server.ts, src/app, src/lib/write, session·with-vcs에서만 읽으세요",
+};
+
 const restrict = (...patterns) => ({
+  "no-restricted-imports": ["error", { paths: [headersPath], patterns }],
+});
+const restrictAllowingHeaders = (...patterns) => ({
   "no-restricted-imports": ["error", { patterns }],
 });
 
@@ -30,6 +38,10 @@ const eslintConfig = defineConfig([
   {
     files: ["tests/lib/vcs/github/**"],
     rules: restrict(uiPattern),
+  },
+  {
+    files: ["src/i18n/server.ts", "src/i18n/actions.ts", "src/app/**", "src/lib/write/**", "src/lib/session.ts", "src/lib/with-vcs.ts"],
+    rules: restrictAllowingHeaders(uiPattern, vcsGithubPattern),
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

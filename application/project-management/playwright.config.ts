@@ -21,12 +21,12 @@ export default defineConfig({
     {
       name: "oauth",
       testIgnore: /app-.*\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], baseURL: APP_URL },
+      use: { ...devices["Desktop Chrome"], locale: "ko-KR", baseURL: APP_URL },
     },
     {
       name: "app",
       testMatch: /app-.*\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], baseURL: APP_MODE_URL },
+      use: { ...devices["Desktop Chrome"], locale: "ko-KR", baseURL: APP_MODE_URL },
     },
   ],
   webServer: [

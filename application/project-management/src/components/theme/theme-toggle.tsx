@@ -10,14 +10,16 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/shared/ui";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { t } = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="테마 전환"
+        aria-label={t("common.themeToggle")}
         className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))}
       >
         <Sun className="size-4 dark:hidden" aria-hidden />
@@ -26,13 +28,13 @@ export function ThemeToggle() {
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
           <DropdownMenuRadioItem value="light">
-            <Sun aria-hidden /> 라이트
+            <Sun aria-hidden /> {t("common.themeLight")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark">
-            <Moon aria-hidden /> 다크
+            <Moon aria-hidden /> {t("common.themeDark")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system">
-            <Monitor aria-hidden /> 시스템
+            <Monitor aria-hidden /> {t("common.themeSystem")}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

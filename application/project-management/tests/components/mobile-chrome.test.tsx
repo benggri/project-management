@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/repos/o/r" }));
 vi.mock("@/lib/session", () => ({ getSession: async () => ({ login: "me" }) }));
 vi.mock("@/components/dashboard/header-breadcrumb", () => ({ HeaderBreadcrumb: () => null }));
+vi.mock("@/i18n/server", async () => ({
+  getT: async () => (await import("@/i18n/translate")).createTranslator("ko"),
+}));
+vi.mock("@/components/shell/locale-switcher", () => ({ LocaleSwitcher: () => null }));
 vi.mock("@/components/theme/theme-toggle", () => ({ ThemeToggle: () => null }));
 
 import { AppHeader } from "@/components/dashboard/app-header";
