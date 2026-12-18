@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SeriesLegend } from "@/components/dashboard/charts/chart-card";
-import { encodingOf, seriesOf } from "@/components/dashboard/charts/series";
+import { encodingOf, hasEncoding, seriesOf } from "@/components/dashboard/charts/series";
 import { STATUS_LABEL } from "@/components/dashboard/status-labels";
 
 const GROUPS = [
@@ -26,6 +26,12 @@ describe("chart series encodings", () => {
     }
   });
 
+  it("every status key has an explicit encoding", () => {
+    for (const key of Object.keys(STATUS_LABEL)) expect(hasEncoding(key), key).toBe(true);
+    const covered = new Set(GROUPS.flat());
+    for (const key of Object.keys(STATUS_LABEL)) expect(covered.has(key), key).toBe(true);
+  });
+
   it("legend shows the same shape and dash", () => {
     const items = ["todo", "review", "done"].map((k) => ({ ...seriesOf(k), value: 1 }));
     const html = renderToStaticMarkup(<SeriesLegend items={items} />);
@@ -33,5 +39,9 @@ describe("chart series encodings", () => {
       expect(html).toContain(`data-marker="${s.marker}"`);
       if (s.dash) expect(html).toContain(`stroke-dasharray="${s.dash}"`);
     }
+    // todo는 실선: 해당 swatch에는 점선 속성이 없다.
+    const todoSvg = /<svg[^>]*data-marker="circle"[^>]*>.*?<\/svg>/.exec(html)?.[0] ?? "";
+    expect(todoSvg).not.toBe("");
+    expect(todoSvg).not.toContain("stroke-dasharray");
   });
 });

@@ -33,7 +33,9 @@ const ENCODING_INDEX: Record<string, number> = {
   planned: 2, released: 3,
 };
 
-export const encodingOf = (key: string) => ENCODINGS[ENCODING_INDEX[key] ?? 5];
+// 모르는 키는 none과 같은 모양이 되므로, 새 상태를 추가하면 ENCODING_INDEX에도 넣는다(테스트가 확인한다).
+export const encodingOf = (key: string) => ENCODINGS[Object.hasOwn(ENCODING_INDEX, key) ? ENCODING_INDEX[key] : 5];
+export const hasEncoding = (key: string) => Object.hasOwn(ENCODING_INDEX, key);
 
 export interface Series {
   key: string;
