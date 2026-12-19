@@ -13,6 +13,7 @@ import Help, { generateMetadata } from "@/app/help/page";
 import { HelpLink } from "@/components/shell/help-link";
 import { HelpPage } from "@/components/help/help-page";
 import { I18nProvider } from "@/i18n/client";
+import { HELP_CONTENT } from "@/i18n/help";
 import { helpEn } from "@/i18n/help/en";
 import { helpKo } from "@/i18n/help/ko";
 import { en } from "@/i18n/messages/en";
@@ -21,7 +22,7 @@ import { HELP_SECTIONS, HELP_TIPS, helpHref, type HelpSectionId } from "@/lib/he
 import { proxy, config } from "@/proxy";
 import { NextRequest } from "next/server";
 
-const CONTENT = { ko: helpKo, en: helpEn } as const;
+const CONTENT = HELP_CONTENT;
 const DICT = { ko, en } as const;
 const render = (locale: "ko" | "en") =>
   renderToStaticMarkup(
@@ -77,6 +78,9 @@ describe("help content", () => {
         d.shell.nav.reviews,
         d.review.thread.heading,
         d.detail.issuePr,
+        d.reviewBadge["in-review"],
+        d.reviewBadge["changes-requested"],
+        d.reviewBadge["approved-pending-merge"],
       ];
       for (const name of names) expect(body, `${locale}: ${name}`).toContain(name);
       expect(body).toContain("#glossary-statuses");
@@ -108,7 +112,11 @@ describe("help page", () => {
       expect(doc.querySelector("h1")?.textContent).toBe(CONTENT[locale].title);
       expect(doc.querySelector("select")).not.toBeNull();
       expect(doc.querySelectorAll('a[href="#top"]').length).toBeGreaterThan(0);
-      expect(doc.querySelector("section#overview [aria-label]")).not.toBeNull();
+      expect(doc.getElementById("top")).not.toBeNull();
+      const steps = doc.querySelectorAll("section#overview ol[aria-label] > li");
+      expect(steps).toHaveLength(CONTENT[locale].flow.length);
+      expect(steps[3].textContent).toContain(`${DICT[locale].entity.test} / ${DICT[locale].entity.bug}`);
+      expect(steps[3].textContent).toContain(CONTENT[locale].flow[3]);
     }
   });
 

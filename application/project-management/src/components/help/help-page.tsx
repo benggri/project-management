@@ -3,17 +3,20 @@ import Link from "next/link";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shared/ui";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
-import { helpEn } from "@/i18n/help/en";
-import { helpKo, type HelpContent } from "@/i18n/help/ko";
+import { HELP_CONTENT } from "@/i18n/help";
 import { createTranslator } from "@/i18n/translate";
 import type { Locale } from "@/i18n/types";
 import { HELP_SECTIONS, type HelpSectionId } from "@/lib/help/sections";
 
-export const HELP_CONTENT: Record<Locale, HelpContent> = { ko: helpKo, en: helpEn };
-
 const LINK =
   "rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const FLOW = ["entity.requirement", "FR/NFR", "status.approved", "entity.task", "entity.test", "entity.release"] as const;
+const FLOW = [
+  ["entity.requirement"],
+  ["entity.functional-requirement", "entity.non-functional-requirement"],
+  ["entity.epic", "entity.story", "entity.task"],
+  ["entity.test", "entity.bug"],
+  ["entity.release"],
+] as const;
 
 // 목차는 track-request를 overview 바로 다음에 둔다(본문에서는 맨 위 카드).
 const BODY_SECTIONS = HELP_SECTIONS.filter((s) => s.id !== "track-request");
@@ -21,20 +24,20 @@ const TOC = BODY_SECTIONS.flatMap((s) => (s.id === "overview" ? [s.id, "track-re
 
 function Flow({ locale }: Readonly<{ locale: Locale }>) {
   const tr = createTranslator(locale);
-  const steps = FLOW.map((s) => (s === "FR/NFR" ? s : tr.t(s)));
+  const who = HELP_CONTENT[locale].flow;
   return (
-    <ol
-      aria-label={tr.t("dashboard.pipeline.label")}
-      className="my-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm"
-    >
-      {steps.map((label, i) => (
-        <li key={label} className="flex items-center gap-2">
-          <span className="rounded-md border bg-card px-3 py-1.5 font-medium">
-            <span className="sr-only">{i + 1}. </span>
-            {label}
+    <ol aria-label={tr.t("dashboard.pipeline.label")} className="my-3 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+      {FLOW.map((keys, i) => (
+        <li key={keys[0]} className="flex items-stretch gap-2">
+          <span className="flex flex-col gap-1 rounded-md border bg-card px-3 py-2">
+            <span className="font-medium">
+              <span className="sr-only">{i + 1}. </span>
+              {keys.map((k) => tr.t(k)).join(" / ")}
+            </span>
+            <span className="text-muted-foreground">{who[i]}</span>
           </span>
-          {i < steps.length - 1 ? (
-            <span aria-hidden="true" className="text-muted-foreground">
+          {i < FLOW.length - 1 ? (
+            <span aria-hidden="true" className="self-center text-muted-foreground">
               →
             </span>
           ) : null}

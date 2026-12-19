@@ -11,10 +11,10 @@ export const helpEn: HelpContent = {
         "After you submit a request (REQ), follow its progress like this. Sign in and open the repository where you submitted it.",
         "",
         "1. Open the **Dashboard**. If you are a client or business unit, you will see a **My REQ progress** card. Each REQ you wrote gets one line with its current status, the number of requirements, tasks and tests so far, and whether it has been released.",
-        "2. A request that has not been accepted yet appears on the same card as an **In review** item. Select it to open the review screen.",
+        "2. A request that has not been accepted yet appears on the same card as an item with a review badge. It starts as **In review**, changes to **Changes requested** when something needs fixing, and to **Approved · awaiting merge** once approved and waiting to be merged. Select the item to open the review screen.",
         "3. Open the REQ document. **Linked documents** lets you follow the FR/NFR and tasks that came out of this REQ. **Issues and PRs** holds the links to this request's GitHub issue and pull request.",
         "4. In **Traceability** on the dashboard, you can read one row from REQ to FR/NFR, task progress, passing tests and release.",
-        "5. To comment, open the document from the **In review** list and write in **Comments**. The team answers in the same place.",
+        "5. To comment, open the document from the **In review** list and write in **Comments**. Once the REQ is accepted and merged it leaves that list, so continue the discussion on the GitHub issue under **Issues and PRs**.",
         "",
         "What each progress status means is explained in [Status values](#glossary-statuses).",
         "",
@@ -71,7 +71,7 @@ export const helpEn: HelpContent = {
         "",
         "- Finds assigned work in **My assignments** on the dashboard and moves its status on the work board. You can only change tasks assigned to you, and only up to testing.",
         "- Done is set by QA after checking the test results.",
-        "- Anyone can submit a REQ request and leave comments.",
+        "- Owners, managers, developers, QA, clients and business units can submit a REQ request and leave comments. A stakeholder without a role cannot.",
       ].join("\n"),
     },
     "roles-qa": {
@@ -130,7 +130,7 @@ export const helpEn: HelpContent = {
     },
     "screen-reviews": {
       title: "In review",
-      body: "Lists document changes (pull requests) that are not merged yet: new requests, splits and edits waiting for a decision. Read it by document, type, status and author, and open an item to go to the review screen.",
+      body: "Lists document changes (pull requests) that are not merged yet: new requests, splits and edits waiting for a decision. The columns are Document, Type, Status (In review, Changes requested, Approved · awaiting merge and so on), Labels, Author and Last updated. Only the Document column sorts, and there is no search or filter. Select a document to open the review screen.",
     },
     "screen-review-detail": {
       title: "Review screen",
@@ -237,6 +237,13 @@ export const helpEn: HelpContent = {
       body: "A request an owner or manager wrote for a requester who has no GitHub account. The requester's real name is recorded in the document, and a pull request created by the app through the GitHub App ends with an author line.",
     },
   },
+  flow: [
+    "A client, business user or teammate writes the request",
+    "A manager splits it and an owner approves",
+    "A manager breaks it down and assigns, developers build",
+    "QA tests and files a bug when a test fails",
+    "An owner or manager bundles it into a release",
+  ],
   tips: {
     pipeline: { name: "progress stages", text: "Check how many items sit at each stage, from requirement to release." },
     "trace-rail": { name: "progress bars", text: "Compare task progress and test pass rate on a single line." },
