@@ -10,7 +10,8 @@ import { branchName } from "@/lib/write/context";
 const fast = (fn: () => void) => {
   const t = performance.now();
   fn();
-  expect(performance.now() - t).toBeLessThan(500);
+  // 이차 시간 백트래킹이면 수 초 이상 걸리므로, 부하로 느려져도 오탐하지 않을 여유를 둔다.
+  expect(performance.now() - t).toBeLessThan(2000);
 };
 
 describe("stripTrailing", () => {
