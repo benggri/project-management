@@ -76,4 +76,19 @@ describe("LifecycleBanner combined", () => {
     expect(html).toContain("폐기됨");
     expect(html).toContain("되살리기 검토 중 (PR #9)");
   });
+  it("falls back to paths for documents without an id and shows a pending change without a review link", () => {
+    const noId = (path: string) => ({ path, id: null, title: "제목", type: "task" });
+    const html = renderToStaticMarkup(
+      <LifecycleBanner
+        lifecycle={{ ...base, retired: true, supersededBy: noId("docs/a.md"), latest: noId("docs/b.md") }}
+        pending={{ changeRequestId: "5", url: "https://x/5", verb: "restore", direct: false }}
+        repoPath="o/r"
+        reviewHref={null}
+      />,
+    );
+    expect(html).toContain("docs/a.md");
+    expect(html).toContain("docs/b.md");
+    expect(html).toContain("되살리기 검토 중 (PR #5)");
+    expect(html).not.toContain('href="/repos/o/r/reviews');
+  });
 });

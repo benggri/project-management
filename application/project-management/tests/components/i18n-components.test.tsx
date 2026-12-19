@@ -52,6 +52,31 @@ describe("LocaleSwitcher", () => {
   });
 });
 
+describe("LocaleSwitcher while saving", () => {
+  it("ignores a second change until the first finishes and flags itself busy", async () => {
+    let finish!: () => void;
+    setLocale.mockImplementationOnce(() => new Promise<null>((r) => (finish = () => r(null))));
+    const container = mount(
+      <I18nProvider locale="en">
+        <LocaleSwitcher />
+      </I18nProvider>,
+    );
+    const select = container.querySelector("select")!;
+    const change = (value: string) =>
+      act(async () => {
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    await change("ko");
+    expect(select.getAttribute("aria-busy")).toBe("true");
+    await change("en");
+    expect(setLocale).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(select.getAttribute("aria-busy")).toBe("false");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("LocalTime", () => {
   it("LocalTime formats with the provider locale", async () => {
     const iso = "2026-12-19T15:30:00Z";

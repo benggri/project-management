@@ -18,4 +18,12 @@ describe("MarkdownView", () => {
     expect(html).toContain("<table");
     expect(html).toContain("<td");
   });
+
+  it("demotes every heading one level so the page keeps a single h1", () => {
+    const html = renderToStaticMarkup(<MarkdownView source={"# a\n\n## b\n\n### c\n\n#### d\n\n##### e\n"} demoteHeadings />);
+    expect(html).not.toContain("<h1>");
+    for (const [level, text] of [[2, "a"], [3, "b"], [4, "c"], [5, "d"], [6, "e"]] as const) {
+      expect(html).toContain(`<h${level}>${text}</h${level}>`);
+    }
+  });
 });
