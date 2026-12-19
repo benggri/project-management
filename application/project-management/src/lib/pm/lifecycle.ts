@@ -1,4 +1,4 @@
-import { stripTrailing } from "@/lib/strings";
+import { compareStrings, stripTrailing } from "@/lib/strings";
 import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ChangeRequest } from "@/lib/vcs";
@@ -125,7 +125,7 @@ function retiredWarnings(
     const last = steps.at(-1)!;
     const at = steps.findIndex((s) => s.path === last.path);
     const ring = last.path === d.path ? [d, ...steps] : steps.slice(at);
-    const key = [...new Set(ring.map((r) => r.path))].sort((a, b) => a.localeCompare(b)).join("|");
+    const key = [...new Set(ring.map((r) => r.path))].sort(compareStrings).join("|");
     if (reportedCycles.has(key)) return [];
     reportedCycles.add(key);
     return [{ path: d.path, message: msg("pm.warn.supersedeCycle", { ring: ring.map(label).join(" → ") }) }];

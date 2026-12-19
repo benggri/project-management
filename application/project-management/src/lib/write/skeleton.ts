@@ -15,6 +15,14 @@ import {
   type WriteResult,
 } from "./result";
 
+async function withExistingSkeletonFiles(vcs: VcsClient, state: RepoState): Promise<string[]> {
+  const paths = [...state.allDocPaths];
+  for (const path of SKELETON_PATHS.slice(2)) {
+    if (await vcs.readFile(state.ref, state.repo.defaultBranch, path)) paths.push(path);
+  }
+  return paths;
+}
+
 export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<WriteResult> {
   const { ref, repo, viewer } = state;
   const decision = can("skeleton.init", permissionContext(state));
@@ -29,9 +37,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
     if (!head) return invalid(NO_FIRST_COMMIT_REASON);
     if (state.skeleton.membersBroken) return invalid(MEMBERS_BROKEN_MESSAGE);
     if (!state.skeleton.offer) return invalid(SKELETON_COMPLETE_MESSAGE);
-    const checked = SKELETON_PATHS.slice(2);
-    const found = await Promise.all(checked.map((path) => vcs.readFile(ref, repo.defaultBranch, path)));
-    const existingPaths = [...state.allDocPaths, ...checked.filter((_, i) => found[i])];
+    const existingPaths = await withExistingSkeletonFiles(vcs, state);
     const files = skeletonFiles({
       existingPaths,
       status: state.skeleton,

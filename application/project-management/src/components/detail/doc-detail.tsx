@@ -280,8 +280,8 @@ export function DocDetailView({
       <Section title={t("detail.warnings")}>
         {warnings.length > 0 ? (
           <ul className="flex flex-col gap-1 text-sm">
-            {warnings.map((w) => (
-              <li key={JSON.stringify(w)} className="rounded-md border p-2">
+            {warnings.map((w, i) => (
+              <li key={`${i}:${JSON.stringify(w)}`} className="rounded-md border p-2">
                 <MsgText msg={w} />
               </li>
             ))}

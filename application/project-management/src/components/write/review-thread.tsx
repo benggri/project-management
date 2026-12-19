@@ -79,22 +79,22 @@ export function ReviewThread({
         </ul>
       )}
       {changeRequestId && decision.allowed ? (
-          <form action={formAction} className="flex flex-col gap-2">
-            <input type="hidden" name="owner" value={owner} />
-            <input type="hidden" name="repo" value={repo} />
-            <input type="hidden" name="changeRequestId" value={changeRequestId} />
-            <label htmlFor="thread-body" className="text-sm font-medium">
-              {t("review.thread.heading")}
-            </label>
-            <Textarea id="thread-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
-            <WriteResultView result={result} />
-            <div>
-              <Button type="submit" disabled={pending || body.trim() === ""} aria-busy={pending}>
-                {t("review.thread.submit")}
-              </Button>
-            </div>
-          </form>
-        ) : null}
+        <form action={formAction} className="flex flex-col gap-2">
+          <input type="hidden" name="owner" value={owner} />
+          <input type="hidden" name="repo" value={repo} />
+          <input type="hidden" name="changeRequestId" value={changeRequestId} />
+          <label htmlFor="thread-body" className="text-sm font-medium">
+            {t("review.thread.heading")}
+          </label>
+          <Textarea id="thread-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
+          <WriteResultView result={result} />
+          <div>
+            <Button type="submit" disabled={pending || body.trim() === ""} aria-busy={pending}>
+              {t("review.thread.submit")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
       {changeRequestId && !decision.allowed ? (
         <DisabledReason decision={decision}>
           <Button type="button">{t("review.thread.submit")}</Button>

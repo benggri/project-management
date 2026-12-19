@@ -7,7 +7,7 @@ import { getT } from "@/i18n/server";
 import {
   Alert,
   AlertDescription,
-  Button,
+  buttonVariants,
   Card,
   CardContent,
   CardHeader,
@@ -54,9 +54,9 @@ export default async function LoginPage({ searchParams }: Readonly<PageProps<"/l
           <Suspense>
             <ErrorAlert searchParams={searchParams} />
           </Suspense>
-          <Button nativeButton={false} render={<a href="/api/auth/login" />}>
+          <a href="/api/auth/login" className={buttonVariants()}>
             {t("shell.login.signIn")}
-          </Button>
+          </a>
           <p className="text-balance text-center text-xs text-muted-foreground">{t("shell.login.permissionNote")}</p>
         </CardContent>
       </Card>

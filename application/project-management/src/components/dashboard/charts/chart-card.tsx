@@ -148,8 +148,8 @@ export function ChartCard({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {table.rows.map((row) => (
-                  <TableRow key={row.join("|")}>
+                {table.rows.map((row, i) => (
+                  <TableRow key={`${i}:${row.join("|")}`}>
                     {row.map((cell, j) => (
                       <TableCell key={table.head[j]}>{cell}</TableCell>
                     ))}

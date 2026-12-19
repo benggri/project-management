@@ -1,3 +1,4 @@
+import { compareStrings } from "@/lib/strings";
 import { githubFetch, githubGraphql } from "@/lib/vcs/github/http";
 import { isServiceAuthor } from "@/lib/vcs/github/shared";
 import {
@@ -119,7 +120,7 @@ export async function readDocs(
   if (!prs.repository) throw new Error("incomplete docs response");
   const pulls = (prs.repository.pullRequests?.nodes ?? []).filter((n) => n.baseRefName === branch);
   // 제목·라벨·mergeable 같은 PR 메타데이터가 바뀌면 메모를 무효화하도록 updatedAt도 키에 넣는다.
-  const heads = pulls.map((n) => `${n.headRefOid}@${n.updatedAt}`).sort((a, b) => a.localeCompare(b));
+  const heads = pulls.map((n) => `${n.headRefOid}@${n.updatedAt}`).sort(compareStrings);
 
   const key = [`${repo.owner}/${repo.name}@${sha}`, ...heads].join("+");
   const hit = snapshots.get(key);

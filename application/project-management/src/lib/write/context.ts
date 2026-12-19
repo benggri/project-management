@@ -136,6 +136,7 @@ export async function discardBranch(vcs: VcsClient, ref: RepoRef, branch: string
 }
 
 export function branchName(id: string): string {
+  // 브랜치 이름의 무작위 접미사는 충돌만 피하면 되므로 256%36 편향은 무시해도 된다.
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => alphabet[n % alphabet.length]).join("");
   return `pm/${id.toLowerCase()}-${rand}`;

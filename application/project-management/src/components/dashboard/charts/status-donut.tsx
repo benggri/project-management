@@ -18,9 +18,13 @@ export function StatusDonut({
   const { t, msg } = useT();
   const items = counts.filter((c) => c.count > 0).map((c) => ({ ...seriesOf(c.key), value: c.count }));
   // recharts는 name을 그대로 그리므로 Msg가 아닌 번역된 문자열을 넘긴다.
+  // opacity를 그대로 넘기면 Sector가 요소 전체(점선 윤곽 포함)를 흐리게 해 3:1 대비가 깨진다. 예전 Cell이 받던 값만 넘긴다.
   const pieData = items.map((s) => ({
-    ...s,
+    key: s.key,
+    value: s.value,
     label: msg(s.label),
+    fill: s.fill,
+    stroke: s.stroke,
     fillOpacity: s.opacity,
     strokeDasharray: s.dash || undefined,
   }));

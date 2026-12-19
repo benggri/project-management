@@ -1,14 +1,24 @@
 "use client";
 
 import { useMemo, useRef, type CSSProperties } from "react";
-import { flexRender, type OnChangeFn, type RowData, type SortingState } from "@tanstack/react-table";
 import {
-  getCoreRowModel,
-  getSortedRowModel,
-  useLegacyTable,
-  type LegacyColumnDef,
-  type LegacyHeader,
-} from "@tanstack/react-table/legacy"; // v9 compat adapter keeping the v8-style useTable/ColumnDef API
+  columnOrderingFeature,
+  columnSizingFeature,
+  createSortedRowModel,
+  flexRender,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  sortFn_datetime,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+  type Header,
+  type OnChangeFn,
+  type RowData,
+  type SortingState,
+} from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   DndContext,
@@ -35,7 +45,17 @@ import { cn } from "cn";
 import { buildAnnouncements } from "./announcements";
 import { useColumnOrder } from "./column-order";
 
-export type DataGridColumnDef<T extends RowData> = LegacyColumnDef<T, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const features = tableFeatures({
+  columnOrderingFeature,
+  columnSizingFeature,
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  // sortFn 'auto'가 값 형태에 따라 고르는 정렬 함수만 등록한다.
+  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic, datetime: sortFn_datetime, text: sortFn_text },
+});
+type GridFeatures = typeof features;
+
+export type DataGridColumnDef<T extends RowData> = ColumnDef<GridFeatures, T, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export interface DataGridProps<T extends RowData> {
   gridId: string;
@@ -57,7 +77,7 @@ function defLabel<T extends RowData>(def: DataGridColumnDef<T>, id: string): str
   return meta?.label ?? (typeof def.header === "string" ? def.header : id);
 }
 
-function columnLabel<T extends RowData>(header: LegacyHeader<T, unknown>): string {
+function columnLabel<T extends RowData>(header: Header<GridFeatures, T, unknown>): string {
   return defLabel(header.column.columnDef as DataGridColumnDef<T>, header.column.id);
 }
 
@@ -89,7 +109,7 @@ function headZ(isDragging: boolean, pinned: boolean): string {
   return pinned ? "z-10 sm:z-20" : "z-10";
 }
 
-function HeaderCell<T extends RowData>({ header, pinned }: Readonly<{ header: LegacyHeader<T, unknown>; pinned: boolean }>) {
+function HeaderCell<T extends RowData>({ header, pinned }: Readonly<{ header: Header<GridFeatures, T, unknown>; pinned: boolean }>) {
   const { t } = useT();
   const { column } = header;
   const label = columnLabel(header);
@@ -174,15 +194,14 @@ export function DataGrid<T extends RowData>({
     onSortingChange(next.length || !sorting.length ? next : [{ id: sorting[0].id, desc: false }]);
   };
 
-  const table = useLegacyTable<T>({
+  const table = useTable<GridFeatures, T>({
+    features,
     data,
     columns,
     getRowId,
     state: { sorting, columnOrder: order },
     onSortingChange: alwaysSorted,
     enableMultiSort: false,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   const rows = table.getRowModel().rows;

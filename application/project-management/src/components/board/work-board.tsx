@@ -34,6 +34,7 @@ import type { Decision } from "@/lib/pm/permissions";
 import { BOARD_TYPES, canTransition } from "@/lib/pm/transitions";
 import { docHref } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";
+import { compareStrings } from "@/lib/strings";
 import type { BoardData, BoardSaveResult } from "@/lib/write/board";
 
 type Note = { path: string; message: Msg };
@@ -189,51 +190,51 @@ function SaveFeedback({
 }>) {
   return (
     <>
-    {limitMessage ? (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>
-          <MsgText msg={limitMessage} />
-        </AlertDescription>
-      </Alert>
-    ) : null}
-    {result?.ok ? <WriteResultView result={result} /> : null}
-    {withheld?.code === "conflict" && notes.length > 0 ? (
-      <Alert role="status">
-        <AlertDescription>
-          <ul className="list-disc pl-4">
-            {notes.map((n) => (
-              <li key={n.path}>
-                <MsgText msg={n.message} />
-              </li>
-            ))}
-          </ul>
-        </AlertDescription>
-      </Alert>
-    ) : null}
-    {withheld && withheld.code !== "conflict" ? (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>
-          {saved && saved.rejected.length > 0 ? (
+      {limitMessage ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            <MsgText msg={limitMessage} />
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {result?.ok ? <WriteResultView result={result} /> : null}
+      {withheld?.code === "conflict" && notes.length > 0 ? (
+        <Alert role="status">
+          <AlertDescription>
             <ul className="list-disc pl-4">
-              {saved.rejected.map((r) => (
-                <li key={r.path}>
-                  <MsgText msg={r.message} />
+              {notes.map((n) => (
+                <li key={n.path}>
+                  <MsgText msg={n.message} />
                 </li>
               ))}
             </ul>
-          ) : (
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {withheld && withheld.code !== "conflict" ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            {saved && saved.rejected.length > 0 ? (
+              <ul className="list-disc pl-4">
+                {saved.rejected.map((r) => (
+                  <li key={r.path}>
+                    <MsgText msg={r.message} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <MsgText msg={withheld.message} />
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {withheld?.code === "conflict" && notes.length === 0 ? (
+        <Alert role="status">
+          <AlertDescription>
             <MsgText msg={withheld.message} />
-          )}
-        </AlertDescription>
-      </Alert>
-    ) : null}
-    {withheld?.code === "conflict" && notes.length === 0 ? (
-      <Alert role="status">
-        <AlertDescription>
-          <MsgText msg={withheld.message} />
-        </AlertDescription>
-      </Alert>
-    ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
     </>
   );
 }
@@ -324,7 +325,7 @@ export function WorkBoard({
   const visible = applyPending(data.cards.filter((c) => matchesFilters(c, filters, viewer)), pending);
   const statuses = STATUSES[filters.type];
   const columns: (string | null)[] = visible.some((c) => c.status === null) ? [null, ...statuses] : [...statuses];
-  const assignees = [...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))].sort((a, b) => a.localeCompare(b));
+  const assignees = [...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))].sort(compareStrings);
 
   const readOnly = !canEdit.allowed;
   const effectiveStatus = (base: BoardCard) => {
