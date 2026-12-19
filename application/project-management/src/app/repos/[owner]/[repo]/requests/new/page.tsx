@@ -23,7 +23,11 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
       <h1 className="mb-4 text-title font-semibold">새 요청</h1>
       {decision.allowed && ctx ? (
         <>
-          {decision.via === "service" ? <p className="mb-3 text-sm text-muted-foreground"><MsgText msg={SERVICE_NOTICE} /></p> : null}
+          {decision.via === "service" ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              <MsgText msg={SERVICE_NOTICE} />
+            </p>
+          ) : null}
           <RequestForm owner={owner} repo={repo} canProxy={can("request.proxy", ctx).allowed} action={createRequestAction} />
         </>
       ) : (

@@ -125,7 +125,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
     const bug = can("bug.create", ctx);
     const bugLink = (
       <Link href={bugFromTestHref(owner, repo, doc.path)} className={buttonVariants({ variant: "outline" })}>
-        BUG 만들기
+        버그 만들기
       </Link>
     );
     testRecord = (
@@ -136,7 +136,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         ) : (
           <DisabledReason decision={bug}>
             <Button type="button" variant="outline">
-              BUG 만들기
+              버그 만들기
             </Button>
           </DisabledReason>
         )}

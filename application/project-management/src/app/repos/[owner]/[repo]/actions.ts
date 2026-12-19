@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { loadRepoState } from "@/lib/write/context";
-import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
+import { REPO_NOT_FOUND_MESSAGE, invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { withVcs } from "@/lib/with-vcs";

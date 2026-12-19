@@ -17,7 +17,7 @@ describe("reviews actions", () => {
     const r = await decideAction(null, form({ verdict: "approve", changeRequestId: "x1" }));
     expect(r).toMatchObject({ ok: false, code: "invalid", message: { key: "write.invalidCrNumber" } });
     expect(tr(r)).toMatchObject({ message: "잘못된 변경 요청 번호입니다" });
-    expect(tr(r, en)).toMatchObject({ message: expect.stringMatching(/^[\x20-\x7e]+$/) });
+    expect(tr(r, en)).toMatchObject({ message: "Invalid change request number" });
   });
 
   it("rejects an unknown verdict as a descriptor", async () => {

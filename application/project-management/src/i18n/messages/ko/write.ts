@@ -87,7 +87,7 @@ export const write = {
     pass: "통과",
     fail: "실패",
     recorded: "실행 결과를 기록했습니다({result}){via}",
-    createBug: "BUG 만들기",
+    createBug: "버그 만들기",
   },
   release: {
     badDate: "날짜는 YYYY-MM-DD 형식으로 입력하세요",

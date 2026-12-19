@@ -57,13 +57,15 @@ const COMMIT_VERBS: Record<Verdict, MessageKey> = {
   close: "content.verdict.close",
 };
 // 병합 결과 문구에 쓰는 동사. 병합까지 가는 결정(수락·반려·승인)만 있다.
-const MERGED_VERBS: Partial<Record<Verdict, MessageKey>> = {
+const MERGED_VERBS = {
   accept: "write.verdict.accept",
   reject: "write.verdict.reject",
   approve: "write.verdict.approve",
-};
-const mergedMessage = (id: string, verdict: Verdict, note: Msg | "" = ""): Msg =>
-  msg("write.decide.merged", { id, verb: msg(MERGED_VERBS[verdict] ?? "write.verdict.accept"), note });
+} as const satisfies Partial<Record<Verdict, MessageKey>>;
+function mergedMessage(id: string, verdict: Verdict, note: Msg | "" = ""): Msg {
+  if (!(verdict in MERGED_VERBS)) throw new Error(`verdict ${verdict} does not merge`);
+  return msg("write.decide.merged", { id, verb: msg(MERGED_VERBS[verdict as keyof typeof MERGED_VERBS]), note });
+}
 
 export async function decide(
   vcs: VcsClient,

@@ -6,7 +6,7 @@ import { commentOnReview } from "@/lib/write/comment";
 import { decide, type Verdict } from "@/lib/write/decide";
 import { editDocument } from "@/lib/write/edit";
 import { loadRepoState, type RepoState } from "@/lib/write/context";
-import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
+import { REPO_NOT_FOUND_MESSAGE, invalid, type WriteResult } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import type { VcsClient } from "@/lib/vcs";

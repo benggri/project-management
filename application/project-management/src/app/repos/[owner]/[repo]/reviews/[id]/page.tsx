@@ -170,7 +170,11 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
       {editable && path && file && parsed && editDecision ? (
         editDecision.allowed ? (
           <>
-            {editDecision.via === "service" ? <p className="text-sm text-muted-foreground"><MsgText msg={SERVICE_NOTICE} /></p> : null}
+            {editDecision.via === "service" ? (
+              <p className="text-sm text-muted-foreground">
+                <MsgText msg={SERVICE_NOTICE} />
+              </p>
+            ) : null}
             <DocEditForm
               key={file.blobSha}
               owner={owner}

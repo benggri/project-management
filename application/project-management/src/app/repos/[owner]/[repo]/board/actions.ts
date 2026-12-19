@@ -5,7 +5,7 @@ import { statusLabel } from "@/components/dashboard/status-labels";
 import type { BoardChange } from "@/lib/pm/board";
 import { saveBoard, type BoardSaveResult } from "@/lib/write/board";
 import { loadRepoState } from "@/lib/write/context";
-import { INVALID_REQUEST_MESSAGE, invalid, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
+import { INVALID_REQUEST_MESSAGE, REPO_NOT_FOUND_MESSAGE, invalid } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";

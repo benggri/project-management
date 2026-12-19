@@ -134,7 +134,7 @@ describe("recordTestRun", () => {
     expect(tr(r)).toEqual({
       ok: true,
       message: "실행 결과를 기록했습니다(실패)",
-      links: [{ label: "BUG 만들기", url: bugFromTestHref("o", "r", TEST_1) }],
+      links: [{ label: "버그 만들기", url: bugFromTestHref("o", "r", TEST_1) }],
     });
     expect(f.file("main", TEST_1)).toBe(
       testDoc("failed", `# 로그인\n\n${TABLE}| 2026-12-18 10:30 | bob | 실패 | 토큰 만료 |\n`),

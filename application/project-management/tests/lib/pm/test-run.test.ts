@@ -60,7 +60,7 @@ describe("appendRunRow", () => {
 describe("run table language", () => {
   const koBody = `# T\n\n${emptyRunTable("ko")}${row}\n`;
 
-  it("english writer appends to korean run table in korean", () => {
+  it("appendRunRow keeps an existing korean run table korean for an english writer", () => {
     const enRow = formatRunRow({ at, login: "frank", passed: true, memo: "", locale: "ko" });
     expect(enRow).toBe(row);
     expect(appendRunRow(koBody, enRow as string, "en")).toBe(`${koBody}${row}\n`);

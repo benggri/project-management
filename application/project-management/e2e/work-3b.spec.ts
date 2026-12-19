@@ -139,7 +139,7 @@ test("qa creates test, readies it, records failure then pass", async ({ page }) 
   await record.getByLabel("메모").fill("토큰 만료 시 오류");
   await record.getByRole("button", { name: "기록" }).click();
   await expect(record.getByText("실행 결과를 기록했습니다(실패)")).toBeVisible();
-  await expect(record.getByRole("link", { name: "BUG 만들기" })).toBeVisible();
+  await expect(record.getByRole("link", { name: "버그 만들기" })).toBeVisible();
   await shot(page, "61-test-record-failed");
 
   await page.reload();
@@ -179,7 +179,7 @@ test("broken run history is refused", async ({ page }) => {
 test("qa files bug from failed test", async ({ page }) => {
   await loginAs(page, "frank");
   await page.goto(TEST_001);
-  await page.getByRole("link", { name: "BUG 만들기" }).click();
+  await page.getByRole("link", { name: "버그 만들기" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "새 BUG" })).toBeVisible();
   await expect(page.getByLabel("Story")).toHaveValue(/STORY-001-kakao\/story\.md$/);
   await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 TEST: TEST-001/);
