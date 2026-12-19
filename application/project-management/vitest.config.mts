@@ -29,6 +29,7 @@ export default defineConfig({
       ],
       reporter: ["text-summary", "lcov"],
       reportsDirectory: "coverage",
+      thresholds: { statements: 95, branches: 95, functions: 95, lines: 95 },
     },
   },
 });
