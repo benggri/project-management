@@ -22,7 +22,7 @@ export function mergeOpenChangeRequests(
     if (filesTruncated) {
       warnings.push({
         path: `#${changeRequest.id}`,
-        message: msg("pm.review.filesTruncated", { id: changeRequest.id, max: MAX_CR_FILES }),
+        message: msg("pm.review.filesTruncated", { id: changeRequest.id, max: String(MAX_CR_FILES) }),
       });
     }
     for (const doc of docs) {

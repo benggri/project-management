@@ -36,12 +36,12 @@ export async function splitRequirement(
   if (!req || req.type !== "requirement" || isRetired(req)) return reject(invalid(msg("write.split.sourceNotFound")));
   if (req.status !== "accepted") return reject(invalid(msg("write.split.notAccepted")));
   if (input.items.length < 1 || input.items.length > MAX_SPLIT_ITEMS) {
-    return reject(invalid(msg("write.split.itemCount", { max: MAX_SPLIT_ITEMS })));
+    return reject(invalid(msg("write.split.itemCount", { max: String(MAX_SPLIT_ITEMS) })));
   }
   const items = input.items.map((i) => ({ ...i, title: i.title.trim() }));
   for (const [n, item] of items.entries()) {
     const problem = validateTitleBody(item.title, item.body);
-    if (problem) return reject(invalid(msg("write.split.itemProblem", { n: n + 1, problem })));
+    if (problem) return reject(invalid(msg("write.split.itemProblem", { n: String(n + 1), problem })));
   }
 
   const head = await vcs.getBranchHead(ref, repo.defaultBranch).catch((e) => e);

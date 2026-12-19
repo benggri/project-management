@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "@/i18n/translate";
+import { LOCKED_MESSAGE } from "@/lib/write/result";
 import { msg, type MessageKey } from "@/i18n/types";
 
 afterEach(() => vi.restoreAllMocks());
@@ -18,6 +19,13 @@ const ENTITIES = {
 } as const;
 
 describe("translator", () => {
+  it("keeps identifiers ungrouped while quantities are grouped", () => {
+    for (const locale of ["ko", "en"] as const) {
+      expect(createTranslator(locale).msg(LOCKED_MESSAGE("1234"))).toContain("#1234");
+    }
+    expect(createTranslator("en").t("write.split.itemProblem", { n: String(1234), problem: "x" })).toBe("Item 1234: x");
+  });
+
   it("formats number params for the locale", () => {
     expect(createTranslator("en").t("charts.activitySummary", { count: 1234 })).toBe("1,234 docs/ commits in the last 30 days");
     expect(createTranslator("en").t("charts.activitySummary", { count: 1 })).toBe("1 docs/ commit in the last 30 days");

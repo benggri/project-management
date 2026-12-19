@@ -20,7 +20,7 @@ export function formatRunRow(r: {
   locale?: Locale;
 }): string | { error: Msg } {
   const memo = r.memo.trim().replace(/\r\n|\n|\r/g, " ");
-  if ([...memo].length > MAX_MEMO) return { error: msg("pm.testRun.memoTooLong", { max: MAX_MEMO }) };
+  if ([...memo].length > MAX_MEMO) return { error: msg("pm.testRun.memoTooLong", { max: String(MAX_MEMO) }) };
   const at = kstIso(r.at).slice(0, 16).replace("T", " ");
   const cell = memo.replace(/[\\|]/g, "\\$&");
   const words = RUN_HISTORY[r.locale ?? "ko"];

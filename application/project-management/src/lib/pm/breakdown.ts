@@ -50,7 +50,7 @@ export interface PlannedDoc {
 }
 
 export const MAX_TITLE = 100;
-export const TITLE_PROBLEM: Msg = msg("pm.breakdown.titleProblem", { max: MAX_TITLE });
+export const TITLE_PROBLEM: Msg = msg("pm.breakdown.titleProblem", { max: String(MAX_TITLE) });
 const validTitle = (t: string) => t.length >= 1 && t.length <= MAX_TITLE;
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugify(title)}` : ""}`;
@@ -69,7 +69,7 @@ export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { doc
   const titles = [
     ...(newEpic ? [[msg("entity.epic"), newEpic.title.trim()] as const] : []),
     ...(newStory ? [[msg("entity.story"), newStory.title.trim()] as const] : []),
-    ...items.map((i, n) => [msg("pm.breakdown.itemLabel", { n: n + 1 }), i.title.trim()] as const),
+    ...items.map((i, n) => [msg("pm.breakdown.itemLabel", { n: String(n + 1) }), i.title.trim()] as const),
   ];
   for (const [label, title] of titles) if (!validTitle(title)) return { error: msg("pm.breakdown.titleInvalid", { label, problem: TITLE_PROBLEM }) };
 

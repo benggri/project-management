@@ -39,12 +39,12 @@ export function parseMembers(doc: ParsedDoc | undefined): { entries: MemberEntry
   const seen = new Set<string>();
   raw.forEach((item: unknown, i) => {
     if (item === null || typeof item !== "object" || Array.isArray(item)) {
-      warnings.push(msg("pm.warn.memberNotObject", { index: i }));
+      warnings.push(msg("pm.warn.memberNotObject", { index: String(i) }));
       return;
     }
     const { login, roles, layers } = item as Record<string, unknown>;
     if (typeof login !== "string" || !login) {
-      warnings.push(msg("pm.warn.loginMissing", { index: i }));
+      warnings.push(msg("pm.warn.loginMissing", { index: String(i) }));
       return;
     }
     if (seen.has(key(login))) {
