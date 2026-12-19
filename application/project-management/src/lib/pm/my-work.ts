@@ -129,7 +129,12 @@ export function buildMyWork(input: {
     const pending = reviews
       .filter((r) => r.kind === "REQ" && r.author.toLowerCase() === me && !shown.has(r.docId))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    lists.push(...cap("client", msg("pm.myWork.titleClient"), "trace", [...reqs.map((d) => itemOf(d, reqProgress(d, graph, rows))), ...pending.map(reviewItem)]));
+    lists.push(...cap(
+      "client",
+      msg("pm.myWork.titleClient"),
+      "trace",
+      [...reqs.map((d) => itemOf(d, reqProgress(d, graph, rows))), ...pending.map(reviewItem)],
+    ));
   }
   return lists;
 }

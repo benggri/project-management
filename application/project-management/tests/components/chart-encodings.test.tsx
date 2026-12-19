@@ -34,14 +34,15 @@ describe("chart series encodings", () => {
 
   it("legend shows the same shape and dash", () => {
     const items = ["todo", "review", "done"].map((k) => ({ ...seriesOf(k), value: 1 }));
-    const html = renderToStaticMarkup(<SeriesLegend items={items} />);
+    // 항목마다 따로 그려 순서와 무관하게 해당 swatch만 확인한다.
     for (const s of items) {
+      const html = renderToStaticMarkup(<SeriesLegend items={[s]} />);
       expect(html).toContain(`data-marker="${s.marker}"`);
       if (s.dash) expect(html).toContain(`stroke-dasharray="${s.dash}"`);
     }
     // todo는 실선: 해당 swatch에는 점선 속성이 없다.
-    const todoSvg = /<svg[^>]*data-marker="circle"[^>]*>.*?<\/svg>/.exec(html)?.[0] ?? "";
-    expect(todoSvg).not.toBe("");
-    expect(todoSvg).not.toContain("stroke-dasharray");
+    const todoHtml = renderToStaticMarkup(<SeriesLegend items={[items[0]]} />);
+    expect(todoHtml).toContain("<svg");
+    expect(todoHtml).not.toContain("stroke-dasharray");
   });
 });

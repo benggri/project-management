@@ -211,7 +211,8 @@ async function directChange(
       message,
       files: [oldFile(retireContent(base.content, bundleLink(to.path)))],
     });
-    return r.ok ? { ...r, message: msg("write.lifecycle.superseded", { old, to: idOf(to), via: viaSuffix(r) }) } : unify(r);
+    if (!r.ok) return unify(r);
+    return { ...r, message: msg("write.lifecycle.superseded", { old, to: idOf(to), via: viaSuffix(r) }) };
   }
   const retiring = input.method === "retire";
   const title = t.t(retiring ? "content.retireCommit" : "content.restoreCommit", { old });

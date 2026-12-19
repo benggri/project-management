@@ -182,7 +182,7 @@ test("qa files bug from failed test", async ({ page }) => {
   await page.getByRole("link", { name: "버그 만들기" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "새 버그" })).toBeVisible();
   await expect(page.getByLabel("스토리")).toHaveValue(/STORY-001-kakao\/story\.md$/);
-  await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 TEST: TEST-001/);
+  await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 테스트: TEST-001/);
   await shot(page, "63-bug-new");
   await page.getByLabel("제목").fill("토큰 갱신 실패");
   await expect(page.getByLabel("레이어").getByRole("option", { name: "레이어 없음" })).toHaveCount(1);

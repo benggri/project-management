@@ -46,7 +46,11 @@ function crState(p: GhPull): ChangeRequest["state"] {
   return p.state === "open" ? "open" : "closed";
 }
 
-function mergeMethodFor(flags: { allow_squash_merge?: boolean; allow_merge_commit?: boolean; allow_rebase_merge?: boolean }) {
+function mergeMethodFor(flags: {
+  allow_squash_merge?: boolean;
+  allow_merge_commit?: boolean;
+  allow_rebase_merge?: boolean;
+}) {
   if (flags.allow_squash_merge !== false) return "squash";
   if (flags.allow_merge_commit) return "merge";
   return flags.allow_rebase_merge ? "rebase" : "squash";
@@ -99,7 +103,10 @@ export async function createChangeRequest(
       });
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
-      throw new VcsChangeRequestPartialError("Failed to attach labels", await toChangeRequest(token, repo, { ...created.data, labels: [] }, appSlug));
+      throw new VcsChangeRequestPartialError(
+        "Failed to attach labels",
+        await toChangeRequest(token, repo, { ...created.data, labels: [] }, appSlug),
+      );
     }
   }
   return toChangeRequest(token, repo, withLabels, appSlug);

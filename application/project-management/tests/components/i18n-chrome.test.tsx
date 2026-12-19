@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ owner: "o", repo: "r" }),
 }));
 
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { HeaderBreadcrumb } from "@/components/dashboard/header-breadcrumb";
 import { RepoListSkeleton } from "@/components/dashboard/repo-list-skeleton";

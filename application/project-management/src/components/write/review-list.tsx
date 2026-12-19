@@ -86,7 +86,14 @@ export function ReviewList({ owner, repo, rows }: Readonly<{ owner: string; repo
   const { t } = useT();
   const [sorting, setSorting] = useState<SortingState>([{ id: "document", desc: false }]);
   if (rows.length === 0) {
-    return <StateMessage as="h2" icon={ClipboardCheck} title={t("review.list.emptyTitle")} description={t("review.list.emptyDescription")} />;
+    return (
+      <StateMessage
+        as="h2"
+        icon={ClipboardCheck}
+        title={t("review.list.emptyTitle")}
+        description={t("review.list.emptyDescription")}
+      />
+    );
   }
   return (
     <DataGrid

@@ -186,7 +186,7 @@ describe("lifecycle write helpers", () => {
 });
 
 const crOf = (changedPaths: string[], addedPaths: string[] = [], labels = ["pm:requirement"]): ChangeRequest =>
-  ({ id: "9", url: "https://x/pr/9", labels, changedPaths, addedPaths }) as unknown as ChangeRequest;
+  ({ id: "9", url: "https://x/pr/9", title: "", labels, changedPaths, addedPaths }) as unknown as ChangeRequest;
 const P = (n: string) => `docs/requirements/functional/FR-${n}-x.md`;
 const mainOf = (...docs: ParsedDoc[]) => new Map(docs.map((d) => [d.path, d]));
 
@@ -244,9 +244,13 @@ describe("lifecycleChangeOf races", () => {
       kind: "supersede-new", oldPath: P("001"), newPath: P("007"),
     });
   });
-  it("reads a one-doc PR with no change beyond status as a restore even when main is already current", () => {
+  it("reads a one-doc PR titled as a restore as a restore even when main is already current", () => {
     const current = old;
-    expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(current))).toEqual({ kind: "restore", oldPath: P("001") });
+    const restoreCr = (title: string) => ({ ...crOf([P("001")]), title }) as ChangeRequest;
+    for (const title of ["[FR-001] Restore", "[FR-001] 되살리기"]) {
+      expect(lifecycleChangeOf(restoreCr(title), [old], mainOf(current))).toEqual({ kind: "restore", oldPath: P("001") });
+    }
+    expect(lifecycleChangeOf(restoreCr("[FR-001] Edit"), [old], mainOf(current))).toBeNull();
     const stable = fr("001", "title: A\nstatus: stable");
     expect(lifecycleChangeOf(crOf([P("001")]), [old], mainOf(stable))).toBeNull();
   });
@@ -374,6 +378,9 @@ describe("lifecycleSentence", () => {
     expect(tr(lifecycleSentence({ kind: "retire", oldPath: "a" }, ids))).toBe("이 변경이 병합되면 FR-001이(가) 폐기됩니다");
     expect(tr(lifecycleSentence({ kind: "restore", oldPath: "a" }, ids))).toBe(
       "이 변경이 병합되면 FR-001이(가) 되살아납니다",
+    );
+    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: "a", targetPath: "b" }, { old: "FR-001" }))).toBe(
+      "이 변경이 병합되면 FR-001이(가) 다른 문서로 대체됩니다",
     );
   });
 });

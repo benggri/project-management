@@ -19,7 +19,11 @@ export interface ChartTable {
 const subscribe = () => () => {};
 
 // 서버·첫 클라이언트 렌더는 같은 자리표시자를 그리고, 마운트 뒤에만 Recharts를 그린다.
-export function ChartFrame({ summary, children, size = "md" }: Readonly<{ summary: string; children: ReactNode; size?: "sm" | "md" }>) {
+export function ChartFrame({ summary, children, size = "md" }: Readonly<{
+  summary: string;
+  children: ReactNode;
+  size?: "sm" | "md";
+}>) {
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   return (
     <div role="img" aria-label={summary} className={cn("w-full overflow-hidden", size === "sm" ? "h-40" : "h-56")}>
@@ -82,7 +86,13 @@ export function ChartCardSkeleton({ size = "md" }: Readonly<{ size?: "sm" | "md"
 function ChartStateMessage({ state }: Readonly<{ state: "empty" | "error" }>) {
   const { t } = useT();
   if (state === "empty") {
-    return <StateMessage icon={ChartColumn} title={t("charts.emptyTitle")} description={t("charts.emptyDescription")} />;
+    return (
+      <StateMessage
+        icon={ChartColumn}
+        title={t("charts.emptyTitle")}
+        description={t("charts.emptyDescription")}
+      />
+    );
   }
   return (
     <StateMessage

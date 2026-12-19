@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { WriteResultView } from "@/components/write/write-result";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { msg } from "@/i18n/types";
 import { CONFLICT_MESSAGE, type WriteResult } from "@/lib/write/result";
 

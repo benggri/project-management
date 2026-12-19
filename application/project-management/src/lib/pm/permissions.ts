@@ -97,7 +97,11 @@ function commentDecision(ctx: PermissionContext): Decision {
   return ctx.roles.some((r) => r !== "stakeholder") ? ALLOW_USER : deny(msg("pm.permission.stakeholderNoComment"));
 }
 
-function roleDecision(action: Exclude<WriteAction, "review.comment" | "skeleton.init">, ctx: PermissionContext, editRoles?: Role[]): Decision {
+function roleDecision(
+  action: Exclude<WriteAction, "review.comment" | "skeleton.init">,
+  ctx: PermissionContext,
+  editRoles?: Role[],
+): Decision {
   if (action === "request.edit" && ctx.isAuthor) return ALLOW_USER;
   if (ctx.roles.length === 0) return deny(NO_ROLE_REASON);
   const roleListed = action === "work.edit" || action === "doc.supersede";

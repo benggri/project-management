@@ -61,7 +61,8 @@ function summarize(state: RepoState, input: BreakdownInput, docs: PlannedDoc[]):
   const scope = [epicId, storyId].filter(Boolean).join(" ▸ ");
   const count = docs.filter((d) => d.type === "task" || d.type === "ops-task").length;
   const t = contentT(state);
-  const what = count > 0 ? t.t("content.breakdownTasks", { count }) : t.t("content.breakdownDocs", { count: docs.length });
+  const what =
+    count > 0 ? t.t("content.breakdownTasks", { count }) : t.t("content.breakdownDocs", { count: docs.length });
   const prefix = scope ? `${scope} ` : "";
   return `pm: ${prefix}${what}`;
 }

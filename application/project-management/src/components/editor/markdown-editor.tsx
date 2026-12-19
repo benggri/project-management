@@ -54,7 +54,11 @@ export function MarkdownEditor({
       </TabsContent>
       <TabsContent value="preview">
         <div className="min-h-64 rounded-md border p-3">
-          {value.trim() ? <MarkdownView source={value} /> : <p className="text-sm text-muted-foreground">{t("forms.editor.empty")}</p>}
+          {value.trim() ? (
+            <MarkdownView source={value} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("forms.editor.empty")}</p>
+          )}
         </div>
       </TabsContent>
     </Tabs>

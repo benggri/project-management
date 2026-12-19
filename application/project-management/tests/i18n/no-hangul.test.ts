@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(process.cwd(), "src");
 const HANGUL = /[\uac00-\ud7a3]/;
 // locale-names.ts: 언어 이름은 번역하지 않고 각자 자기 이름으로 표시하므로 영구 허용.
-const ALLOWED = [/^src\/i18n\/locale-names\.ts$/, /^src\/i18n\/messages\/ko\//, /^src\/i18n\/help\/ko\.ts$/, /^src\/lib\/pm\/markers\.ts$/];
+const ALLOWED = [/^src\/i18n\/locale-names\.ts$/, /^src\/i18n\/messages\/ko\//, /^src\/i18n\/help\/(?:ko|tips-ko)\.ts$/, /^src\/lib\/pm\/markers\.ts$/];
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

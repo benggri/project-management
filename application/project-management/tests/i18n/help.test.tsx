@@ -12,10 +12,9 @@ vi.mock("@/i18n/server", () => ({ getLocale: async () => "en" }));
 import Help, { generateMetadata } from "@/app/help/page";
 import { HelpLink } from "@/components/shell/help-link";
 import { HelpPage } from "@/components/help/help-page";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { HELP_CONTENT } from "@/i18n/help";
 import { helpEn } from "@/i18n/help/en";
-import { helpKo } from "@/i18n/help/ko";
 import { en } from "@/i18n/messages/en";
 import { ko } from "@/i18n/messages/ko";
 import { HELP_SECTIONS, HELP_TIPS, helpHref, type HelpSectionId } from "@/lib/help/sections";
@@ -52,7 +51,7 @@ describe("help content", () => {
   });
 
   it("every tip text is at most 75 characters", () => {
-    for (const c of [helpKo, helpEn]) {
+    for (const c of Object.values(HELP_CONTENT)) {
       for (const [id, tip] of Object.entries(c.tips)) {
         expect(tip.text.length, id).toBeLessThanOrEqual(75);
       }

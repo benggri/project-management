@@ -168,7 +168,10 @@ export function DocDetailView({
     <article className="flex max-w-3xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         {ancestors.length > 0 ? (
-          <nav aria-label={t("detail.breadcrumb")} className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+          <nav
+            aria-label={t("detail.breadcrumb")}
+            className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
+          >
             {ancestors.map((a) => (
               <span key={a.path} className="flex items-center gap-1">
                 <RefLink repoPath={repoPath} doc={a} />

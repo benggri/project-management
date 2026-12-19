@@ -21,7 +21,11 @@ import { WriteResultView } from "@/components/write/write-result";
 import type { Decision } from "@/lib/pm/permissions";
 import type { WriteResult } from "@/lib/write/result";
 
-function positiveKey(lifecycle: "supersede" | "retire" | "restore" | undefined, isEdit: boolean, kind: string): MessageKey {
+function positiveKey(
+  lifecycle: "supersede" | "retire" | "restore" | undefined,
+  isEdit: boolean,
+  kind: string,
+): MessageKey {
   if (lifecycle) return `review.actions.approveLifecycle.${lifecycle}`;
   if (isEdit) return "review.actions.acceptChange";
   return kind === "REQ" ? "review.actions.accept" : "review.actions.approve";
@@ -119,7 +123,9 @@ export function ReviewActions({
               {hidden}
               <input type="hidden" name="verdict" value={negative} />
               <DialogHeader>
-                <DialogTitle>{t.t(isEdit ? "review.actions.rejectChangeTitle" : "review.actions.rejectTitle")}</DialogTitle>
+                <DialogTitle>
+                  {t.t(isEdit ? "review.actions.rejectChangeTitle" : "review.actions.rejectTitle")}
+                </DialogTitle>
                 <DialogDescription>{t.t("review.actions.rejectHint")}</DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-1.5">

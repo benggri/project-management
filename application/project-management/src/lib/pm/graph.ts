@@ -114,7 +114,10 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
     if (!d.id) continue;
     const first = byId.get(d.id);
     if (first) {
-      warnings.push({ path: d.path, message: msg("pm.warn.duplicateId", { id: d.id, first: first.path, path: d.path }) });
+      warnings.push({
+        path: d.path,
+        message: msg("pm.warn.duplicateId", { id: d.id, first: first.path, path: d.path }),
+      });
     } else byId.set(d.id, d);
   }
 

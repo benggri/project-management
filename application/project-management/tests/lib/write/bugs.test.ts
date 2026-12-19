@@ -60,10 +60,10 @@ describe("loadBugForm", () => {
   it("default body includes last memo", async () => {
     const memo = setup({ testBody: `# 로그인\n\n${TABLE}| 2026-12-18 10:30 | bob | 실패 | 토큰 만료 |\n` });
     expect((await loadBugForm(memo.client, (await memo.state())!, TEST_1)).defaultBody).toBe(
-      "관련 TEST: TEST-001\n\n마지막 실행 메모: 토큰 만료",
+      "관련 테스트: TEST-001\n\n마지막 실행 메모: 토큰 만료",
     );
     const none = setup();
-    expect((await loadBugForm(none.client, (await none.state())!, TEST_1)).defaultBody).toBe("관련 TEST: TEST-001");
+    expect((await loadBugForm(none.client, (await none.state())!, TEST_1)).defaultBody).toBe("관련 테스트: TEST-001");
   });
 
   it("ignores a path that is not a test", async () => {

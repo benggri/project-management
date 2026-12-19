@@ -325,7 +325,9 @@ export function WorkBoard({
   const visible = applyPending(data.cards.filter((c) => matchesFilters(c, filters, viewer)), pending);
   const statuses = STATUSES[filters.type];
   const columns: (string | null)[] = visible.some((c) => c.status === null) ? [null, ...statuses] : [...statuses];
-  const assignees = [...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))].sort(compareStrings);
+  const assignees = [
+    ...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))
+  ].sort(compareStrings);
 
   const readOnly = !canEdit.allowed;
   const effectiveStatus = (base: BoardCard) => {

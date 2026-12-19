@@ -7,6 +7,9 @@ export const RUN_HISTORY: Record<Locale, { heading: string; header: string; pass
   en: { heading: "## Run history", header: "| Date | Run by | Result | Note |", pass: "Pass", fail: "Fail" },
 };
 
+// 되살리기 PR 제목(content.restorePr)의 두 언어 표식. 제목 번역을 바꾸면 함께 고친다.
+export const RESTORE_TITLE_RE = /^\[[^\]]+\] (?:되살리기|Restore)$/;
+
 export const LOCALES_IN_ORDER: readonly Locale[] = ["ko", "en"];
 
 export const HEADING_RE = /^##[ \t]+(?:실행 이력|Run history)[ \t]*$/;

@@ -92,7 +92,11 @@ async function lookupTags(
   return tagExists;
 }
 
-async function listReconciled(vcs: VcsClient, ref: RepoRef, entries: MemberEntry[]): Promise<ReconciledMember[] | null> {
+async function listReconciled(
+  vcs: VcsClient,
+  ref: RepoRef,
+  entries: MemberEntry[],
+): Promise<ReconciledMember[] | null> {
   try {
     return reconcileMembers(entries, await vcs.listMembers(ref));
   } catch (e) {

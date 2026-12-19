@@ -1,6 +1,6 @@
 import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import type { Permission, VcsClient } from "@/lib/vcs/types";
 
 const state: { vcs: Partial<VcsClient> } = { vcs: {} };

@@ -3,7 +3,13 @@ import { LIFECYCLE_MESSAGES, isRetired, lifecycleChanges } from "@/lib/pm/lifecy
 import { can } from "@/lib/pm/permissions";
 import { parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { VcsChangeRequestPartialError, VcsConflictError, type ChangeRequest, type RepoRef, type VcsClient } from "@/lib/vcs";
+import {
+  VcsChangeRequestPartialError,
+  VcsConflictError,
+  type ChangeRequest,
+  type RepoRef,
+  type VcsClient,
+} from "@/lib/vcs";
 import {
   discardBranch,
   branchLink,
@@ -183,7 +189,12 @@ export async function editDocument(
       body: requestBody(issue, authorLine),
       labels: [label],
     });
-    return { ok: true, message: msg("write.edit.requested", { id }), links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
+    return {
+      ok: true,
+      message: msg("write.edit.requested", { id }),
+      links: [{ label: "PR", url: pr.url }],
+      redirectTo: reviewPath(ref, pr.id),
+    };
   } catch (e) {
     if (e instanceof VcsChangeRequestPartialError) return partialEditFailure(e);
     if (newBranch) {

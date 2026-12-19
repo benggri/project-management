@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RepoMeta } from "@/components/dashboard/repo-meta";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { createTranslator } from "@/i18n/translate";
 
 let locale: "ko" | "en" = "en";

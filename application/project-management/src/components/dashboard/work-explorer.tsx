@@ -174,7 +174,12 @@ export function WorkExplorer({ items, repoPath }: Readonly<{ items: WorkItemView
         <HelpTip tip="work-table" />
       </div>
       {items.length === 0 ? (
-        <StateMessage as="h3" icon={SearchX} title={t("dashboard.work.emptyTitle")} description={t("dashboard.work.emptyDescription")} />
+        <StateMessage
+          as="h3"
+          icon={SearchX}
+          title={t("dashboard.work.emptyTitle")}
+          description={t("dashboard.work.emptyDescription")}
+        />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

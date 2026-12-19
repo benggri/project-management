@@ -5,7 +5,16 @@ import { createDocument, setFields } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
-import { branchLink, branchName, contentT, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import {
+  branchLink,
+  branchName,
+  contentT,
+  discardBranch,
+  permissionContext,
+  reviewPath,
+  validateTitleBody,
+  type RepoState,
+} from "./context";
 import {
   FAILED_MESSAGE,
   PARTIAL_MESSAGE,
@@ -82,7 +91,11 @@ async function createRequestBranch(c: RequestCtx, created: ResultLink[]): Promis
         if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
         await vcs.createBranch(ref, branch, head);
         created.push(branchLink(ref, branch));
-        await vcs.commitFiles(ref, branch, { message: trailer(t.t("content.requestCommit", { id })), files: [{ path, content, baseBlobSha: null }] });
+        await vcs.commitFiles(
+          ref,
+          branch,
+          { message: trailer(t.t("content.requestCommit", { id })), files: [{ path, content, baseBlobSha: null }] },
+        );
       } catch (e) {
         if (created.length > 0) {
           await discardBranch(vcs, ref, branch, repo.defaultBranch);
@@ -128,7 +141,12 @@ async function openRequestIssueAndPr(c: RequestCtx, draft: Draft, created: Resul
     flags.pr = true;
     created.push({ label: "PR", url: pr.url });
     await vcs.updateConversation(ref, issue.id, { body: withAuthor(`${issueBody}\nPR: ${pr.url}`) });
-    return { ok: true, message: msg("write.request.registered", { id }), links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
+    return {
+      ok: true,
+      message: msg("write.request.registered", { id }),
+      links: [created[2], created[1]],
+      redirectTo: reviewPath(ref, pr.id),
+    };
   } catch (e) {
     return requestFailure(c, draft, created, e, flags);
   }
@@ -154,7 +172,9 @@ async function requestFailure(
     await discardBranch(vcs, state.ref, branch, state.repo.defaultBranch);
     created.shift();
   }
-  if (created.length === 0) return e instanceof VcsAuthError ? forbidden(SERVICE_TOKEN_MESSAGE) : invalid(FAILED_MESSAGE(id));
+  if (created.length === 0) {
+    return e instanceof VcsAuthError ? forbidden(SERVICE_TOKEN_MESSAGE) : invalid(FAILED_MESSAGE(id));
+  }
   if (e instanceof VcsAuthError) return forbidden(SERVICE_TOKEN_MESSAGE, created);
   return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
 }

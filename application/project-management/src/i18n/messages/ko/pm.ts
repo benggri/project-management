@@ -84,6 +84,7 @@ export const pm = {
     sentenceRetire: "이 변경이 병합되면 {old}이(가) 폐기됩니다",
     sentenceRestore: "이 변경이 병합되면 {old}이(가) 되살아납니다",
     sentenceSupersede: "이 변경이 병합되면 {old}이(가) {new}(으)로 대체됩니다",
+    sentenceSupersedeUnknown: "이 변경이 병합되면 {old}이(가) 다른 문서로 대체됩니다",
     verb: { supersede: "대체", retire: "폐기", restore: "되살리기" },
   },
   myWork: {

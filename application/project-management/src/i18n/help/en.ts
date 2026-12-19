@@ -1,6 +1,6 @@
-import type { HelpContent } from "./ko";
+import type { HelpBody } from "./ko";
 
-export const helpEn: HelpContent = {
+export const helpEn: HelpBody = {
   title: "Help",
   intro:
     "This app reads the docs/ folder of your repository and shows progress from requirement to release on one screen. Every status lives in the repository documents; the app is the window for reading and writing them.",
@@ -244,38 +244,4 @@ export const helpEn: HelpContent = {
     "QA tests and files a bug when a test fails",
     "An owner or manager bundles it into a release",
   ],
-  tips: {
-    pipeline: { name: "progress stages", text: "Check how many items sit at each stage, from requirement to release." },
-    "trace-rail": { name: "progress bars", text: "Compare task progress and test pass rate on a single line." },
-    attention: { name: "attention cards", text: "Scan approvals, failed tests and warnings, then select one to jump." },
-    unsplit: { name: "awaiting split", text: "Start a split for accepted REQs that have no FR/NFR yet." },
-    "trace-table": { name: "traceability matrix", text: "Follow each REQ through FR/NFR, tasks, tests and release." },
-    "work-table": { name: "work list", text: "Find epics, stories and tasks by type, status or assignee." },
-    "chart-status": { name: "status chart", text: "Compare documents by status. Shapes and numbers also tell them apart." },
-    "chart-layer": { name: "layer chart", text: "Compare task progress across frontend, BFF and backend." },
-    "chart-activity": { name: "activity chart", text: "See document changes per day from the latest commits." },
-    warnings: { name: "warnings", text: "Find documents with format problems, then open and fix them." },
-    "my-work": { name: "my work", text: "See the work for your role, or your own REQ progress." },
-    members: { name: "members", text: "Review roles and permissions, and edit them if you are allowed." },
-    "direct-banner": { name: "PR notice", text: "Merge the waiting pull requests for changes to take effect here." },
-    board: { name: "work board", text: "Read work by status column and move it if you have permission." },
-    "board-filters": { name: "board filters", text: "Narrow the board to your own items or one type." },
-    "review-list": { name: "review list", text: "Open a pull request waiting for a decision to read it and comment." },
-    "review-decision": { name: "review decision", text: "Choose accept, approve or reject. A rejection needs a reason." },
-    "review-thread": { name: "comments", text: "Post a question or change request and read the replies." },
-    "doc-trace": { name: "linked documents", text: "Follow linked documents above and below, plus issues and PRs." },
-    "doc-edit": { name: "editing", text: "Change title, body, status or assignee. It is saved as a PR or commit." },
-    "test-record": { name: "result record", text: "Record each run as pass or fail and add a note." },
-    "release-status": { name: "release status", text: "Set Released once the Git tag is found." },
-    "lifecycle-banner": { name: "lifecycle banner", text: "Check whether the document is replaced, retired or under change review." },
-    "form-request": { name: "new request form", text: "Describe what you need in the title and body. Submitting starts a review." },
-    "form-split": { name: "split form", text: "Divide the REQ into FR and NFR items and pick a type for each." },
-    "form-breakdown": { name: "breakdown form", text: "Pick or create epics, stories and tasks, and assign people." },
-    "form-test": { name: "test form", text: "Describe what to verify and the steps to check it." },
-    "form-bug": { name: "bug form", text: "Describe how to reproduce it and pick the related story." },
-    "form-release": { name: "release form", text: "Enter the date, tag and tasks. For another repository, add owner/name." },
-    "form-members": { name: "roles form", text: "Pick each member's role. Saving opens a role change pull request." },
-    "form-lifecycle": { name: "replace or retire form", text: "Pick a replacement or give a reason to retire. It applies after approval." },
-    "form-repo-new": { name: "new repository form", text: "Name the repository. A document structure is created with it." },
-  },
 };

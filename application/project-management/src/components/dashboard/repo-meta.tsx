@@ -24,7 +24,13 @@ export async function RepoMeta({
       </div>
       <p className="text-sm text-muted-foreground">
         {isPrivate ? t("shell.repos.private") : t("shell.repos.public")} · {defaultBranch}
-        {commitSha ? <> · {t("dashboard.meta.commit")} <code>{commitSha.slice(0, 7)}</code></> : null} · <LocalTime iso={fetchedAt} template={t("dashboard.meta.fetched", { time: "{time}" })} />
+        {commitSha ? (
+          <>
+            {" "}
+            · {t("dashboard.meta.commit")} <code>{commitSha.slice(0, 7)}</code>
+          </>
+        ) : null}{" "}
+        · <LocalTime iso={fetchedAt} template={t("dashboard.meta.fetched", { time: "{time}" })} />
       </p>
     </div>
   );

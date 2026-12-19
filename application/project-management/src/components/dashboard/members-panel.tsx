@@ -100,12 +100,18 @@ export async function MembersPanel({
   pendingMembers: ChangeRequest[];
 }>) {
   const { t } = await getT();
-  const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} t={t} />;
+  const header =
+    <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} t={t} />;
   if (members === null) {
     return (
       <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
         {header}
-        <StateMessage as="h3" icon={Users} title={t("dashboard.members.unavailableTitle")} description={t("dashboard.members.unavailableDescription")} />
+        <StateMessage
+          as="h3"
+          icon={Users}
+          title={t("dashboard.members.unavailableTitle")}
+          description={t("dashboard.members.unavailableDescription")}
+        />
       </section>
     );
   }

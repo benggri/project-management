@@ -14,7 +14,7 @@ import { SectionNav } from "@/components/dashboard/section-nav";
 import { SkeletonOffer } from "@/components/dashboard/skeleton-offer";
 import { UnsplitReqs } from "@/components/dashboard/unsplit-reqs";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { msg } from "@/i18n/types";
 import type { MyWorkList } from "@/lib/pm/my-work";
 import type { ReconciledMember } from "@/lib/pm/members";

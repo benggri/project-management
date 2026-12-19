@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { WorkBoard } from "@/components/board/work-board";
 import { BreakdownForm } from "@/components/write/breakdown-form";
 import { BugForm } from "@/components/write/bug-form";

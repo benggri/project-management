@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { createTranslator, type Translator } from "./translate";
-import type { Locale } from "./types";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createTranslatorFor, type Translator } from "./translator";
+import type { Locale, Messages } from "./types";
 
 const LocaleContext = createContext<Locale>("ko");
+const MessagesContext = createContext<Messages | null>(null);
 
 function HtmlLang({ locale }: { locale: Locale }) {
   useEffect(() => {
@@ -13,11 +14,18 @@ function HtmlLang({ locale }: { locale: Locale }) {
   return null;
 }
 
-export function I18nProvider({ locale, children }: Readonly<{ locale: Locale; children: ReactNode }>) {
+// 서버가 현재 언어의 사전만 넘기므로 클라이언트 번들에는 사전이 들어가지 않는다.
+export function I18nProvider({
+  locale,
+  messages,
+  children,
+}: Readonly<{ locale: Locale; messages: Messages; children: ReactNode }>) {
   return (
     <LocaleContext.Provider value={locale}>
-      <HtmlLang locale={locale} />
-      {children}
+      <MessagesContext.Provider value={messages}>
+        <HtmlLang locale={locale} />
+        {children}
+      </MessagesContext.Provider>
     </LocaleContext.Provider>
   );
 }
@@ -27,5 +35,8 @@ export function useLocale(): Locale {
 }
 
 export function useT(): Translator {
-  return createTranslator(useLocale());
+  const locale = useLocale();
+  const messages = useContext(MessagesContext);
+  if (!messages) throw new Error("useT must be used inside I18nProvider");
+  return useMemo(() => createTranslatorFor(locale, messages), [locale, messages]);
 }

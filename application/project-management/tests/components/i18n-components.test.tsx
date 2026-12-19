@@ -10,7 +10,7 @@ vi.mock("@/i18n/actions", () => ({ setLocaleAction: (...args: unknown[]) => setL
 
 import { LocalTime } from "@/components/dashboard/local-time";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;

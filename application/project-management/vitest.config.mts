@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: [
+      // 공급자 없이 그려 보는 테스트가 사전을 직접 읽도록 useT만 대체한다.
+      { find: /^@\/i18n\/client$/, replacement: fileURLToPath(new URL("./tests/helpers/client-shim.tsx", import.meta.url)) },
       { find: /^@\/tests\//, replacement: fileURLToPath(new URL("./tests/", import.meta.url)) },
       { find: /^@\//, replacement: fileURLToPath(new URL("./src/", import.meta.url)) },
     ],
@@ -23,6 +25,8 @@ export default defineConfig({
         "src/i18n/messages/**", // 문자열 카탈로그(데이터)
         "src/i18n/help/en.ts", // 도움말 본문(데이터)
         "src/i18n/help/ko.ts", // 도움말 본문(데이터)
+        "src/i18n/help/tips-en.ts", // 툴팁 문구(데이터)
+        "src/i18n/help/tips-ko.ts", // 툴팁 문구(데이터)
         "src/i18n/help/index.ts", // 데이터 매핑
         "src/i18n/locale-names.ts", // 상수
         "src/components/shared/ui/index.ts", // re-export 전용

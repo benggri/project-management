@@ -109,7 +109,10 @@ function headZ(isDragging: boolean, pinned: boolean): string {
   return pinned ? "z-10 sm:z-20" : "z-10";
 }
 
-function HeaderCell<T extends RowData>({ header, pinned }: Readonly<{ header: Header<GridFeatures, T, unknown>; pinned: boolean }>) {
+function HeaderCell<T extends RowData>({ header, pinned }: Readonly<{
+  header: Header<GridFeatures, T, unknown>;
+  pinned: boolean;
+}>) {
   const { t } = useT();
   const { column } = header;
   const label = columnLabel(header);

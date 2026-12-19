@@ -91,7 +91,7 @@ export const write: Messages["write"] = {
     pass: "Pass",
     fail: "Fail",
     recorded: "Recorded the run result ({result}){via}",
-    createBug: "Create BUG",
+    createBug: "Create bug",
   },
   release: {
     badDate: "Enter the date as YYYY-MM-DD",

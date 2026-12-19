@@ -210,7 +210,13 @@ export function LifecycleForm({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
-            <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.body} label={t("forms.body")} />
+            <MarkdownEditor
+              name="body"
+              value={body}
+              onChange={setBody}
+              initialValue={data.body}
+              label={t("forms.body")}
+            />
           </>
         ) : null}
         {method === "existing" ? (

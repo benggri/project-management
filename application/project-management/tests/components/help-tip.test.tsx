@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HelpTip } from "@/components/help/help-tip";
 import { PageHelp } from "@/components/help/page-help";
 import { StateMessage } from "@/components/shared/state-message";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { HELP_CONTENT } from "@/i18n/help";
 import { HELP_SECTIONS, HELP_TIPS, type HelpTipId } from "@/lib/help/sections";
 

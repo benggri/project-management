@@ -78,8 +78,13 @@ async function waitForHead(
   return head;
 }
 
-function noAppAccessResult(installations: ServiceInstallation[], owner: string, link: { label: Msg; url: string }): WriteResult {
-  const settingsUrl = installations.find((i) => i.account.toLowerCase() === owner.toLowerCase())?.settingsUrl ?? installUrl();
+function noAppAccessResult(
+  installations: ServiceInstallation[],
+  owner: string,
+  link: { label: Msg; url: string },
+): WriteResult {
+  const owned = installations.find((i) => i.account.toLowerCase() === owner.toLowerCase());
+  const settingsUrl = owned?.settingsUrl ?? installUrl();
   return {
     ok: true,
     message: REPO_NO_APP_ACCESS_MESSAGE,

@@ -103,7 +103,13 @@ async function prepareRun(
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
   if (!parsed || !["ready", "passed", "failed"].includes(parsed.status ?? "")) return invalid(NOT_READY);
   const tableLocale = runTableLocale(parsed.body) ?? state.locale;
-  const row = formatRunRow({ at: input.now ?? new Date(), login: state.viewer.login, passed: input.passed, memo: input.memo, locale: tableLocale });
+  const row = formatRunRow({
+    at: input.now ?? new Date(),
+    login: state.viewer.login,
+    passed: input.passed,
+    memo: input.memo,
+    locale: tableLocale,
+  });
   if (typeof row !== "string") return invalid(row.error);
   const body = appendRunRow(parsed.body, row, tableLocale);
   if (typeof body !== "string") return invalid(body.error);
@@ -142,8 +148,16 @@ export async function recordTestRun(vcs: VcsClient, state: RepoState, input: Run
     if (!r.ok) {
       return r.code === "conflict" ? { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] } : r;
     }
-    const links = input.passed ? [] : [{ label: msg("write.test.createBug"), url: bugFromTestHref(state.ref.owner, state.ref.name, input.path) }];
-    return { ok: true, message: msg("write.test.recorded", { result: label, via: viaSuffix(r) }), links: [...links, ...r.links] };
+    const bugLink = {
+      label: msg("write.test.createBug"),
+      url: bugFromTestHref(state.ref.owner, state.ref.name, input.path),
+    };
+    const links = input.passed ? [] : [bugLink];
+    return {
+      ok: true,
+      message: msg("write.test.recorded", { result: label, via: viaSuffix(r) }),
+      links: [...links, ...r.links],
+    };
   } catch (e) {
     return toWriteError(e);
   }

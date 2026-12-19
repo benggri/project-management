@@ -84,6 +84,7 @@ export const pm: Messages["pm"] = {
     sentenceRetire: "When this change is merged, {old} will be retired",
     sentenceRestore: "When this change is merged, {old} will be restored",
     sentenceSupersede: "When this change is merged, {old} will be replaced by {new}",
+    sentenceSupersedeUnknown: "When this change is merged, {old} will be replaced by another document",
     verb: { supersede: "Replace", retire: "Retire", restore: "Restore" },
   },
   myWork: {

@@ -201,7 +201,11 @@ describe("recordTestRun", () => {
   it("refuses a reordered header and commits nothing", async () => {
     const reordered = "# 로그인\n\n## 실행 이력\n\n| 일시 | 결과 | 실행자 | 메모 |\n|---|---|---|---|\n";
     const f = setup({ extra: { [TEST_1]: testDoc("ready", reordered) } });
-    expect(tr(await run(f, { passed: true }))).toMatchObject({ ok: false, code: "invalid", message: tr(RUN_TABLE_PROBLEM) });
+    expect(tr(await run(f, { passed: true }))).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: tr(RUN_TABLE_PROBLEM),
+    });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 

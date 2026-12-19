@@ -14,6 +14,11 @@ function register(el: HTMLElement | null) {
   listeners.forEach((l) => l());
 }
 
+// 자리는 하나뿐이라는 전제: 다른 자리가 이미 등록됐다면 먼저 정리되는 자리가 현재 자리를 지우지 않는다.
+function unregister(el: HTMLElement) {
+  if (slotEl === el) register(null);
+}
+
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
   return () => {
@@ -22,7 +27,12 @@ function subscribe(onChange: () => void) {
 }
 
 export function HeaderMenuSlot() {
-  return <div ref={register} id={HEADER_MENU_SLOT_ID} className="flex shrink-0 items-center empty:hidden md:hidden" />;
+  const ref = (el: HTMLDivElement | null) => {
+    if (!el) return;
+    register(el);
+    return () => unregister(el);
+  };
+  return <div ref={ref} id={HEADER_MENU_SLOT_ID} className="flex shrink-0 items-center empty:hidden md:hidden" />;
 }
 
 export function HeaderMenuPortal({ children }: { children: ReactNode }) {

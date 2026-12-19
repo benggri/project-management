@@ -169,7 +169,9 @@ export function BreakdownForm({
           onChange={(e) => setEpicTitle(e.target.value)}
         />
         {existingStory ? <span className="text-sm text-muted-foreground">
-            {t("forms.breakdown.storyEpic", { epic: lockedEpic ? `${lockedEpic.id} ${lockedEpic.title}` : t("forms.breakdown.noEpic") })}
+            {t("forms.breakdown.storyEpic", {
+              epic: lockedEpic ? `${lockedEpic.id} ${lockedEpic.title}` : t("forms.breakdown.noEpic"),
+            })}
           </span> : null}
       </fieldset>
 

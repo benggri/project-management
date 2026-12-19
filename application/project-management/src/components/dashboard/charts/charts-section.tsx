@@ -41,7 +41,12 @@ export async function ChartsSection({
         <StatusDonut
           title={t("charts.testResult")}
           counts={test}
-          summary={t("charts.testSummary", { count: sum(test), passed: countOf(test, "passed"), failed: countOf(test, "failed") })}
+          summary={
+            t(
+              "charts.testSummary",
+              { count: sum(test), passed: countOf(test, "passed"), failed: countOf(test, "failed") },
+            )
+          }
         />
       </div>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

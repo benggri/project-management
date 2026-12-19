@@ -140,7 +140,9 @@ function assigneeChangeProblem(
   const d = can("work.assign", ctx);
   if (!d.allowed) return { message: cardProblem(card.id, d.reason), denied: true };
   const problem =
-    assignee.to === assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, assignee.to);
+    assignee.to === assignee.from
+      ? INVALID_REQUEST_MESSAGE
+      : assigneeProblemIn(pool, card.type, card.layer, assignee.to);
   return problem ? { message: cardProblem(card.id, problem), denied: false } : null;
 }
 

@@ -35,13 +35,24 @@ export function StatusDonut({
       summary={summary}
       size="sm"
       state={items.length === 0 ? "empty" : "ok"}
-      table={{ head: [t("charts.statusColumn"), t("charts.countColumn")], rows: items.map((s) => [msg(s.label), s.value]) }}
+      table={{
+        head: [t("charts.statusColumn"), t("charts.countColumn")],
+        rows: items.map((s) => [msg(s.label), s.value]),
+      }}
       legend={<SeriesLegend items={items} />}
     >
       <ChartContainer config={{}} className="aspect-auto h-full w-full">
         <PieChart accessibilityLayer={false}>
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          <Pie data={pieData} dataKey="value" nameKey="label" innerRadius="55%" outerRadius="85%" strokeWidth={1.5} isAnimationActive={false} />
+          <Pie
+            data={pieData}
+            dataKey="value"
+            nameKey="label"
+            innerRadius="55%"
+            outerRadius="85%"
+            strokeWidth={1.5}
+            isAnimationActive={false}
+          />
         </PieChart>
       </ChartContainer>
     </ChartCard>

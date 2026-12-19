@@ -98,7 +98,13 @@ export function BugForm({
           </select>
         </div>
       </div>
-      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.defaultBody} label={t("forms.body")} />
+      <MarkdownEditor
+        name="body"
+        value={body}
+        onChange={setBody}
+        initialValue={data.defaultBody}
+        label={t("forms.body")}
+      />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>

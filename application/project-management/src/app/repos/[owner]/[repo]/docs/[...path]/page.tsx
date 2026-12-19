@@ -19,7 +19,14 @@ import { withVcs } from "@/lib/with-vcs";
 import { editRefusal, tryLoadDocEdit } from "@/lib/write/doc-edit";
 import { bugFromTestHref } from "@/lib/write/tests";
 import { loadConversation } from "@/lib/write/conversation";
-import { issueIdOf, loadRepoState, openChangeRequestDocs, permissionContext, reviewPath, type RepoState } from "@/lib/write/context";
+import {
+  issueIdOf,
+  loadRepoState,
+  openChangeRequestDocs,
+  permissionContext,
+  reviewPath,
+  type RepoState,
+} from "@/lib/write/context";
 import { LIFECYCLE_SEGMENT, LifecycleContent } from "./lifecycle-content";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
 import { getLocale, getT } from "@/i18n/server";
@@ -105,7 +112,11 @@ async function TestRecordSection({
         decision={testRunDecision(testWrite, doc.status)}
         action={recordTestRunAction}
       />
-      <ActionEntry decision={can("bug.create", ctx)} href={bugFromTestHref(owner, repo, doc.path)} label={t("write.test.createBug")} />
+      <ActionEntry
+        decision={can("bug.create", ctx)}
+        href={bugFromTestHref(owner, repo, doc.path)}
+        label={t("write.test.createBug")}
+      />
     </>
   );
 }
@@ -214,7 +225,8 @@ async function DocContent({ params }: Readonly<{ params: DocParams }>) {
       <TestRecordSection owner={owner} repo={repo} doc={doc} ctx={ctx} />
     ) : null;
   const issueId = CONVERSATION_TYPES.includes(doc.type) ? issueIdOf(doc.fields) : null;
-  const conversation = issueId ? <ConversationSection owner={owner} repo={repo} state={state} doc={doc} issueId={issueId} /> : null;
+  const conversation =
+    issueId ? <ConversationSection owner={owner} repo={repo} state={state} doc={doc} issueId={issueId} /> : null;
   const mainByPath = new Map(state.docs.filter((d) => !d.review?.isNew).map((d) => [d.path, d]));
   const pending = pendingLifecycle(doc.path, mainByPath, openChangeRequestDocs(state));
   return (

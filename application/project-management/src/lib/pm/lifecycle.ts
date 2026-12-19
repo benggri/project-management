@@ -2,6 +2,7 @@ import { compareStrings, stripTrailing } from "@/lib/strings";
 import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ChangeRequest } from "@/lib/vcs";
+import { RESTORE_TITLE_RE } from "@/lib/pm/markers";
 import { LINK_FIELDS, linkValues } from "@/lib/pm/links";
 import { resolveLink } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
@@ -298,7 +299,7 @@ function supersedeNewChange(
 }
 
 export function lifecycleChangeOf(
-  cr: Pick<ChangeRequest, "changedPaths" | "addedPaths">,
+  cr: Pick<ChangeRequest, "changedPaths" | "addedPaths"> & { title?: string },
   head: ParsedDoc[],
   main: Map<string, ParsedDoc>,
 ): LifecycleChange | null {
@@ -316,8 +317,8 @@ export function lifecycleChangeOf(
     return to === null ? { kind: "retire", oldPath } : { kind: "supersede", oldPath, targetPath: to };
   }
   if (h.fields.superseded_by !== undefined) return null;
-  // 기본 브랜치에서 이미 되살아났어도 상태 외 변경이 없는 1문서 PR은 되살리기 요청으로 알아본다(승인 때 거부된다).
-  if (!isRetired(m) && lifecycleFieldsDiffer(h, m)) return null;
+  // 기본 브랜치에서 이미 되살아났어도 되살리기 제목이 붙은 1문서 PR은 되살리기 요청으로 알아본다(승인 때 거부된다).
+  if (!isRetired(m) && (lifecycleFieldsDiffer(h, m) || !RESTORE_TITLE_RE.test(cr.title ?? ""))) return null;
   return { kind: "restore", oldPath };
 }
 
@@ -401,7 +402,8 @@ export const lifecycleVerbOf = (change: LifecycleChange): PendingVerb => VERB_OF
 export function lifecycleSentence(change: LifecycleChange, ids: { old: string; new?: string }): Msg {
   if (change.kind === "retire") return msg("pm.lifecycle.sentenceRetire", { old: ids.old });
   if (change.kind === "restore") return msg("pm.lifecycle.sentenceRestore", { old: ids.old });
-  return msg("pm.lifecycle.sentenceSupersede", { old: ids.old, new: ids.new ?? "" });
+  if (ids.new === undefined) return msg("pm.lifecycle.sentenceSupersedeUnknown", { old: ids.old });
+  return msg("pm.lifecycle.sentenceSupersede", { old: ids.old, new: ids.new });
 }
 
 // pm:direct PR은 다른 직접 수정도 함께 담으므로 문서별로 폐기 상태가 바뀌었는지 본다.

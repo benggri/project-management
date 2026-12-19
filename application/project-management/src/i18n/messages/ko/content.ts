@@ -19,7 +19,7 @@ export const content = {
   breakdownTasks: { other: "작업 {count}건 추가" },
   breakdownDocs: { other: "문서 {count}건 추가" },
   bugRegister: "pm: {id} 등록",
-  bugRelatedTest: "관련 TEST: {id}",
+  bugRelatedTest: "관련 테스트: {id}",
   bugLastNote: "마지막 실행 메모: {memo}",
   createDoc: "pm: {id} 작성",
   testRunCommit: "pm: {id} 실행 결과 기록({result})",

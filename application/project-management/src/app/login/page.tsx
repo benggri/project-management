@@ -22,7 +22,8 @@ const ERRORS = {
 
 async function ErrorAlert({ searchParams }: Readonly<Pick<PageProps<"/login">, "searchParams">>) {
   const [{ error }, { t }] = await Promise.all([searchParams, getT()]);
-  const key = typeof error === "string" && Object.hasOwn(ERRORS, error) ? ERRORS[error as keyof typeof ERRORS] : undefined;
+  const known = typeof error === "string" && Object.hasOwn(ERRORS, error);
+  const key = known ? ERRORS[error as keyof typeof ERRORS] : undefined;
   if (!key) return null;
   return (
     <Alert variant="destructive">

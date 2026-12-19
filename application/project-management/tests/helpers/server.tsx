@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { prerender } from "react-dom/static";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import type { Locale } from "@/i18n/types";
 
 // Server Components here are async and nested, which renderToStaticMarkup rejects; prerender resolves them.

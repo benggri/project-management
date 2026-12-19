@@ -21,7 +21,7 @@ export const content: Messages["content"] = {
   breakdownTasks: { one: "Add {count} task", other: "Add {count} tasks" },
   breakdownDocs: { one: "Add {count} document", other: "Add {count} documents" },
   bugRegister: "pm: Register {id}",
-  bugRelatedTest: "Related TEST: {id}",
+  bugRelatedTest: "Related test: {id}",
   bugLastNote: "Last run note: {memo}",
   createDoc: "pm: Create {id}",
   testRunCommit: "pm: {id} Record run result ({result})",

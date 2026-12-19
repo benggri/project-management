@@ -122,15 +122,15 @@ describe("english user writes english commit, PR and template", () => {
     const note = (table: string, row: string) => make({ [TEST_1]: testDoc(`# Login\n\n${table}${row}\n`) });
     const en = note(EN_TABLE, "| a | u | Fail | token expired |");
     expect((await loadBugForm(en.client, await stateOf(en, "en"), TEST_1)).defaultBody).toBe(
-      "Related TEST: TEST-001\n\nLast run note: token expired",
+      "Related test: TEST-001\n\nLast run note: token expired",
     );
     const ko = note(KO_TABLE, "| a | u | 실패 | 토큰 만료 |");
     expect((await loadBugForm(ko.client, await stateOf(ko, "ko"), TEST_1)).defaultBody).toBe(
-      "관련 TEST: TEST-001\n\n마지막 실행 메모: 토큰 만료",
+      "관련 테스트: TEST-001\n\n마지막 실행 메모: 토큰 만료",
     );
     const mixed = note(KO_TABLE, "| a | u | 실패 | 혼합 |");
     expect((await loadBugForm(mixed.client, await stateOf(mixed, "en"), TEST_1)).defaultBody).toBe(
-      "Related TEST: TEST-001\n\nLast run note: 혼합",
+      "Related test: TEST-001\n\nLast run note: 혼합",
     );
   });
 

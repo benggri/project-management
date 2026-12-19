@@ -131,9 +131,14 @@ export function describeChange(c: BoardChange, card: BoardCard): Msg {
   const status = c.status ? { from: noneMsg(c.status.from), to: c.status.to } : null;
   const assignee = c.assignee ? { from: noneMsg(c.assignee.from), to: noneMsg(c.assignee.to) } : null;
   if (status && assignee) {
-    return msg("pm.board.describeBoth", { id, from: status.from, to: status.to, aFrom: assignee.from, aTo: assignee.to });
+    return msg(
+      "pm.board.describeBoth",
+      { id, from: status.from, to: status.to, aFrom: assignee.from, aTo: assignee.to },
+    );
   }
-  return status ? msg("pm.board.describeStatus", { id, ...status }) : msg("pm.board.describeAssignee", { id, ...assignee! });
+  return status
+    ? msg("pm.board.describeStatus", { id, ...status })
+    : msg("pm.board.describeAssignee", { id, ...assignee! });
 }
 
 // 방향으로 가장 가까운, 놓을 수 있는 열. 상태 없음(null) 열은 목적지가 될 수 없다.

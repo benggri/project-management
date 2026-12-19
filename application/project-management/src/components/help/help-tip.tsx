@@ -4,12 +4,12 @@ import Link from "next/link";
 import { CircleHelp } from "lucide-react";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/shared/ui";
 import { useLocale, useT } from "@/i18n/client";
-import { HELP_CONTENT } from "@/i18n/help";
+import { HELP_TIPS_CONTENT } from "@/i18n/help/tips";
 import { HELP_TIPS, helpHref, type HelpTipId } from "@/lib/help/sections";
 
 export function HelpTip({ tip }: Readonly<{ tip: HelpTipId }>) {
   const { t } = useT();
-  const { name, text } = HELP_CONTENT[useLocale()].tips[tip];
+  const { name, text } = HELP_TIPS_CONTENT[useLocale()][tip];
   return (
     <Popover>
       <PopoverTrigger

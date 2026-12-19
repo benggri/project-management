@@ -86,7 +86,7 @@ describe("lifecycle edges", () => {
   it("revalidates restore and prints sentences without a new id", () => {
     expect(revalidateLifecycle({ kind: "restore", oldPath: A.path }, [A])).not.toBeNull();
     expect(revalidateLifecycle({ kind: "restore", oldPath: A.path }, [retiredA])).toBeNull();
-    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: A.path, targetPath: "x" }, { old: "FR-001" }))).toBe("이 변경이 병합되면 FR-001이(가) (으)로 대체됩니다");
+    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: A.path, targetPath: "x" }, { old: "FR-001" }))).toBe("이 변경이 병합되면 FR-001이(가) 다른 문서로 대체됩니다");
   });
 });
 

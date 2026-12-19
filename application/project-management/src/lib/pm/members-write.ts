@@ -125,7 +125,14 @@ function editBlockList(s: string, eol: string, node: YAMLSeq, dropped: unknown[]
   return out;
 }
 
-function setExistingList(s: string, eol: string, node: YAMLSeq, key: string, desired: string[], isKnown: (v: string) => boolean): string {
+function setExistingList(
+  s: string,
+  eol: string,
+  node: YAMLSeq,
+  key: string,
+  desired: string[],
+  isKnown: (v: string) => boolean,
+): string {
   const knownItem = (it: unknown): it is Scalar<string> => isStr(it) && isKnown(it.value);
   const have = new Set(node.items.filter(knownItem).map((it) => it.value));
   const want = new Set(desired);
@@ -188,7 +195,13 @@ function removeMember(s: string, seq: YAMLSeq | null, idx: number): string {
   return splice(s, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(item)[1])), "");
 }
 
-function updateMember(s: string, eol: string, edit: Exclude<MemberEdit, { op: "remove" }>, seq: YAMLSeq | null, idx: number): string {
+function updateMember(
+  s: string,
+  eol: string,
+  edit: Exclude<MemberEdit, { op: "remove" }>,
+  seq: YAMLSeq | null,
+  idx: number,
+): string {
   if (!seq || idx < 0) return s;
   const roles = ROLES.filter((r) => edit.roles.includes(r)) as string[];
   let out = setList(s, eol, seq.items[idx] as YAMLMap, "roles", roles, isRole);
@@ -221,7 +234,9 @@ function applyOne(s: string, edit: MemberEdit, eol: string): string {
   const doc = parseYamlDoc(s);
   const { map: root, node, pairIdx } = rootSeq(doc);
   const seq = isSeq(node) ? node : null;
-  if (node && !seq && !(isScalar(node) && node.value === null)) throw new FrontMatterError(msg("pm.frontMatter.membersNotArray"));
+  if (node && !seq && !(isScalar(node) && node.value === null)) {
+    throw new FrontMatterError(msg("pm.frontMatter.membersNotArray"));
+  }
   const idx = seq ? findIndex(seq, edit.login) : -1;
 
   if (edit.op === "remove") return removeMember(s, seq, idx);

@@ -67,7 +67,12 @@ describe("decide", () => {
     const f = setup();
     const cr = await openReq(f);
     const state = { ...(await f.state())!, locale: "en" as const };
-    await decide(f.client, state, { changeRequestId: cr.id, expectedHeadSha: cr.headSha, verdict: "accept", comment: "good" });
+    await decide(f.client, state, {
+      changeRequestId: cr.id,
+      expectedHeadSha: cr.headSha,
+      verdict: "accept",
+      comment: "good",
+    });
     expect([...f.issues.values()][0].comments).toEqual(["Accepted\n\ngood"]);
   });
 
@@ -75,7 +80,12 @@ describe("decide", () => {
     const f = setup();
     const cr = await openReq(f);
     const state = { ...(await f.state())!, locale: "en" as const };
-    await decide(f.client, state, { changeRequestId: cr.id, expectedHeadSha: cr.headSha, verdict: "accept", comment: "good" });
+    await decide(f.client, state, {
+      changeRequestId: cr.id,
+      expectedHeadSha: cr.headSha,
+      verdict: "accept",
+      comment: "good",
+    });
     const messages = f.callsOf("commitFiles").map((c) => JSON.stringify(c.args));
     expect(messages.some((m) => /docs: \S+ Accept/.test(m))).toBe(true);
   });
@@ -342,7 +352,12 @@ describe("decide lifecycle change requests", () => {
   const NEW_FR = "---\ntype: functional-requirement\ntitle: 새 로그인\nx-pm-status: in-review\n---\n\n새 본문\n";
   const NEW_REQ = "---\ntype: requirement\ntitle: 새 요청\nx-pm-status: draft\n---\n\n새 본문\n";
 
-  async function openMulti(f: FakeVcs, files: { path: string; content: string }[], labels: string[]) {
+  async function openMulti(
+    f: FakeVcs,
+    files: { path: string; content: string }[],
+    labels: string[],
+    title = "lifecycle",
+  ) {
     const head = (await f.client.getBranchHead(f.ref, "main"))!;
     const branch = `pm/lc-${f.prs.size}`;
     await f.client.createBranch(f.ref, branch, head);
@@ -352,7 +367,7 @@ describe("decide lifecycle change requests", () => {
       ),
     );
     await f.client.commitFiles(f.ref, branch, { message: "m", files: withBase });
-    return f.client.createChangeRequest(f.ref, { head: branch, base: "main", title: "lifecycle", body: "", labels });
+    return f.client.createChangeRequest(f.ref, { head: branch, base: "main", title, body: "", labels });
   }
   const supersedeNewFr = (f: FakeVcs) =>
     openMulti(
@@ -409,7 +424,11 @@ describe("decide lifecycle change requests", () => {
   it("close on non-lifecycle PR is refused", async () => {
     const f = setup(["owner"], {}, mainFiles);
     const cr = await openPr(f, FR, FR_DOC.replace("본문", "수정"));
-    expect(tr(await run(f, cr, "close", "x"))).toMatchObject({ ok: false, code: "invalid", message: "문서 유형에 맞지 않는 결정입니다" });
+    expect(tr(await run(f, cr, "close", "x"))).toMatchObject({
+      ok: false,
+      code: "invalid",
+      message: "문서 유형에 맞지 않는 결정입니다",
+    });
     expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 
@@ -530,7 +549,8 @@ describe("decide lifecycle change requests", () => {
       message: "retire",
       files: [{ path: FR, content: retiredDoc, baseBlobSha: cur!.blobSha }],
     });
-    const cr = await openMulti(f, [{ path: FR, content: restoreContent(retiredDoc) }], ["pm:requirement"]);
+    const restored = [{ path: FR, content: restoreContent(retiredDoc) }];
+    const cr = await openMulti(f, restored, ["pm:requirement"], "[FR-001] 되살리기");
     const now = await f.client.readFile(f.ref, "main", FR);
     await f.client.commitFiles(f.ref, "main", {
       message: "restore elsewhere",

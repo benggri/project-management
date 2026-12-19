@@ -1,6 +1,6 @@
 import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 
 const session = vi.hoisted(() => ({ login: null as string | null }));
 vi.mock("@/lib/session", () => ({ getSession: async () => session }));

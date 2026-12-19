@@ -10,7 +10,7 @@ vi.mock("@/app/repos/[owner]/[repo]/actions", () => ({ initSkeletonAction: vi.fn
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async () => ({ kind: "error" }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { AttentionCards } from "@/components/dashboard/attention-cards";
 import { ChartsSection } from "@/components/dashboard/charts/charts-section";
 import { RepoTable } from "@/components/dashboard/repo-table";

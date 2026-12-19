@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import { WorkBoard } from "@/components/board/work-board";
 import { MembersEditor } from "@/components/write/members-editor";
 import { SplitForm } from "@/components/write/split-form";

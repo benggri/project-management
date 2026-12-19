@@ -303,8 +303,14 @@ async function recordDecision(d: DecisionCtx, headFile: { content: string; blobS
   const issueId = kind === "REQ" && !isEditPr ? issueIdOf(fields) : null;
   const issueFailed = issueId ? await reportToIssue(vcs, state, issueId, verdict, comment) : false;
   const issueNote = issueFailed ? msg("write.decide.issueFailed") : "";
-  if (merged) return { ...merged, message: msg("write.decide.blocked", { message: merged.message, note, issue: issueNote }) };
-  return { ok: true, message: mergedMessage(finalId, verdict, msg("write.decide.noted", { note, issue: issueNote })), links };
+  if (merged) {
+    return { ...merged, message: msg("write.decide.blocked", { message: merged.message, note, issue: issueNote }) };
+  }
+  return {
+    ok: true,
+    message: mergedMessage(finalId, verdict, msg("write.decide.noted", { note, issue: issueNote })),
+    links,
+  };
 }
 
 async function mergeWithProtection(
@@ -330,7 +336,11 @@ async function mergeWithProtection(
   // GitHub는 자기 PR 승인을 막으므로 작성자 본인이면 승인 리뷰 없이 안내한다.
   if (isSelf) return protectedResult;
   try {
-    await vcs.reviewChangeRequest(state.ref, cr.id, { verdict: "approve", body: contentT(state).t("content.appApproved") });
+    await vcs.reviewChangeRequest(
+      state.ref,
+      cr.id,
+      { verdict: "approve", body: contentT(state).t("content.appApproved") },
+    );
     await vcs.mergeChangeRequest(state.ref, cr.id, { expectedHeadSha: headSha });
     return null;
   } catch (e) {
@@ -386,8 +396,11 @@ async function renumberIfCollides(
     const body = parseDocument({ path: newPath, content: file.content })?.body ?? "";
     const requestedBy = fields["x-pm-requested-by"];
     const t = contentT(state);
-    const by = typeof requestedBy === "string" && requestedBy ? `\n${t.t("content.issueRequestedBy", { name: requestedBy })}` : "";
-    const issueBody = `${body.trim().slice(0, 200)}\n\n${t.t("content.issueDoc", { path: newPath })}${by}\nPR: ${cr.url}`;
+    const requestedLine =
+      typeof requestedBy === "string" && requestedBy ? t.t("content.issueRequestedBy", { name: requestedBy }) : "";
+    const by = requestedLine ? `\n${requestedLine}` : "";
+    const issueBody =
+      `${body.trim().slice(0, 200)}\n\n${t.t("content.issueDoc", { path: newPath })}${by}\nPR: ${cr.url}`;
     await vcs.updateConversation(ref, issueId, { title: `[${newId}] ${title}`, body: issueBody });
   }
   return { headSha: result.commitSha, newId };

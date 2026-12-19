@@ -1,14 +1,16 @@
-import type { HelpSectionId, HelpTipId } from "@/lib/help/sections";
+import type { HelpSectionId } from "@/lib/help/sections";
+import type { HelpTips } from "./tips";
 
-export interface HelpContent {
+export interface HelpBody {
   title: string;
   intro: string;
   sections: Record<HelpSectionId, { title: string; body: string }>;
   flow: readonly string[];
-  tips: Record<HelpTipId, { name: string; text: string }>;
 }
 
-export const helpKo: HelpContent = {
+export type HelpContent = HelpBody & { tips: HelpTips };
+
+export const helpKo: HelpBody = {
   title: "도움말",
   intro:
     "이 앱은 저장소의 docs/ 문서를 읽어 요구사항부터 배포까지 진행 상황을 한 화면에 보여 줍니다. 상태는 모두 저장소 문서에 남고, 앱은 그 문서를 읽고 쓰는 창구입니다.",
@@ -252,38 +254,4 @@ export const helpKo: HelpContent = {
     "QA가 테스트하고 실패하면 버그를 등록합니다",
     "관리자·중간 관리자가 배포를 묶습니다",
   ],
-  tips: {
-    pipeline: { name: "진행 단계", text: "요구사항에서 배포까지 단계별 건수를 확인하세요." },
-    "trace-rail": { name: "진행 막대", text: "작업 진행과 테스트 통과 비율을 한 줄에서 비교하세요." },
-    attention: { name: "주의 카드", text: "승인 대기·실패 테스트·경고 건수를 보고 눌러 이동하세요." },
-    unsplit: { name: "분리 대기", text: "수락됐지만 FR/NFR로 나뉘지 않은 REQ에서 분리를 시작하세요." },
-    "trace-table": { name: "추적표", text: "REQ에서 FR/NFR, 작업, 테스트, 배포까지 이어서 확인하세요." },
-    "work-table": { name: "작업 표", text: "유형·상태·담당자로 에픽·스토리·작업을 찾으세요." },
-    "chart-status": { name: "상태 차트", text: "상태별 문서 수를 비교하세요. 모양과 숫자로도 구분됩니다." },
-    "chart-layer": { name: "레이어 차트", text: "프런트·BFF·백엔드별 작업 진행을 비교하세요." },
-    "chart-activity": { name: "변경 추이", text: "최근 커밋 기준으로 날짜별 문서 변경 수를 확인하세요." },
-    warnings: { name: "경고", text: "형식이 틀린 문서를 찾아 문서를 열고 고치세요." },
-    "my-work": { name: "내 할 일", text: "내 역할에 맞는 할 일이나 내 REQ 진행을 확인하세요." },
-    members: { name: "멤버", text: "멤버의 역할과 권한을 확인하고, 권한이 있으면 편집하세요." },
-    "direct-banner": { name: "PR 경유 안내", text: "병합 대기 PR을 병합해야 변경이 반영되는 저장소입니다." },
-    board: { name: "작업 보드", text: "상태 열에서 작업을 보고 권한이 있으면 상태를 옮기세요." },
-    "board-filters": { name: "보드 필터", text: "내 항목이나 유형만 남겨 보드를 좁히세요." },
-    "review-list": { name: "검토 목록", text: "승인을 기다리는 PR을 열어 내용과 의견을 확인하세요." },
-    "review-decision": { name: "검토 결정", text: "수락·승인·반려를 고르세요. 반려는 사유가 필요합니다." },
-    "review-thread": { name: "의견", text: "질문이나 수정 요청을 남기고 답을 확인하세요." },
-    "doc-trace": { name: "연결 문서", text: "위·아래로 연결된 문서와 Issue·PR을 따라가 보세요." },
-    "doc-edit": { name: "편집", text: "제목·본문·상태·담당을 바꾸세요. 변경은 PR이나 커밋으로 남습니다." },
-    "test-record": { name: "결과 기록", text: "실행 결과를 통과나 실패로 기록하고 메모를 남기세요." },
-    "release-status": { name: "릴리스 상태", text: "Git 태그가 확인되면 배포됨으로 바꾸세요." },
-    "lifecycle-banner": { name: "수명 배너", text: "문서가 대체·폐기됐거나 변경 검토 중인지 확인하세요." },
-    "form-request": { name: "새 요청 양식", text: "제목과 본문에 원하는 내용을 쓰세요. 등록하면 검토가 시작됩니다." },
-    "form-split": { name: "분리 양식", text: "REQ를 FR과 NFR 항목으로 나누고 항목마다 유형을 고르세요." },
-    "form-breakdown": { name: "분해 양식", text: "에픽·스토리·작업을 고르거나 만들고 담당자를 지정하세요." },
-    "form-test": { name: "테스트 양식", text: "검증할 대상과 확인 절차를 적어 테스트를 만드세요." },
-    "form-bug": { name: "버그 양식", text: "재현 방법을 적고 관련 스토리를 고르세요." },
-    "form-release": { name: "릴리스 양식", text: "날짜·태그·포함 작업을 입력하세요. 다른 저장소는 owner/name을 적으세요." },
-    "form-members": { name: "역할 양식", text: "멤버별 역할을 고르세요. 저장하면 역할 변경 PR이 열립니다." },
-    "form-lifecycle": { name: "대체·폐기 양식", text: "대체할 문서를 고르거나 폐기 사유를 적으세요. 승인 후 반영됩니다." },
-    "form-repo-new": { name: "새 저장소 양식", text: "저장소 이름을 정하세요. 문서 골격이 함께 만들어집니다." },
-  },
 };

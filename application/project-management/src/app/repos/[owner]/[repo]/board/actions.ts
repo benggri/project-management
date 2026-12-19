@@ -28,7 +28,12 @@ export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormD
   return withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
     if (!state) return rejectedAs(REPO_NOT_FOUND_MESSAGE);
-    const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? msg("status.none"));
+    const out = await saveBoard(
+      vcs,
+      state,
+      changes as BoardChange[],
+      (s) => statusLabel(s)?.label ?? s ?? msg("status.none"),
+    );
     if (wroteSomething(out.result)) revalidateRepoLayout();
     return out;
   });

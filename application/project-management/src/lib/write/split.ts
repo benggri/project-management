@@ -5,7 +5,16 @@ import { createDocument } from "@/lib/pm/okf-write";
 import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
-import { branchLink, branchName, contentT, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
+import {
+  branchLink,
+  branchName,
+  contentT,
+  discardBranch,
+  permissionContext,
+  reviewPath,
+  validateTitleBody,
+  type RepoState,
+} from "./context";
 import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
@@ -79,7 +88,11 @@ async function splitOne(c: SplitCtx, item: SplitItem): Promise<WriteResult> {
         if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
         await vcs.createBranch(ref, branch, head);
         created.push(branchLink(ref, branch));
-        await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.splitCommit", { id }), files: [{ path, content, baseBlobSha: null }] });
+        await vcs.commitFiles(
+          ref,
+          branch,
+          { message: contentT(state).t("content.splitCommit", { id }), files: [{ path, content, baseBlobSha: null }] },
+        );
       } catch (e) {
         if (created.length > 0) {
           await discardBranch(vcs, ref, branch, repo.defaultBranch);
@@ -116,7 +129,12 @@ async function splitOne(c: SplitCtx, item: SplitItem): Promise<WriteResult> {
       return toWriteError(e, created);
     } catch {
       console.error(`split failure for ${id || item.title}`, e);
-      return { ok: false, code: "partial", message: msg("write.split.failedSeeLog", { what: id || item.title }), links: created };
+      return {
+        ok: false,
+        code: "partial",
+        message: msg("write.split.failedSeeLog", { what: id || item.title }),
+        links: created,
+      };
     }
   }
 }

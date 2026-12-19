@@ -34,7 +34,12 @@ export interface RepoState {
   locale: Locale;
 }
 
-export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: string, locale: Locale): Promise<RepoState | null> => {
+export const loadRepoState = cache(async (
+  vcs: VcsClient,
+  owner: string,
+  name: string,
+  locale: Locale,
+): Promise<RepoState | null> => {
   const ref = { owner, name };
   const repo = await vcs.getRepository(ref);
   if (!repo) return null;

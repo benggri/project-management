@@ -52,7 +52,10 @@ function summarize(state: RepoState, edits: MemberEdit[]): string {
       if (e.op === "remove") return t.t("content.memberRemoved", { login: e.login });
       const layers = e.layers.length ? t.t("content.memberLayers", { layers: e.layers.join(", ") }) : "";
       const detail = t.t("content.memberRoles", { roles: e.roles.join(", ") }) + layers;
-      return t.t("content.memberLine", { login: e.login, added: e.op === "add" ? t.t("content.memberAdded") : "", detail });
+      return t.t(
+        "content.memberLine",
+        { login: e.login, added: e.op === "add" ? t.t("content.memberAdded") : "", detail },
+      );
     })
     .join("\n");
 }
@@ -123,7 +126,12 @@ async function collaboratorLogins(vcs: VcsClient, ref: RepoState["ref"]): Promis
   }
 }
 
-async function editsAllowed(vcs: VcsClient, ref: RepoState["ref"], rows: EditorRow[], edits: MemberEdit[]): Promise<boolean> {
+async function editsAllowed(
+  vcs: VcsClient,
+  ref: RepoState["ref"],
+  rows: EditorRow[],
+  edits: MemberEdit[],
+): Promise<boolean> {
   const roster = new Set(rows.map((r) => lower(r.login)));
   if (edits.some((e) => e.op === "add")) {
     const collaborators = await collaboratorLogins(vcs, ref);

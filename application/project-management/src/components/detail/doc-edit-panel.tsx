@@ -210,7 +210,9 @@ function TitleBodyEdit({
   if (!data.edit.decision.allowed || data.edit.baseBlobSha === null) {
     return (
       <DisabledReason
-        decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
+        decision={
+          data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision
+        }
       >
         <Button type="button" variant="outline" size="sm">
           {label}

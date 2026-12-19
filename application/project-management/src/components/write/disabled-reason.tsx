@@ -3,7 +3,11 @@ import { MsgText } from "@/i18n/msg-text";
 import type { Decision } from "@/lib/pm/permissions";
 
 // inline: 표 셀처럼 좁은 곳용. 자식은 초점을 받을 수 있는 aria-disabled 요소가 되고 이유는 보조 기술에 설명으로 전달된다.
-export function DisabledReason({ decision, inline = false, children }: Readonly<{ decision: Decision; inline?: boolean; children: ReactNode }>) {
+export function DisabledReason({ decision, inline = false, children }: Readonly<{
+  decision: Decision;
+  inline?: boolean;
+  children: ReactNode;
+}>) {
   const id = useId();
   if (decision.allowed) return <>{children}</>;
   // 여러 버튼이 하나의 이유를 공유할 수 있다

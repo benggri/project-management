@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale, getT } from "@/i18n/server";
+import { dictionaries } from "@/i18n/translate";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function LocalizedShell({ children }: Readonly<{ children: ReactNode }>) {
   const [locale, { t }] = await Promise.all([getLocale(), getT()]);
   return (
-    <I18nProvider locale={locale}>
+    <I18nProvider locale={locale} messages={dictionaries[locale]}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow"

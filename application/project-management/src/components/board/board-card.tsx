@@ -145,7 +145,9 @@ export function BoardCardView({
   const layer = layerLabel(card.layer);
 
   return (
-    <li className={cn("flex flex-col gap-1 rounded-md border bg-card p-2 text-sm shadow-xs", isDragging && "opacity-50")}>
+    <li
+      className={cn("flex flex-col gap-1 rounded-md border bg-card p-2 text-sm shadow-xs", isDragging && "opacity-50")}
+    >
       <div className="flex items-start gap-1">
         <button
           type="button"
@@ -172,10 +174,24 @@ export function BoardCardView({
             {[layer, card.assignee ? `@${card.assignee}` : t.t("pm.board.unassigned")].filter(Boolean).join(" · ")}
           </span>
         </button>
-        {menu ? <CardMenu cardId={card.id} menu={menu} blocked={blocked !== null} reasonId={reasonId} busy={busy} onStatus={onStatus} onAssign={onAssign} /> : null}
+        {menu ? (
+          <CardMenu
+            cardId={card.id}
+            menu={menu}
+            blocked={blocked !== null}
+            reasonId={reasonId}
+            busy={busy}
+            onStatus={onStatus}
+            onAssign={onAssign}
+          />
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-1 text-xs">
-        {hasPending ? <span className="rounded-full bg-info px-2 py-0.5 font-medium text-info-foreground">{t.t("board.unsaved")}</span> : null}
+        {hasPending ? (
+          <span className="rounded-full bg-info px-2 py-0.5 font-medium text-info-foreground">
+            {t.t("board.unsaved")}
+          </span>
+        ) : null}
         {card.review ? (
           <a
             href={card.review.url}
@@ -186,7 +202,12 @@ export function BoardCardView({
             {t.t("board.reviewing", { id: String(card.review.id) })}
           </a>
         ) : null}
-        <Link href={href} prefetch={false} aria-label={t.t("board.detailsAria", { id: card.id })} className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Link
+          href={href}
+          prefetch={false}
+          aria-label={t.t("board.detailsAria", { id: card.id })}
+          className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
           {t.t("board.details")}
         </Link>
       </div>

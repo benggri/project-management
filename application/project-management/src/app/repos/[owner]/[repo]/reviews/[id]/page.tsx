@@ -78,7 +78,9 @@ function StateBadges({ cr, parsed, t }: Readonly<{ cr: ReviewData["cr"]; parsed:
   if (cr.state === "merged") {
     return (
       <StatusBadge tone="success" icon={GitMerge}>
-        {finalVerdict ? t("review.mergedWithStatus", { status: t(`write.verdict.${finalVerdict}`) }) : t("review.merged")}
+        {finalVerdict
+          ? t("review.mergedWithStatus", { status: t(`write.verdict.${finalVerdict}`) })
+          : t("review.merged")}
       </StatusBadge>
     );
   }
@@ -297,7 +299,10 @@ function badgeLabelOf(crState: string, stateDoc: ParsedDoc | undefined) {
   return crState === "open" && badge ? REVIEW_BADGE_LABEL[badge] : null;
 }
 
-function editDecisionOf(kind: ReturnType<typeof kindOfPath>, ctx: ReturnType<typeof permissionContext>): Decision | null {
+function editDecisionOf(
+  kind: ReturnType<typeof kindOfPath>,
+  ctx: ReturnType<typeof permissionContext>,
+): Decision | null {
   if (!kind) return null;
   return can(kind === "REQ" ? "request.edit" : "requirement.edit", ctx);
 }
@@ -340,14 +345,30 @@ async function ReviewContent({ params }: Readonly<{ params: ReviewParams }>) {
 
       {change ? <LifecycleNote change={change} repoPath={`${owner}/${repo}`} oldDoc={oldDoc} newDoc={newDoc} /> : null}
 
-      {parsed ? <MarkdownView source={parsed.body} /> : <p className="text-sm text-muted-foreground">{t("review.cannotShow")}</p>}
+      {parsed ? (
+        <MarkdownView source={parsed.body} />
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("review.cannotShow")}</p>
+      )}
 
       {editable && path && file && parsed && editDecision ? (
-        <EditSection owner={owner} repo={repo} cr={cr} path={path} file={file} parsed={parsed} editDecision={editDecision} />
+        <EditSection
+          owner={owner}
+          repo={repo}
+          cr={cr}
+          path={path}
+          file={file}
+          parsed={parsed}
+          editDecision={editDecision}
+        />
       ) : null}
 
       {splittable ? (
-        <SplitLink href={`${dashboard}/requirements/${encodeURIComponent(parsed.id!)}/split`} decision={can("requirement.split", ctx)} label={t("review.split")} />
+        <SplitLink
+          href={`${dashboard}/requirements/${encodeURIComponent(parsed.id!)}/split`}
+          decision={can("requirement.split", ctx)}
+          label={t("review.split")}
+        />
       ) : null}
 
       <DecisionSection owner={owner} repo={repo} data={data} problem={problem} kind={kind} decision={decision} />

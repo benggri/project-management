@@ -46,7 +46,9 @@ export function RepoTable({ repos }: Readonly<{ repos: RepoSummary[] }>) {
           className="w-full sm:w-64"
         />
         <span className="text-sm text-muted-foreground" aria-live="polite">
-          {q ? t("shell.repos.filteredCount", { total: repos.length, count: shown.length }) : t("shell.repos.totalCount", { count: repos.length })}
+          {q
+            ? t("shell.repos.filteredCount", { total: repos.length, count: shown.length })
+            : t("shell.repos.totalCount", { count: repos.length })}
         </span>
       </div>
       {shown.length === 0 ? (

@@ -82,9 +82,19 @@ export const APP_PERMISSION_MESSAGE = msg("write.appPermission");
 export const SERVICE_NOTICE = msg("write.serviceNotice");
 export const coAuthorTrailer = (user: VcsUser) => `\n\nCo-authored-by: ${user.login} <${user.commitEmail}>`;
 
-export const invalid = (message: Msg, links: ResultLink[] = []): WriteResult => ({ ok: false, code: "invalid", message, links });
+export const invalid = (message: Msg, links: ResultLink[] = []): WriteResult => ({
+  ok: false,
+  code: "invalid",
+  message,
+  links,
+});
 
-export const forbidden = (message: Msg, links: ResultLink[] = []): WriteResult => ({ ok: false, code: "forbidden", message, links });
+export const forbidden = (message: Msg, links: ResultLink[] = []): WriteResult => ({
+  ok: false,
+  code: "forbidden",
+  message,
+  links,
+});
 
 // VcsAuthError와 알 수 없는 오류는 다시 던진다(세션 만료 처리·500).
 // 대리 경로의 VcsAuthError는 사용자 세션 만료가 아니라 서비스 토큰 문제다.
@@ -99,7 +109,10 @@ export function toWriteError(e: unknown, links: ResultLink[] = [], delegated = f
     return { ok: false, code: "merge-conflict", message: MERGE_CONFLICT_MESSAGE, links };
   }
   if (e instanceof VcsServiceUnavailableError) return forbidden(SERVICE_TOKEN_MESSAGE, links);
-  if (e instanceof VcsForbiddenError) return forbidden(authMode() === "app" ? APP_PERMISSION_MESSAGE : msg("write.noPermission"), links);
+  if (e instanceof VcsForbiddenError) return forbidden(
+    authMode() === "app" ? APP_PERMISSION_MESSAGE : msg("write.noPermission"),
+    links,
+  );
   if (e instanceof FrontMatterError) return invalid(msg("write.frontMatterMissing"), links);
   if (e instanceof VcsNotFoundError) return invalid(msg("write.targetNotFound"), links);
   throw e;

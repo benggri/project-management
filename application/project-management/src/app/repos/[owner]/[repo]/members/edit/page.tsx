@@ -33,10 +33,26 @@ async function MembersEditContent({ params }: Readonly<{ params: Promise<{ owner
   );
   const { decision, data } = loaded;
   if (!decision.allowed) {
-    return <StateMessage as="h2" icon={Lock} title={t("forms.members.cannotEdit")} description={<MsgText msg={decision.reason} />} action={back} />;
+    return (
+      <StateMessage
+        as="h2"
+        icon={Lock}
+        title={t("forms.members.cannotEdit")}
+        description={<MsgText msg={decision.reason} />}
+        action={back}
+      />
+    );
   }
   if (!data) {
-    return <StateMessage as="h2" icon={Lock} title={t("write.members.needFile")} description={t("forms.members.initFirst")} action={back} />;
+    return (
+      <StateMessage
+        as="h2"
+        icon={Lock}
+        title={t("write.members.needFile")}
+        description={t("forms.members.initFirst")}
+        action={back}
+      />
+    );
   }
   return (
     <>

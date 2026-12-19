@@ -99,9 +99,13 @@ async function loadAssignmentData(
   if (!ASSIGN_TYPES.has(type)) return null;
   const { entries, collaborators } = await loadCandidatePool(vcs, state);
   const hasLayers = LAYER_TYPES.has(type);
-  const candidates: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, type as BoardType, null) };
+  const candidates: Record<string, string[]> = {
+    "": assigneeCandidates(entries, collaborators, type as BoardType, null)
+  };
   if (hasLayers) {
-    for (const layer of LAYERS) candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
+    for (const layer of LAYERS) {
+      candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
+    }
   }
   const legacy = str(doc.fields["x-pm-layer"]);
   if (legacy && !(legacy in candidates) && hasLayers) {
@@ -213,7 +217,10 @@ export async function changeDocStatus(
   const perm = workEditDecision(ctx, doc.type);
   if (!perm.allowed) return forbidden(perm.reason);
   const tag = doc.type === "release" && input.to === "released" ? await tagInfo(vcs, state, doc) : undefined;
-  const d = doc.type === "test" ? testStatusDecision(ctx, input.from, input.to) : releaseStatusDecision(ctx, input.from, input.to, tag);
+  const d =
+    doc.type === "test"
+      ? testStatusDecision(ctx, input.from, input.to)
+      : releaseStatusDecision(ctx, input.from, input.to, tag);
   // 권한(역할) 거부는 forbidden, 상태 전이 규칙 위반은 invalid로 구분한다.
   if (!d.allowed) return invalid(d.reason);
   const locked = lockReason(state, input.path);

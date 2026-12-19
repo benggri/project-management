@@ -26,7 +26,10 @@ function Flow({ locale }: Readonly<{ locale: Locale }>) {
   const tr = createTranslator(locale);
   const who = HELP_CONTENT[locale].flow;
   return (
-    <ol aria-label={tr.t("dashboard.pipeline.label")} className="my-3 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+    <ol
+      aria-label={tr.t("dashboard.pipeline.label")}
+      className="my-3 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap"
+    >
       {FLOW.map((keys, i) => (
         <li key={keys[0]} className="flex items-stretch gap-2">
           <span className="flex flex-col gap-1 rounded-md border bg-card px-3 py-2">
@@ -111,7 +114,10 @@ export function HelpPage({ locale }: Readonly<{ locale: Locale }>) {
         const Heading = parent ? "h3" : "h2";
         return (
           <section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-16">
-            <Heading id={`${id}-title`} className={parent ? "mb-2 text-base font-semibold" : "mb-2 text-xl font-semibold"}>
+            <Heading
+              id={`${id}-title`}
+              className={parent ? "mb-2 text-base font-semibold" : "mb-2 text-xl font-semibold"}
+            >
               {c.sections[id].title}
             </Heading>
             <SectionBody id={id} locale={locale} body={c.sections[id].body} />

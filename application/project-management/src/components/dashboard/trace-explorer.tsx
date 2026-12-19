@@ -122,7 +122,8 @@ const makeColumns = (repoPath: string, split: Decision | null, { t }: Translator
     header: t("dashboard.trace.kind"),
     enableSorting: false,
     accessorFn: (v) => v.kind,
-    cell: ({ row: { original: v } }) => (v.kind === "fr" ? t("entity.functional-requirement") : t("entity.non-functional-requirement")),
+    cell: ({ row: { original: v } }) =>
+      v.kind === "fr" ? t("entity.functional-requirement") : t("entity.non-functional-requirement"),
   },
   {
     id: "approval",
@@ -176,7 +177,9 @@ const makeColumns = (repoPath: string, split: Decision | null, { t }: Translator
     sortDescFirst: false,
     accessorFn: (v) => traceMetric(v, "tasks"),
     sortFn: (a, b) => metricDiff(a.original, b.original, "tasks") || compareTraceId(a.original, b.original),
-    cell: ({ row: { original: v } }) => <ProgressMeter value={v.tasks.done} max={v.tasks.total} label={t("dashboard.trace.taskProgress")} />,
+    cell: ({ row: { original: v } }) => (
+      <ProgressMeter value={v.tasks.done} max={v.tasks.total} label={t("dashboard.trace.taskProgress")} />
+    ),
   },
   {
     id: "tests",
@@ -276,7 +279,12 @@ export function TraceExplorer({
         <HelpTip tip="trace-rail" />
       </div>
       {views.length === 0 ? (
-        <StateMessage as="h3" icon={SearchX} title={t("dashboard.trace.emptyTitle")} description={t("dashboard.trace.emptyDescription")} />
+        <StateMessage
+          as="h3"
+          icon={SearchX}
+          title={t("dashboard.trace.emptyTitle")}
+          description={t("dashboard.trace.emptyDescription")}
+        />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

@@ -28,9 +28,13 @@ describe("buildAnnouncements", () => {
   it("speaks english labels with the english translator", () => {
     const e = buildAnnouncements((id) => ({ status: "Status", owner: "Owner" })[id] ?? id, en);
     expect(String(e.onDragStart?.(ev("status")))).toBe("Picked up the Status column.");
-    expect(String(e.onDragOver?.(ev("status", "owner")))).toBe("The Status column moved to the position of the Owner column.");
+    expect(String(e.onDragOver?.(ev("status", "owner")))).toBe(
+      "The Status column moved to the position of the Owner column."
+    );
     expect(String(e.onDragOver?.(ev("status")))).toBe("The Status column is outside the column area.");
-    expect(String(e.onDragEnd?.(ev("status", "owner")))).toBe("Dropped the Status column at the position of the Owner column.");
+    expect(String(e.onDragEnd?.(ev("status", "owner")))).toBe(
+      "Dropped the Status column at the position of the Owner column."
+    );
     expect(String(e.onDragCancel?.(ev("status")))).toBe("Cancelled moving the Status column.");
   });
 });

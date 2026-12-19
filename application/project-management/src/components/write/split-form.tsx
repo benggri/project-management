@@ -114,7 +114,12 @@ export function SplitForm({
                   <Trash2 aria-hidden /> {t("forms.remove")}
                 </Button>
               </div>
-              <MarkdownEditor name="body" value={row.body} onChange={(body) => update(row.key, { body })} label={t("forms.body")} />
+              <MarkdownEditor
+                name="body"
+                value={row.body}
+                onChange={(body) => update(row.key, { body })}
+                label={t("forms.body")}
+              />
             </fieldset>
           ))}
           <div className="flex gap-2">
@@ -134,12 +139,16 @@ export function SplitForm({
         <ul aria-label={t("forms.split.results")} className="flex flex-col gap-2">
           {done.map((r) => (
             <li key={r.result.links[0]?.url ?? r.title}>
-              <WriteResultView result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }} />
+              <WriteResultView
+                result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }}
+              />
             </li>
           ))}
           {failed.map((r) => (
             <li key={`failed-${r.title}`}>
-              <WriteResultView result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }} />
+              <WriteResultView
+                result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }}
+              />
             </li>
           ))}
         </ul>

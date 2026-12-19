@@ -31,7 +31,10 @@ export function PipelineCards({ summary: s }: Readonly<{ summary: Summary }>) {
     {
       label: t("entity.test"),
       filled: s.testsTotal > 0,
-      value: s.testsTotal === 0 ? t("shell.notApplicable") : t("dashboard.pipeline.testsValue", { passed: s.testsPassed, total: s.testsTotal }),
+      value:
+        s.testsTotal === 0
+          ? t("shell.notApplicable")
+          : t("dashboard.pipeline.testsValue", { passed: s.testsPassed, total: s.testsTotal }),
       note: t("dashboard.pipeline.testsNote"),
     },
     { label: t("dashboard.pipeline.released"), value: `${s.released}`, note: t("dashboard.pipeline.releasedNote") },
@@ -46,9 +49,14 @@ export function PipelineCards({ summary: s }: Readonly<{ summary: Summary }>) {
           <li key={c.label} className="relative flex min-w-28 flex-col gap-1 pt-6 pr-3">
             <span
               aria-hidden
-              className={cn("absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-primary", ("filled" in c ? c.filled : hasProgress(c.value)) && "bg-primary")}
+              className={cn(
+                "absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-primary",
+                ("filled" in c ? c.filled : hasProgress(c.value)) && "bg-primary",
+              )}
             />
-            {i < cards.length - 1 ? <span aria-hidden className="absolute top-2.5 right-0 left-3 h-0.5 bg-border" /> : null}
+            {i < cards.length - 1 ? (
+              <span aria-hidden className="absolute top-2.5 right-0 left-3 h-0.5 bg-border" />
+            ) : null}
             <span className="text-xs text-muted-foreground">{c.label}</span>
             <span className="text-xl font-semibold tabular-nums">{c.value}</span>
             <span className="text-xs text-muted-foreground">{c.note}</span>

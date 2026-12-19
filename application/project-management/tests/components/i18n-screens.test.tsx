@@ -13,7 +13,7 @@ vi.mock("@/app/repos/[owner]/[repo]/actions", () => ({ initSkeletonAction: vi.fn
 vi.mock("@/components/dashboard/retry-button", () => ({ RetryButton: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/repos/o/r", useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { I18nProvider } from "@/i18n/client";
+import { I18nProvider } from "@/tests/helpers/provider";
 import ReposError from "@/app/repos/error";
 import DocNotFound from "@/app/repos/[owner]/[repo]/docs/[...path]/not-found";
 import LoginPage from "@/app/login/page";
