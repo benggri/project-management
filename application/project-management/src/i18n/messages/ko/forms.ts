@@ -30,6 +30,7 @@ export const forms = {
     tasks: "포함 작업",
   },
   split: {
+    page: "분리",
     heading: "{id} FR/NFR 분리",
     source: "원본 요구사항",
     items: "분리 항목",
@@ -42,6 +43,7 @@ export const forms = {
     checkOn: "{link}에서 확인하세요.",
   },
   breakdown: {
+    page: "분해 화면",
     heading: "분해: {id} {title}",
     removeReq: "{id} 제거",
     addReq: "요구사항 추가",
@@ -65,6 +67,7 @@ export const forms = {
     addTask: "작업 추가",
   },
   lifecycle: {
+    page: "대체·폐기",
     method: "방법",
     methodNew: "새 문서로 대체",
     methodExisting: "기존 문서로 대체",

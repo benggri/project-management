@@ -32,6 +32,7 @@ export const forms: Messages["forms"] = {
     tasks: "Included tasks",
   },
   split: {
+    page: "Split",
     heading: "Split {id} into FR/NFR",
     source: "Source requirement",
     items: "Split items",
@@ -44,6 +45,7 @@ export const forms: Messages["forms"] = {
     checkOn: "Check the {link}.",
   },
   breakdown: {
+    page: "Breakdown",
     heading: "Break down: {id} {title}",
     removeReq: "Remove {id}",
     addReq: "Add requirement",
@@ -67,6 +69,7 @@ export const forms: Messages["forms"] = {
     addTask: "Add task",
   },
   lifecycle: {
+    page: "Replace or retire",
     method: "Method",
     methodNew: "Replace with a new document",
     methodExisting: "Replace with an existing document",

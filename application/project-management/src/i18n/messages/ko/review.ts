@@ -1,4 +1,5 @@
 export const review = {
+  detailPage: "검토 상세",
   heading: "검토 중",
   merged: "병합됨",
   mergedWithStatus: "병합됨 · {status}",

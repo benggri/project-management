@@ -93,12 +93,13 @@ describe("other dashboard pieces render in english", () => {
     const html = render("en", await MembersPanel({ ...props, members }));
     expect(html).toContain("3 members");
     expect(html).not.toMatch(HANGUL);
-    expect(renderToStaticMarkup(await MembersPanel({ ...props, members: null }))).not.toMatch(HANGUL);
-    expect(renderToStaticMarkup(await MembersPanel({ ...props, members: [member("a", "active")] }))).toContain("1 member");
+    expect(render("en", await MembersPanel({ ...props, members: null }))).not.toMatch(HANGUL);
+    expect(render("en", await MembersPanel({ ...props, members: [member("a", "active")] }))).toContain("1 member");
   });
   it("repo meta", async () => {
     setLocale("en");
-    const html = renderToStaticMarkup(
+    const html = render(
+      "en",
       await RepoMeta({ fullName: "o/r", isPrivate: true, defaultBranch: "main", commitSha: "abcdef123", fetchedAt: "2026-12-01T00:00:00Z" }),
     );
     expect(html).toContain("abcdef1");

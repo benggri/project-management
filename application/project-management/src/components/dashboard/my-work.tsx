@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import { useState } from "react";
 import Link from "next/link";
@@ -78,9 +79,12 @@ export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: str
   const { t } = useT();
   return (
     <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
-      <h2 id="my-work-heading" className="text-section font-semibold">
-        {t("dashboard.myWork.heading")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="my-work-heading" className="text-section font-semibold">
+          {t("dashboard.myWork.heading")}
+        </h2>
+        <HelpTip tip="my-work" />
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         {lists.map((list) => (
           <WorkList key={list.role} list={list} repoPath={repoPath} />

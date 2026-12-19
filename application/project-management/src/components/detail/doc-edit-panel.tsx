@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import type { Msg } from "@/i18n/types";
 import { useActionState, useState } from "react";
@@ -213,9 +214,12 @@ export function DocEditPanel({
   }
   return (
     <section aria-labelledby="doc-edit-heading" className="flex flex-col gap-3 rounded-md border p-4">
-      <h2 id="doc-edit-heading" className="text-section font-semibold">
-        {t("detail.edit.heading")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="doc-edit-heading" className="text-section font-semibold">
+          {t("detail.edit.heading")}
+        </h2>
+        <HelpTip tip="doc-edit" />
+      </div>
       {data.lock ? (
         <p className="text-sm text-muted-foreground">
           <MsgText msg={data.lock} />

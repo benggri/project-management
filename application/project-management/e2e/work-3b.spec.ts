@@ -137,14 +137,14 @@ test("qa creates test, readies it, records failure then pass", async ({ page }) 
   await page.reload();
   await record.getByRole("radio", { name: "실패" }).check();
   await record.getByLabel("메모").fill("토큰 만료 시 오류");
-  await record.getByRole("button", { name: "기록" }).click();
+  await record.getByRole("button", { name: "기록", exact: true }).click();
   await expect(record.getByText("실행 결과를 기록했습니다(실패)")).toBeVisible();
   await expect(record.getByRole("link", { name: "버그 만들기" })).toBeVisible();
   await shot(page, "61-test-record-failed");
 
   await page.reload();
   await record.getByRole("radio", { name: "통과" }).check();
-  await record.getByRole("button", { name: "기록" }).click();
+  await record.getByRole("button", { name: "기록", exact: true }).click();
   await expect(record.getByText("실행 결과를 기록했습니다(통과)")).toBeVisible();
   await page.reload();
   await expect(frontMatter(page, "x-pm-status")).toContainText("passed");
@@ -169,7 +169,7 @@ test("broken run history is refused", async ({ page }) => {
   await page.goto(TEST_001);
   const record = page.getByRole("region", { name: "결과 기록" });
   await record.getByRole("radio", { name: "통과" }).check();
-  await record.getByRole("button", { name: "기록" }).click();
+  await record.getByRole("button", { name: "기록", exact: true }).click();
   await expect(record.getByText('실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요')).toBeVisible();
   await shot(page, "62-test-history-broken");
   await page.reload();

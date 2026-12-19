@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { PageHelp } from "@/components/help/page-help";
+import { HelpTip } from "@/components/help/help-tip";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DndContext,
@@ -303,7 +305,11 @@ export function WorkBoard({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={saving}>
-      <h1 className="text-title font-semibold">{t.t("board.title")}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="text-title font-semibold">{t.t("board.title")}</h1>
+        <PageHelp section="screen-board" page={t.t("board.title")} />
+        <HelpTip tip="board" />
+      </div>
       <BoardFilters values={filters} stories={data.stories} assignees={assignees} onChange={setFilter} />
 
       <form action={formAction} className="flex flex-wrap items-center gap-3">

@@ -22,6 +22,7 @@ export function StatusDonut({
   return (
     <ChartCard
       title={title}
+      tip="chart-status"
       summary={summary}
       size="sm"
       state={items.length === 0 ? "empty" : "ok"}

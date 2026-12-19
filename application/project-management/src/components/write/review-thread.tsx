@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/types";
 import { LocalTime } from "@/components/dashboard/local-time";
@@ -55,9 +56,12 @@ export function ReviewThread({
   }, null);
   return (
     <section aria-labelledby="thread-heading" className="flex flex-col gap-3">
-      <h2 id="thread-heading" className="text-section font-semibold">
-        {t("review.thread.heading")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="thread-heading" className="text-section font-semibold">
+          {t("review.thread.heading")}
+        </h2>
+        <HelpTip tip="review-thread" />
+      </div>
       {entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("review.thread.empty")}</p>
       ) : (

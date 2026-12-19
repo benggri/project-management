@@ -1,6 +1,7 @@
 import type { Messages } from "../../types";
 
 export const review: Messages["review"] = {
+  detailPage: "Review details",
   heading: "In review",
   merged: "Merged",
   mergedWithStatus: "Merged · {status}",

@@ -22,6 +22,7 @@ export function LayerBar({ data }: Readonly<{ data: { layer: string; counts: Rec
   return (
     <ChartCard
       title={t("charts.layerTitle")}
+      tip="chart-layer"
       summary={t("charts.layerSummary", { layers: makeMsg("charts.layerCount", { count: data.length }), count: n })}
       state={data.length === 0 ? "empty" : "ok"}
       table={{

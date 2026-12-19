@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHelp } from "@/components/help/page-help";
 import { msg } from "@/i18n/types";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { BugForm } from "@/components/write/bug-form";
@@ -24,7 +25,10 @@ async function NewBugContent({
   });
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">{t("forms.bug.heading")}</h1>
+      <div className="mb-4 flex items-center gap-2">
+        <h1 className="text-title font-semibold">{t("forms.bug.heading")}</h1>
+        <PageHelp section="screen-bug-new" page={t("forms.bug.heading")} />
+      </div>
       {data?.decision.allowed ? (
         <BugForm owner={owner} repo={repo} data={data} action={createBugAction} />
       ) : (

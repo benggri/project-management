@@ -1,6 +1,7 @@
 import type { Messages } from "../../types";
 
 export const detail: Messages["detail"] = {
+  page: "Document details",
   field: {
     "x-pm-requirement": "Parent REQ",
     "x-pm-requirements": "Requirements",

@@ -70,3 +70,10 @@ export {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+export {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverTitle,
+  PopoverDescription,
+} from "@/components/ui/popover";

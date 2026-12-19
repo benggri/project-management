@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHelp } from "@/components/help/page-help";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { MsgText } from "@/i18n/msg-text";
@@ -55,9 +56,12 @@ async function MembersEditContent({ params }: { params: Promise<{ owner: string;
 export default function MembersEditPage({ params }: PageProps<"/repos/[owner]/[repo]/members/edit">) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-title font-semibold">
-        <MsgText msg={msg("forms.members.heading")} />
-      </h1>
+      <div className="flex items-center gap-2">
+        <h1 className="text-title font-semibold">
+          <MsgText msg={msg("forms.members.heading")} />
+        </h1>
+        <PageHelp section="screen-members" page={msg("forms.members.heading")} />
+      </div>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <MembersEditContent params={params} />
       </Suspense>

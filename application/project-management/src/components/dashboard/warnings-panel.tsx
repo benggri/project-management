@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import { getT } from "@/i18n/server";
 import type { Msg } from "@/i18n/types";
@@ -23,9 +24,12 @@ export async function WarningsPanel({
   const count = warnings.length;
   return (
     <section id="warnings" aria-labelledby="warnings-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
-      <h2 id="warnings-heading" className="text-section font-semibold">
-        {t("dashboard.sections.warnings")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="warnings-heading" className="text-section font-semibold">
+          {t("dashboard.sections.warnings")}
+        </h2>
+        <HelpTip tip="warnings" />
+      </div>
       {truncated ? (
         <Alert>
           <TriangleAlert aria-hidden />

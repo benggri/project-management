@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHelp } from "@/components/help/page-help";
 import { MsgText } from "@/i18n/msg-text";
 import { msg } from "@/i18n/types";
 import { RequestForm } from "@/components/write/request-form";
@@ -20,7 +21,10 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
     : ({ allowed: false, reason: msg("pm.permission.noWrite") } as const);
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">{t("forms.request.heading")}</h1>
+      <div className="mb-4 flex items-center gap-2">
+        <h1 className="text-title font-semibold">{t("forms.request.heading")}</h1>
+        <PageHelp section="screen-request-new" page={t("forms.request.heading")} />
+      </div>
       {decision.allowed && ctx ? (
         <>
           {decision.via === "service" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import type { Msg } from "@/i18n/types";
 import type { Translator } from "@/i18n/translate";
 import { MsgText } from "@/i18n/msg-text";
@@ -265,9 +266,13 @@ export function TraceExplorer({
 
   return (
     <section id="trace" aria-labelledby="trace-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
-      <h2 id="trace-heading" className="text-section font-semibold">
-        {t("dashboard.sections.trace")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="trace-heading" className="text-section font-semibold">
+          {t("dashboard.sections.trace")}
+        </h2>
+        <HelpTip tip="trace-table" />
+        <HelpTip tip="trace-rail" />
+      </div>
       {views.length === 0 ? (
         <StateMessage as="h3" icon={SearchX} title={t("dashboard.trace.emptyTitle")} description={t("dashboard.trace.emptyDescription")} />
       ) : (

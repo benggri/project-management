@@ -1,4 +1,5 @@
 import { scrollShadowClass } from "@/components/shared/field-styles";
+import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import { getT } from "@/i18n/server";
 import type { Translator } from "@/i18n/translate";
@@ -42,9 +43,12 @@ function MembersHeader({
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 id="members-heading" className="text-section font-semibold">
-          {t("dashboard.sections.members")}
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 id="members-heading" className="text-section font-semibold">
+            {t("dashboard.sections.members")}
+          </h2>
+          <HelpTip tip="members" />
+        </div>
         <DisabledReason decision={editDecision}>
           {editDecision.allowed ? (
             // Button render=Link는 role=button이 되므로, 링크 의미를 유지하려고 버튼 스타일을 입힌 Link를 쓴다.

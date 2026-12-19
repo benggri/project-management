@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { Button, Input } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -33,9 +34,12 @@ export function TestRecordForm({
   );
   return (
     <section aria-labelledby="test-record-heading" className="flex flex-col gap-3 rounded-md border p-4">
-      <h2 id="test-record-heading" className="text-section font-semibold">
-        {t("detail.testRecord.heading")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="test-record-heading" className="text-section font-semibold">
+          {t("detail.testRecord.heading")}
+        </h2>
+        <HelpTip tip="test-record" />
+      </div>
       <form action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="owner" value={owner} />
         <input type="hidden" name="repo" value={repo} />

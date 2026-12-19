@@ -1,4 +1,5 @@
 export const detail = {
+  page: "문서 상세",
   field: {
     "x-pm-requirement": "상위 REQ",
     "x-pm-requirements": "요구사항",

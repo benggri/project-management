@@ -1,6 +1,8 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
+import type { HelpTipId } from "@/lib/help/sections";
 import { MsgText } from "@/i18n/msg-text";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChartColumn, TriangleAlert } from "lucide-react";
@@ -86,6 +88,7 @@ export function ChartCard({
   note,
   legend,
   size,
+  tip,
 }: {
   title: string;
   summary: string;
@@ -95,12 +98,16 @@ export function ChartCard({
   note?: string;
   legend?: ReactNode;
   size?: "sm" | "md";
+  tip?: HelpTipId;
 }) {
   const { t } = useT();
   const [showTable, setShowTable] = useState(false);
   return (
     <div data-testid="chart-card" className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {tip ? <HelpTip tip={tip} /> : null}
+      </div>
       {state === "ok" ? (
         <>
           <p className="text-sm text-muted-foreground">{summary}</p>

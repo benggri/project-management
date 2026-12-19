@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { MsgText } from "@/i18n/msg-text";
 import { msg } from "@/i18n/types";
 import { ReviewList } from "@/components/write/review-list";
@@ -20,9 +22,13 @@ async function ReviewsContent({ params }: { params: Promise<{ owner: string; rep
 export default function ReviewsPage({ params }: PageProps<"/repos/[owner]/[repo]/reviews">) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-title font-semibold">
-        <MsgText msg={msg("review.heading")} />
-      </h1>
+      <div className="flex items-center gap-2">
+        <h1 className="text-title font-semibold">
+          <MsgText msg={msg("review.heading")} />
+        </h1>
+        <PageHelp section="screen-reviews" page={msg("review.heading")} />
+        <HelpTip tip="review-list" />
+      </div>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReviewsContent params={params} />
       </Suspense>

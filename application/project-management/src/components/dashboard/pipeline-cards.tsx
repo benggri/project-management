@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import type { Summary } from "@/lib/pm/graph";
 import { cn } from "@/lib/utils";
 
@@ -36,22 +37,25 @@ export function PipelineCards({ summary: s }: Readonly<{ summary: Summary }>) {
     { label: t("dashboard.pipeline.released"), value: `${s.released}`, note: t("dashboard.pipeline.releasedNote") },
   ];
   return (
-    <ol
-      aria-label={t("dashboard.pipeline.label")}
-      className="relative grid auto-cols-[7rem] grid-flow-col gap-0 overflow-x-auto sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-[repeat(6,minmax(7rem,1fr))]"
-    >
-      {cards.map((c, i) => (
-        <li key={c.label} className="relative flex min-w-28 flex-col gap-1 pt-6 pr-3">
-          <span
-            aria-hidden
-            className={cn("absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-primary", ("filled" in c ? c.filled : hasProgress(c.value)) && "bg-primary")}
-          />
-          {i < cards.length - 1 ? <span aria-hidden className="absolute top-2.5 right-0 left-3 h-0.5 bg-border" /> : null}
-          <span className="text-xs text-muted-foreground">{c.label}</span>
-          <span className="text-xl font-semibold tabular-nums">{c.value}</span>
-          <span className="text-xs text-muted-foreground">{c.note}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="flex items-start gap-2">
+      <ol
+        aria-label={t("dashboard.pipeline.label")}
+        className="relative grid min-w-0 flex-1 auto-cols-[7rem] grid-flow-col gap-0 overflow-x-auto sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-[repeat(6,minmax(7rem,1fr))]"
+      >
+        {cards.map((c, i) => (
+          <li key={c.label} className="relative flex min-w-28 flex-col gap-1 pt-6 pr-3">
+            <span
+              aria-hidden
+              className={cn("absolute top-1.5 left-0 size-2.5 rounded-full border-2 border-primary", ("filled" in c ? c.filled : hasProgress(c.value)) && "bg-primary")}
+            />
+            {i < cards.length - 1 ? <span aria-hidden className="absolute top-2.5 right-0 left-3 h-0.5 bg-border" /> : null}
+            <span className="text-xs text-muted-foreground">{c.label}</span>
+            <span className="text-xl font-semibold tabular-nums">{c.value}</span>
+            <span className="text-xs text-muted-foreground">{c.note}</span>
+          </li>
+        ))}
+      </ol>
+      <HelpTip tip="pipeline" />
+    </div>
   );
 }

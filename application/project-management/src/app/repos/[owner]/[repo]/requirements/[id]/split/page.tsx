@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHelp } from "@/components/help/page-help";
 import { notFound } from "next/navigation";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { Button, Skeleton } from "@/components/shared/ui";
@@ -21,7 +22,10 @@ async function SplitContent({ params }: { params: Promise<{ owner: string; repo:
 
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">{t("forms.split.heading", { id: String(req.id) })}</h1>
+      <div className="mb-4 flex items-center gap-2">
+        <h1 className="text-title font-semibold">{t("forms.split.heading", { id: String(req.id) })}</h1>
+        <PageHelp section="screen-split" page={t("forms.split.page")} />
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label={t("forms.split.source")} className="flex flex-col gap-2">
           <h2 className="text-section font-semibold">{req.title}</h2>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHelp } from "@/components/help/page-help";
 import { notFound } from "next/navigation";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { BreakdownForm } from "@/components/write/breakdown-form";
@@ -16,12 +17,14 @@ async function BreakdownContent({ params }: { params: Promise<{ owner: string; r
     return state ? loadBreakdown(vcs, state, id) : null;
   });
   if (!data) notFound();
+  const heading = t("forms.breakdown.heading", { id: data.start.id, title: data.start.title });
 
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">
-        {t("forms.breakdown.heading", { id: data.start.id, title: data.start.title })}
-      </h1>
+      <div className="mb-4 flex items-center gap-2">
+        <h1 className="text-title font-semibold">{heading}</h1>
+        <PageHelp section="screen-breakdown" page={t("forms.breakdown.page")} />
+      </div>
       {data.decision.allowed ? (
         <BreakdownForm owner={owner} repo={repo} data={data} action={breakdownAction} />
       ) : (

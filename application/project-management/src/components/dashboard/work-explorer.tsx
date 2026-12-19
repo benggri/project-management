@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import type { MessageKey } from "@/i18n/types";
 import type { Translator } from "@/i18n/translate";
 import { MsgText } from "@/i18n/msg-text";
@@ -166,9 +167,12 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
 
   return (
     <>
-      <h2 id="work-heading" className="text-section font-semibold">
-        {t("dashboard.sections.work")}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="work-heading" className="text-section font-semibold">
+          {t("dashboard.sections.work")}
+        </h2>
+        <HelpTip tip="work-table" />
+      </div>
       {items.length === 0 ? (
         <StateMessage as="h3" icon={SearchX} title={t("dashboard.work.emptyTitle")} description={t("dashboard.work.emptyDescription")} />
       ) : (

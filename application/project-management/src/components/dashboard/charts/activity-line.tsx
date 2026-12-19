@@ -9,11 +9,12 @@ import type { ActivityResult } from "@/lib/pm/activity";
 export function ActivityLine({ result }: Readonly<{ result: ActivityResult }>) {
   const { t } = useT();
   if (result.kind === "error") {
-    return <ChartCard title={t("charts.activityTitle")} summary="" state="error" table={{ head: [], rows: [] }} />;
+    return <ChartCard title={t("charts.activityTitle")} tip="chart-activity" summary="" state="error" table={{ head: [], rows: [] }} />;
   }
   return (
     <ChartCard
       title={t("charts.activityTitle")}
+      tip="chart-activity"
       summary={t("charts.activitySummary", { count: result.total })}
       note={result.truncated ? t("charts.activityNote", { from: result.from }) : undefined}
       table={{ head: [t("charts.dateColumn"), t("charts.commitColumn")], rows: result.points.map((p) => [p.date, p.count]) }}

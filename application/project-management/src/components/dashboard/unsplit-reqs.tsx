@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -19,9 +20,12 @@ export function UnsplitReqs({
   if (items.length === 0) return null;
   return (
     <section id="unsplit" aria-labelledby="unsplit-heading" className="flex flex-col gap-2">
-      <h2 id="unsplit-heading" className="text-section font-semibold">
-        {t("dashboard.unsplit.heading", { req: t("entity.requirement") })}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="unsplit-heading" className="text-section font-semibold">
+          {t("dashboard.unsplit.heading", { req: t("entity.requirement") })}
+        </h2>
+        <HelpTip tip="unsplit" />
+      </div>
       <ul className="flex flex-col gap-2">
         {items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">

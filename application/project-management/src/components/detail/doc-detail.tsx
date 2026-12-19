@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { HelpTip } from "@/components/help/help-tip";
+import type { HelpTipId } from "@/lib/help/sections";
+import { PageHelp } from "@/components/help/page-help";
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { MessageKey } from "@/i18n/types";
@@ -44,10 +47,13 @@ function RefItem({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
   );
 }
 
-function Section({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+function Section({ title, tip, children }: Readonly<{ title: string; tip?: HelpTipId; children: ReactNode }>) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-section font-semibold">{title}</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="text-section font-semibold">{title}</h2>
+        {tip ? <HelpTip tip={tip} /> : null}
+      </div>
       {children}
     </section>
   );
@@ -95,11 +101,14 @@ export function DocDetailView({
             </span>
           </nav>
         ) : null}
-        <h1 className="text-title font-semibold">
-          {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
-          {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
-          {!doc.id ? docLabel(doc) : null}
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-title font-semibold">
+            {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
+            {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
+            {!doc.id ? docLabel(doc) : null}
+          </h1>
+          <PageHelp section="screen-doc" page={t("detail.page")} />
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <dl className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div className="flex gap-1">
@@ -158,7 +167,7 @@ export function DocDetailView({
         </table>
       </Section>
 
-      <Section title={t("detail.linked")}>
+      <Section title={t("detail.linked")} tip="doc-trace">
         {hasLinks ? (
           <div className="flex flex-col gap-3 text-sm">
             {outgoing.length > 0 ? (

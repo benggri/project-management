@@ -8,6 +8,8 @@ import { nativeSelectClass } from "@/components/shared/field-styles";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import { docHref } from "@/lib/pm/detail";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { MessageKey } from "@/i18n/types";
@@ -50,10 +52,13 @@ export function LifecycleForm({
   const [reason, setReason] = useState("");
   const back = docHref(owner, repo, data.path);
   const heading = (
-    <h1 className="flex items-baseline gap-2 text-title font-semibold">
-      <span className={idClass}>{data.id}</span>
-      <span>{data.title}</span>
-    </h1>
+    <div className="flex items-center gap-2">
+      <h1 className="flex items-baseline gap-2 text-title font-semibold">
+        <span className={idClass}>{data.id}</span>
+        <span>{data.title}</span>
+      </h1>
+      <PageHelp section="screen-lifecycle" page={t("forms.lifecycle.page")} />
+    </div>
   );
   const cancel = (
     <Link
@@ -89,6 +94,7 @@ export function LifecycleForm({
         </Button>
       </DisabledReason>
       {cancel}
+      <HelpTip tip="form-lifecycle" />
       {data.reviewed && data.decision.allowed ? (
         <span className="text-sm text-muted-foreground">{t("forms.lifecycle.ownerApproves")}</span>
       ) : null}

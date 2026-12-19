@@ -1,6 +1,7 @@
 "use client";
 
 import { LAYER_OPTIONS } from "@/components/board/layer-options";
+import { HelpTip } from "@/components/help/help-tip";
 import { nativeSelectClass } from "@/components/shared/field-styles";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/types";
@@ -84,6 +85,7 @@ export function BoardFilters({
           ))}
         </select>
       </label>
+      <HelpTip tip="board-filters" />
     </div>
   );
 }

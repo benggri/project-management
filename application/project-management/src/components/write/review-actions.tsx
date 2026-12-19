@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/types";
 import {
@@ -103,7 +104,7 @@ export function ReviewActions({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <form action={formAction}>
           {hidden}
           <input type="hidden" name="verdict" value={positive} />
@@ -142,6 +143,7 @@ export function ReviewActions({
             </form>
           </DialogContent>
         </Dialog>
+        <HelpTip tip="review-decision" />
         {lifecycle ? (
           <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
             <DialogTrigger render={<Button type="button" variant="outline" disabled={pending} />}>

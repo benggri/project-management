@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleX, Clock, TriangleAlert, type LucideIcon } from "lucide-react";
+import { HelpTip } from "@/components/help/help-tip";
 import { toneClasses, type Tone } from "@/components/shared/status-badge";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
@@ -48,10 +49,13 @@ function AttentionCard({
 export function AttentionCards({ attention, onApply }: Readonly<{ attention: Attention; onApply: (patch: Partial<TraceFilter>) => void }>) {
   const { t } = useT();
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <AttentionCard icon={Clock} label={t("dashboard.attention.pendingApproval")} value={attention.pendingApproval} tone="warning" onClick={() => onApply({ approval: "pending" })} />
-      <AttentionCard icon={CircleX} label={t("dashboard.attention.failedTests")} value={attention.failedTests} tone="danger" onClick={() => onApply({ failedOnly: true })} />
-      <AttentionCard icon={TriangleAlert} label={t("dashboard.attention.warnings")} value={attention.warnings} tone="warning" href="#warnings" />
+    <div className="flex items-start gap-2">
+      <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3">
+        <AttentionCard icon={Clock} label={t("dashboard.attention.pendingApproval")} value={attention.pendingApproval} tone="warning" onClick={() => onApply({ approval: "pending" })} />
+        <AttentionCard icon={CircleX} label={t("dashboard.attention.failedTests")} value={attention.failedTests} tone="danger" onClick={() => onApply({ failedOnly: true })} />
+        <AttentionCard icon={TriangleAlert} label={t("dashboard.attention.warnings")} value={attention.warnings} tone="warning" href="#warnings" />
+      </div>
+      <HelpTip tip="attention" />
     </div>
   );
 }

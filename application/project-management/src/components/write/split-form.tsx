@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/types";
 import { useActionState, useRef, useState } from "react";
@@ -153,10 +154,11 @@ export function SplitForm({
           {checkOn[1]}
         </p>
       ) : (
-        <div>
+        <div className="flex items-center gap-2">
           <Button type="submit" disabled={pending} aria-busy={pending}>
             {t("forms.createPr")}
           </Button>
+          <HelpTip tip="form-split" />
         </div>
       )}
     </form>
