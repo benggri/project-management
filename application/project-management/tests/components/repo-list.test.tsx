@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const vcs = { listRepositories: vi.fn<(installations?: unknown) => Promise<unknown[]>>(async () => []), listInstallations: vi.fn<() => Promise<unknown[] | null>>() };
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn(vcs) }));
 const install = vi.fn<() => string | null>();
+vi.mock("@/i18n/server", async () => ({ getT: async () => (await import("@/tests/helpers/i18n")).ko }));
 vi.mock("@/lib/vcs", () => ({ installUrl: () => install() }));
 
 import { RepoList } from "@/components/dashboard/repo-list";

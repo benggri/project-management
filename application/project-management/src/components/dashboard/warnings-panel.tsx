@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MsgText } from "@/i18n/msg-text";
+import { getT } from "@/i18n/server";
 import type { Msg } from "@/i18n/types";
 import { TriangleAlert, CircleCheck, ChevronDown } from "lucide-react";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -7,7 +8,7 @@ import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTr
 import { docHrefIn } from "@/lib/pm/detail";
 import { warningsDefaultOpen } from "@/lib/pm/view";
 
-export function WarningsPanel({
+export async function WarningsPanel({
   warnings,
   truncated,
   repoPath,
@@ -18,30 +19,31 @@ export function WarningsPanel({
   repoPath: string;
   knownPaths: ReadonlySet<string>;
 }) {
+  const { t } = await getT();
   const count = warnings.length;
   return (
     <section id="warnings" aria-labelledby="warnings-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       <h2 id="warnings-heading" className="text-section font-semibold">
-        경고
+        {t("dashboard.sections.warnings")}
       </h2>
       {truncated ? (
         <Alert>
           <TriangleAlert aria-hidden />
-          <AlertDescription>문서 목록이 너무 커서 일부만 읽었습니다. 결과가 불완전할 수 있습니다.</AlertDescription>
+          <AlertDescription>{t("dashboard.warnings.truncated")}</AlertDescription>
         </Alert>
       ) : null}
       {count === 0 ? (
         truncated ? null : (
           <p>
             <StatusBadge tone="success" icon={CircleCheck}>
-              경고 없음
+              {t("dashboard.warnings.none")}
             </StatusBadge>
           </p>
         )
       ) : (
         <Collapsible defaultOpen={warningsDefaultOpen(count)}>
           <CollapsibleTrigger className="flex items-center gap-1 rounded text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-            경고 {count}건
+            {t("dashboard.warnings.count", { count })}
             <ChevronDown className="size-4" aria-hidden />
           </CollapsibleTrigger>
           <CollapsibleContent>

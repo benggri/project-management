@@ -1,5 +1,7 @@
 import { scrollShadowClass } from "@/components/shared/field-styles";
 import { MsgText } from "@/i18n/msg-text";
+import { getT } from "@/i18n/server";
+import type { Translator } from "@/i18n/translate";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { MEMBER_LABEL } from "@/components/dashboard/status-labels";
@@ -29,17 +31,19 @@ function MembersHeader({
   repo,
   editDecision,
   pendingMembers,
-}: {
+  t,
+}: Readonly<{
   owner: string;
   repo: string;
   editDecision: Decision;
   pendingMembers: ChangeRequest[];
-}) {
+  t: Translator["t"];
+}>) {
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 id="members-heading" className="text-section font-semibold">
-          멤버
+          {t("dashboard.sections.members")}
         </h2>
         <DisabledReason decision={editDecision}>
           {editDecision.allowed ? (
@@ -48,11 +52,11 @@ function MembersHeader({
               href={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/members/edit`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              역할 편집
+              {t("dashboard.members.editRoles")}
             </Link>
           ) : (
             <Button variant="outline" size="sm" type="button">
-              역할 편집
+              {t("dashboard.members.editRoles")}
             </Button>
           )}
         </DisabledReason>
@@ -60,13 +64,13 @@ function MembersHeader({
       {pendingMembers[0] ? (
         <p className="text-sm">
           <a href={pendingMembers[0].url} target="_blank" rel="noreferrer" className="underline">
-            역할 변경 PR #{pendingMembers[0].id} 대기 중(작성자 {pendingMembers[0].author}) ↗
+            {t("dashboard.members.pendingPr", { id: pendingMembers[0].id, author: pendingMembers[0].author })} ↗
           </a>
         </p>
       ) : null}
       {pendingMembers.length > 1 ? (
         <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
-          <span>다른 대기 중 PR</span>
+          <span>{t("dashboard.members.otherPending")}</span>
           {pendingMembers.slice(1).map((c) => (
             <a key={c.id} href={c.url} target="_blank" rel="noreferrer" className="underline">
               #{c.id} ↗
@@ -78,7 +82,7 @@ function MembersHeader({
   );
 }
 
-export function MembersPanel({
+export async function MembersPanel({
   owner,
   repo,
   members,
@@ -91,25 +95,28 @@ export function MembersPanel({
   editDecision: Decision;
   pendingMembers: ChangeRequest[];
 }) {
-  const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} />;
+  const { t } = await getT();
+  const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} t={t} />;
   if (members === null) {
     return (
       <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
         {header}
-        <StateMessage as="h3" icon={Users} title="멤버 정보를 불러올 수 없습니다" description="권한이 없거나 조회에 실패했습니다." />
+        <StateMessage as="h3" icon={Users} title={t("dashboard.members.unavailableTitle")} description={t("dashboard.members.unavailableDescription")} />
       </section>
     );
   }
   const count = (s: ReconciledMember["state"]) => members.filter((m) => m.state === s).length;
   const parts = [
-    `${members.length}명`,
-    ...[
-      ["활성", count("active")],
-      ["역할 지정 필요", count("role-required")],
-      ["접근 불가", count("no-access")],
-    ]
+    t("dashboard.members.total", { count: members.length }),
+    ...(
+      [
+        ["badge.memberActive", count("active")],
+        ["badge.memberRoleRequired", count("role-required")],
+        ["badge.memberNoAccess", count("no-access")],
+      ] as const
+    )
       .filter(([, n]) => n !== 0)
-      .map(([l, n]) => `${l} ${n}`),
+      .map(([key, n]) => `${t(key)} ${n}`),
   ];
   return (
     <section id="members" aria-labelledby="members-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
@@ -119,11 +126,11 @@ export function MembersPanel({
         <Table containerClassName={scrollShadowClass}>
           <TableHeader>
             <TableRow>
-              <TableHead>멤버</TableHead>
-              <TableHead>역할</TableHead>
-              <TableHead>레이어</TableHead>
-              <TableHead>권한</TableHead>
-              <TableHead>상태</TableHead>
+              <TableHead>{t("dashboard.members.colMember")}</TableHead>
+              <TableHead>{t("dashboard.members.colRole")}</TableHead>
+              <TableHead>{t("dashboard.members.colLayer")}</TableHead>
+              <TableHead>{t("dashboard.members.colPermission")}</TableHead>
+              <TableHead>{t("dashboard.members.colStatus")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

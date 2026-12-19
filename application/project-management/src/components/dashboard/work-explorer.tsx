@@ -1,6 +1,8 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
+import type { Translator } from "@/i18n/translate";
 import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
@@ -35,32 +37,18 @@ import {
   type WorkType,
 } from "@/lib/pm/work";
 
-const TYPE_LABEL: Record<WorkType, string> = {
-  epic: "Epic",
-  story: "Story",
-  task: "Task",
-  "ops-task": "OPS",
-  bug: "BUG",
-};
-
-const TYPE_ITEMS = [
-  { value: "all", label: "유형: 전체" },
-  ...(Object.keys(TYPE_LABEL) as WorkType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })),
-];
-const STATUS_ITEMS = [
-  { value: "all", label: "상태: 전체" },
-  ...WORK_STATUS_ORDER.map((s) => ({ value: s, label: STATUS_LABEL[s].label })),
-  { value: "none", label: STATUS_LABEL.none.label },
-];
+const TYPE_ORDER: WorkType[] = ["epic", "story", "task", "ops-task", "bug"];
+const typeKey = (type: WorkType) => `entity.${type}` as MessageKey;
+const STATUS_KEYS = [...WORK_STATUS_ORDER, "none"];
 
 const ROW_HEIGHT = 64;
 
-const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
+const makeColumns = (repoPath: string, { t }: Translator): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "work",
     size: 320,
-    meta: { label: "작업" },
-    header: "작업",
+    meta: { label: t("dashboard.work.colWork") },
+    header: t("dashboard.work.colWork"),
     accessorFn: (v) => v,
     sortDescFirst: false,
     sortFn: (a, b) => compareWorkId(a.original, b.original),
@@ -82,18 +70,18 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "type",
     size: 100,
-    meta: { label: "유형" },
-    header: "유형",
+    meta: { label: t("dashboard.work.colType") },
+    header: t("dashboard.work.colType"),
     accessorFn: (v) => v.type,
     sortDescFirst: false,
     sortFn: (a, b) => compareWorkType(a.original.type, b.original.type) || compareWorkId(a.original, b.original),
-    cell: ({ row: { original: v } }) => TYPE_LABEL[v.type],
+    cell: ({ row: { original: v } }) => t(typeKey(v.type)),
   },
   {
     id: "status",
     size: 130,
-    meta: { label: "상태" },
-    header: "상태",
+    meta: { label: t("dashboard.work.colStatus") },
+    header: t("dashboard.work.colStatus"),
     accessorFn: (v) => v.status ?? undefined,
     sortUndefined: "last",
     sortDescFirst: false,
@@ -110,8 +98,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "assignee",
     size: 130,
-    meta: { label: "담당자" },
-    header: "담당자",
+    meta: { label: t("dashboard.work.colAssignee") },
+    header: t("dashboard.work.colAssignee"),
     enableSorting: false,
     accessorFn: (v) => v.assignee,
     cell: ({ row: { original: v } }) => (v.assignee ? `@${v.assignee}` : "-"),
@@ -119,8 +107,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "layer",
     size: 110,
-    meta: { label: "레이어" },
-    header: "레이어",
+    meta: { label: t("dashboard.work.colLayer") },
+    header: t("dashboard.work.colLayer"),
     enableSorting: false,
     accessorFn: (v) => v.layer,
     cell: ({ row: { original: v } }) => (v.layer ? <MsgText msg={LAYER_LABEL[v.layer] ?? v.layer} /> : "-"),
@@ -128,8 +116,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "epic",
     size: 120,
-    meta: { label: "Epic" },
-    header: "Epic",
+    meta: { label: t("entity.epic") },
+    header: t("entity.epic"),
     enableSorting: false,
     accessorFn: (v) => v.epic,
     cell: ({ row: { original: v } }) => <span className="font-mono text-[13px] whitespace-nowrap">{v.epic ?? "-"}</span>,
@@ -137,8 +125,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "story",
     size: 120,
-    meta: { label: "Story" },
-    header: "Story",
+    meta: { label: t("entity.story") },
+    header: t("entity.story"),
     enableSorting: false,
     accessorFn: (v) => v.story,
     cell: ({ row: { original: v } }) => <span className="font-mono text-[13px] whitespace-nowrap">{v.story ?? "-"}</span>,
@@ -146,8 +134,8 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
   {
     id: "requirements",
     size: 110,
-    meta: { label: "요구사항" },
-    header: "요구사항",
+    meta: { label: t("dashboard.work.colRequirements") },
+    header: t("dashboard.work.colRequirements"),
     enableSorting: false,
     accessorFn: (v) => v.requirementCount,
     cell: ({ row: { original: v } }) => v.requirementCount,
@@ -157,9 +145,17 @@ const makeColumns = (repoPath: string): DataGridColumnDef<WorkItemView>[] => [
 const getRowId = (v: WorkItemView) => v.key;
 
 export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoPath: string }) {
-  const t = useT();
-  const statusItems = STATUS_ITEMS.map((i) => ({ value: i.value, label: t.msg(i.label) }));
-  const columns = useMemo(() => makeColumns(repoPath), [repoPath]);
+  const translator = useT();
+  const { t, msg } = translator;
+  const typeItems = [
+    { value: "all", label: t("dashboard.work.typeAll") },
+    ...TYPE_ORDER.map((type) => ({ value: type, label: t(typeKey(type)) })),
+  ];
+  const statusItems = [
+    { value: "all", label: t("dashboard.work.statusAll") },
+    ...STATUS_KEYS.map((s) => ({ value: s, label: msg(STATUS_LABEL[s].label) })),
+  ];
+  const columns = useMemo(() => makeColumns(repoPath, translator), [repoPath, translator]);
   const [filter, setFilter] = useState<WorkFilter>(EMPTY_WORK_FILTER);
   const [sorting, setSorting] = useState<SortingState>([{ id: "work", desc: false }]);
 
@@ -171,30 +167,30 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
   return (
     <>
       <h2 id="work-heading" className="text-section font-semibold">
-        작업
+        {t("dashboard.sections.work")}
       </h2>
       {items.length === 0 ? (
-        <StateMessage as="h3" icon={SearchX} title="작업 문서가 없습니다" description="docs/ 아래에 Epic, Story, Task 문서를 추가하세요." />
+        <StateMessage as="h3" icon={SearchX} title={t("dashboard.work.emptyTitle")} description={t("dashboard.work.emptyDescription")} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label="작업 검색"
-              placeholder="ID·제목·담당자 검색"
+              aria-label={t("dashboard.work.search")}
+              placeholder={t("dashboard.work.searchPlaceholder")}
               value={filter.query}
               onChange={(e) => setFilter({ ...filter, query: e.target.value })}
               className="w-full sm:w-64"
             />
             <Select
-              items={TYPE_ITEMS}
+              items={typeItems}
               value={filter.type}
               onValueChange={(v) => setFilter({ ...filter, type: v as WorkFilter["type"] })}
             >
-              <SelectTrigger aria-label="작업 유형">
+              <SelectTrigger aria-label={t("dashboard.work.typeLabel")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {TYPE_ITEMS.map((i) => (
+                {typeItems.map((i) => (
                   <SelectItem key={i.value} value={i.value}>
                     {i.label}
                   </SelectItem>
@@ -206,7 +202,7 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
               value={filter.status}
               onValueChange={(v) => setFilter({ ...filter, status: v as WorkFilter["status"] })}
             >
-              <SelectTrigger aria-label="작업 상태">
+              <SelectTrigger aria-label={t("dashboard.work.statusLabel")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -219,18 +215,18 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
             </Select>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
-                aria-label="대체·폐기 포함"
+                aria-label={t("dashboard.includeRetired")}
                 checked={filter.includeRetired}
                 onCheckedChange={(c) => setFilter({ ...filter, includeRetired: c === true })}
               />
-              대체·폐기 포함
+              {t("dashboard.includeRetired")}
             </label>
             <span role="status" className="ml-auto text-sm text-muted-foreground">
-              {items.length}건 중 {shown.length}건
+              {t("dashboard.filteredCount", { total: items.length, count: shown.length })}
             </span>
             {active ? (
               <Button type="button" variant="outline" size="sm" onClick={reset}>
-                필터 초기화
+                {t("dashboard.resetFilters")}
               </Button>
             ) : null}
           </div>
@@ -239,18 +235,18 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
             <StateMessage
               as="h3"
               icon={SearchX}
-              title="조건에 맞는 작업이 없습니다"
-              description="검색어나 필터를 바꿔 보세요."
+              title={t("dashboard.work.noMatchTitle")}
+              description={t("dashboard.filterHint")}
               action={
                 <Button type="button" variant="outline" onClick={reset}>
-                  필터 초기화
+                  {t("dashboard.resetFilters")}
                 </Button>
               }
             />
           ) : (
             <DataGrid
               gridId="work"
-              label="작업 목록"
+              label={t("dashboard.work.gridLabel")}
               data={shown}
               columns={columns}
               getRowId={getRowId}

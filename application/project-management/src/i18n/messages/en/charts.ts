@@ -1,0 +1,27 @@
+import type { Messages } from "../../types";
+
+export const charts: Messages["charts"] = {
+  heading: "Status charts",
+  requirementStatus: "Requirement approval status",
+  requirementSummary: "{approved} of {total} requirements approved",
+  taskStatus: "Task status",
+  taskSummary: "{done} of {total} tasks done",
+  testResult: "Test results",
+  testSummary: "{passed} of {total} tests passed · {failed} failed",
+  layerTitle: "Task progress by layer",
+  layerSummary: "{layers} layers · {count} tasks",
+  layerColumn: "Layer",
+  statusColumn: "Status",
+  countColumn: "Count",
+  activityTitle: "Document changes over time",
+  activitySummary: "{count} docs/ commits in the last 30 days",
+  activityNote: "Only the latest 300 commits are counted, shown from {from}",
+  dateColumn: "Date",
+  commitColumn: "Commits",
+  showTable: "View as table",
+  tableLabel: "{title} table",
+  emptyTitle: "No data to show",
+  emptyDescription: "There are no matching documents yet.",
+  errorTitle: "Couldn't load the change trend",
+  errorDescription: "Please try again shortly. The rest of the dashboard is fine.",
+};

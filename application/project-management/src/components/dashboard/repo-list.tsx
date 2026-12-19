@@ -2,10 +2,12 @@ import { PackageOpen } from "lucide-react";
 import { RepoTable } from "@/components/dashboard/repo-table";
 import { InstallLink } from "@/components/shared/install-link";
 import { StateMessage } from "@/components/shared/state-message";
+import { getT } from "@/i18n/server";
 import { installUrl } from "@/lib/vcs";
 import { withVcs } from "@/lib/with-vcs";
 
 export async function RepoList() {
+  const { t } = await getT();
   const { repos, installations } = await withVcs(async (vcs) => {
     const installations = await vcs.listInstallations();
     const repos = await vcs.listRepositories(installations);
@@ -16,9 +18,9 @@ export async function RepoList() {
     return (
       <StateMessage
         icon={PackageOpen}
-        title="GitHub App이 설치된 저장소가 없습니다"
-        description="관리할 저장소에 App을 설치하면 여기에 나타납니다."
-        action={<InstallLink href={url} button label="App 설치하기" />}
+        title={t("shell.repos.noInstallTitle")}
+        description={t("shell.repos.noInstallDescription")}
+        action={<InstallLink href={url} button label={t("shell.install.install")} />}
       />
     );
   }
@@ -26,7 +28,7 @@ export async function RepoList() {
     <>
       {url ? (
         <div className="flex justify-end text-sm">
-          <InstallLink href={url} label="App 설치 관리" />
+          <InstallLink href={url} label={t("shell.install.manage")} />
         </div>
       ) : null}
       <RepoTable repos={repos} />

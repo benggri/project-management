@@ -20,20 +20,22 @@ import { initSkeletonAction } from "@/app/repos/[owner]/[repo]/actions";
 import { loadDashboard } from "@/lib/pm/load-dashboard";
 import { attention, toTraceViews } from "@/lib/pm/view";
 import { InstallLink } from "@/components/shared/install-link";
+import { getT } from "@/i18n/server";
 import { installUrl } from "@/lib/vcs";
 import { withVcs } from "@/lib/with-vcs";
 
-const backToList = (
+const backToList = (label: string) => (
   <div className="flex gap-2">
     <RetryButton />
     <Button render={<Link href="/repos" />} nativeButton={false} variant="outline">
-      저장소 목록으로
+      {label}
     </Button>
   </div>
 );
 
 export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
-  const { owner, repo } = await params;
+  const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
+  const backLink = backToList(t("shell.backToList"));
   const result = await withVcs((vcs) => loadDashboard(vcs, { owner, name: repo }));
 
   const appInstallUrl = installUrl();
@@ -43,18 +45,17 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         as="h1"
         icon={Lock}
         tone="danger"
-        title="접근 권한 없음"
+        title={t("dashboard.access.noAccessTitle")}
         description={
           appInstallUrl ? (
             <>
-              이 저장소에 접근할 권한이 없습니다. GitHub App이 이 저장소에 설치되지 않았을 수 있습니다.{" "}
-              <InstallLink href={appInstallUrl} />
+              {t("dashboard.access.noAccessApp")} <InstallLink href={appInstallUrl} />
             </>
           ) : (
-            "이 저장소에 접근할 권한이 없습니다."
+            t("dashboard.access.noAccess")
           )
         }
-        action={backToList}
+        action={backLink}
       />
     );
   }
@@ -64,13 +65,11 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         as="h1"
         icon={ShieldX}
         tone="danger"
-        title="접근이 거부되었습니다"
+        title={t("dashboard.access.forbiddenTitle")}
         description={
-          appInstallUrl
-            ? "조직의 SSO 승인이 필요하거나 GitHub App 권한이 부족할 수 있습니다. 조직 관리자에게 확인을 요청하거나 SSO 인증을 완료한 뒤 다시 시도하세요."
-            : "조직의 OAuth App 접근 제한 또는 SSO 승인이 필요할 수 있습니다. 조직 관리자에게 OAuth App 승인을 요청하거나 SSO 인증을 완료한 뒤 다시 시도하세요."
+          appInstallUrl ? t("dashboard.access.forbiddenApp") : t("dashboard.access.forbiddenOauth")
         }
-        action={backToList}
+        action={backLink}
       />
     );
   }
@@ -81,8 +80,8 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         <StateMessage
           as="h1"
           icon={FolderOpen}
-          title="docs/ 골격이 없습니다"
-          description={`${result.repo.fullName}에 docs/ 폴더가 없거나 비어 있습니다. index.md, members.md, requirements/ 등 골격을 만든 뒤 다시 확인하세요.`}
+          title={t("dashboard.access.emptyTitle")}
+          description={t("dashboard.access.emptyDescription", { name: result.repo.fullName })}
           action={
             <>
               <SkeletonOffer
@@ -94,7 +93,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
                 action={initSkeletonAction}
                 variant="empty"
               />
-              {backToList}
+              {backLink}
             </>
           }
         />

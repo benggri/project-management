@@ -1,14 +1,19 @@
+"use client";
+
+import { useT } from "@/i18n/client";
+
 export function ProgressMeter({
   value,
   max,
   label,
-}: {
+}: Readonly<{
   value: number;
   max: number;
   label: string;
-}) {
+}>) {
+  const { t } = useT();
   if (max <= 0) {
-    return <span className="text-sm text-muted-foreground">해당 없음</span>;
+    return <span className="text-sm text-muted-foreground">{t("shell.notApplicable")}</span>;
   }
   const percent = Math.min(100, Math.max(0, (value / max) * 100));
   return (

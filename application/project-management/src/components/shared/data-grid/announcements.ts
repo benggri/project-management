@@ -1,13 +1,18 @@
 import type { Announcements } from "@dnd-kit/core";
+import type { Translator } from "@/i18n/translate";
 
-export function buildAnnouncements(labelOf: (id: string) => string): Announcements {
+export function buildAnnouncements(labelOf: (id: string) => string, { t }: Pick<Translator, "t">): Announcements {
   const name = (id: string | number) => labelOf(String(id));
   return {
-    onDragStart: ({ active }) => `${name(active.id)} 열을 집었습니다.`,
+    onDragStart: ({ active }) => t("grid.announce.pickUp", { name: name(active.id) }),
     onDragOver: ({ active, over }) =>
-      over ? `${name(active.id)} 열이 ${name(over.id)} 열 위치로 이동했습니다.` : `${name(active.id)} 열이 열 영역 밖에 있습니다.`,
+      over
+        ? t("grid.announce.over", { name: name(active.id), target: name(over.id) })
+        : t("grid.announce.outside", { name: name(active.id) }),
     onDragEnd: ({ active, over }) =>
-      over ? `${name(active.id)} 열을 ${name(over.id)} 열 위치에 놓았습니다.` : `${name(active.id)} 열 이동을 취소했습니다.`,
-    onDragCancel: ({ active }) => `${name(active.id)} 열 이동을 취소했습니다.`,
+      over
+        ? t("grid.announce.drop", { name: name(active.id), target: name(over.id) })
+        : t("grid.announce.cancel", { name: name(active.id) }),
+    onDragCancel: ({ active }) => t("grid.announce.cancel", { name: name(active.id) }),
   };
 }

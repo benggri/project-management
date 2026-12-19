@@ -128,7 +128,7 @@ test("manager's FR supersede shows in review list and merges into the trace", as
 
   await page.goto(`/repos/${REPO}`);
   const trace = page.locator("#trace");
-  // 열: 요구사항·유형·승인·상위 REQ·Task·테스트. 옛 FR-001에 걸린 TASK-001이 새 FR에 잡힌다
+  // 열: 요구사항·유형·승인·상위 REQ·작업·테스트. 옛 FR-001에 걸린 TASK-001이 새 FR에 잡힌다
   const fr3 = trace.getByRole("row", { name: /FR-003/ });
   await expect(fr3.getByRole("cell").nth(4)).toContainText("0/1");
   await expect(trace.getByRole("row", { name: /FR-002/ }).getByRole("cell").nth(4)).toContainText("0/1");

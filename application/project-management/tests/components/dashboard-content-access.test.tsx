@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = { kind: "no-access" as "no-access" | "forbidden" };
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async () => ({ kind: state.kind }) }));
 const install = vi.fn<() => string | null>();
+vi.mock("@/i18n/server", async () => ({ getT: async () => (await import("@/tests/helpers/i18n")).ko }));
 vi.mock("@/lib/vcs", () => ({ installUrl: () => install() }));
 vi.mock("@/app/repos/[owner]/[repo]/actions", () => ({ initSkeletonAction: vi.fn() }));
 vi.mock("@/components/dashboard/retry-button", () => ({ RetryButton: () => null }));

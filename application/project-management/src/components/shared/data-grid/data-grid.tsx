@@ -30,6 +30,7 @@ import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
 import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shared/ui";
+import { useT } from "@/i18n/client";
 import { cn } from "cn";
 import { buildAnnouncements } from "./announcements";
 import { useColumnOrder } from "./column-order";
@@ -48,7 +49,6 @@ export interface DataGridProps<T extends RowData> {
   labelledBy?: string;
 }
 
-const COLUMN_ROLE_DESCRIPTION = "이동 가능한 열";
 const OVERSCAN = 8;
 const VIEWPORT_HEIGHT = 640;
 
@@ -74,6 +74,7 @@ function columnIds<T extends RowData>(columns: DataGridColumnDef<T>[]): string[]
 }
 
 function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeader<T, unknown>; pinned: boolean }) {
+  const { t } = useT();
   const { column } = header;
   const label = columnLabel(header);
   const sortable = column.getCanSort();
@@ -82,7 +83,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
     disabled: pinned,
-    attributes: { roleDescription: COLUMN_ROLE_DESCRIPTION },
+    attributes: { roleDescription: t("grid.columnRole") },
   });
   const style: CSSProperties = {
     width: header.getSize(),
@@ -108,7 +109,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
-            aria-label={`열 이동: ${label}`}
+            aria-label={t("grid.moveColumn", { label })}
             className="cursor-grab touch-none rounded text-muted-foreground opacity-0 outline-none pointer-coarse:opacity-100 group-hover/head:opacity-100 group-focus-within/head:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <GripVertical className="size-3.5" aria-hidden />
@@ -131,11 +132,6 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
   );
 }
 
-const screenReaderInstructions = {
-  draggable:
-    "스페이스바로 열을 집고 좌우 화살표로 이동한 뒤 스페이스바로 놓습니다. Esc 키로 취소할 수 있습니다.",
-};
-
 export function DataGrid<T extends RowData>({
   gridId,
   label,
@@ -147,12 +143,14 @@ export function DataGrid<T extends RowData>({
   rowHeight = 44,
   labelledBy,
 }: DataGridProps<T>) {
+  const translator = useT();
+  const { t } = translator;
   const defaults = columnIds(columns);
   const announcements = useMemo(() => {
     const labels = new Map(columns.map((c, i) => [defaults[i], defLabel(c, defaults[i])]));
-    return buildAnnouncements((id) => labels.get(id) ?? id);
+    return buildAnnouncements((id) => labels.get(id) ?? id, translator);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, defaults.join("\u0000")]);
+  }, [columns, defaults.join("\u0000"), translator]);
   const { order, setOrder, reset, isDefault } = useColumnOrder(gridId, defaults);
 
   // The grid cycles asc -> desc -> none; keep a sort always applied by returning to asc instead.
@@ -209,14 +207,14 @@ export function DataGrid<T extends RowData>({
           type="button"
           variant="ghost"
           size="sm"
-          aria-label={`${label} 열 순서 초기화`}
+          aria-label={t("grid.resetOrderFor", { label })}
           onClick={() => {
             reset();
             scrollRef.current?.focus();
           }}
           disabled={isDefault}
         >
-          열 순서 초기화
+          {t("grid.resetOrder")}
         </Button>
       </div>
       <div
@@ -232,7 +230,7 @@ export function DataGrid<T extends RowData>({
           collisionDetection={closestCenter}
           modifiers={[restrictToHorizontalAxis]}
           onDragEnd={onDragEnd}
-          accessibility={{ announcements, screenReaderInstructions }}
+          accessibility={{ announcements, screenReaderInstructions: { draggable: t("grid.instructions") } }}
         >
           <table
             aria-labelledby={labelledBy}

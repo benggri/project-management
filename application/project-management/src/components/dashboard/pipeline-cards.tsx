@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "@/i18n/client";
 import type { Summary } from "@/lib/pm/graph";
 import { cn } from "@/lib/utils";
 
@@ -5,22 +8,36 @@ export function hasProgress(value: string): boolean {
   return /[1-9]/.test(value.replace(/\/\s*\d+/g, ""));
 }
 
-export function PipelineCards({ summary: s }: { summary: Summary }) {
+export function PipelineCards({ summary: s }: Readonly<{ summary: Summary }>) {
+  const { t } = useT();
   const cards = [
     {
-      label: "REQ",
+      label: t("entity.requirement"),
       value: `${s.req}`,
-      note: ["상위 요구", ...(s.reqDraft > 0 ? [`검토 중 ${s.reqDraft}`] : []), ...(s.reqRejected > 0 ? [`반려 ${s.reqRejected}`] : [])].join(" · "),
+      note: [
+        t("dashboard.pipeline.reqNote"),
+        ...(s.reqDraft > 0 ? [t("dashboard.pipeline.reqDraft", { count: s.reqDraft })] : []),
+        ...(s.reqRejected > 0 ? [t("dashboard.pipeline.reqRejected", { count: s.reqRejected })] : []),
+      ].join(" · "),
     },
-    { label: "요구사항", value: `FR ${s.fr} · NFR ${s.nfr}`, note: "기능·비기능" },
-    { label: "승인", value: `${s.approved}/${s.fr + s.nfr}`, note: "승인된 요구사항" },
-    { label: "Task", value: `${s.tasks}`, note: "작업 문서" },
-    { label: "테스트", filled: s.testsTotal > 0, value: s.testsTotal === 0 ? "해당 없음" : `${s.testsPassed}/${s.testsTotal} 통과`, note: "테스트 결과" },
-    { label: "배포", value: `${s.released}`, note: "released 상태 RELEASE" },
+    {
+      label: t("dashboard.pipeline.requirements"),
+      value: `${t("entity.functional-requirement")} ${s.fr} · ${t("entity.non-functional-requirement")} ${s.nfr}`,
+      note: t("dashboard.pipeline.requirementsNote"),
+    },
+    { label: t("status.approved"), value: `${s.approved}/${s.fr + s.nfr}`, note: t("dashboard.pipeline.approvedNote") },
+    { label: t("entity.task"), value: `${s.tasks}`, note: t("dashboard.pipeline.tasksNote") },
+    {
+      label: t("entity.test"),
+      filled: s.testsTotal > 0,
+      value: s.testsTotal === 0 ? t("shell.notApplicable") : t("dashboard.pipeline.testsValue", { passed: s.testsPassed, total: s.testsTotal }),
+      note: t("dashboard.pipeline.testsNote"),
+    },
+    { label: t("dashboard.pipeline.released"), value: `${s.released}`, note: t("dashboard.pipeline.releasedNote") },
   ];
   return (
     <ol
-      aria-label="진행 단계"
+      aria-label={t("dashboard.pipeline.label")}
       className="relative grid auto-cols-[7rem] grid-flow-col gap-0 overflow-x-auto sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-[repeat(6,minmax(7rem,1fr))]"
     >
       {cards.map((c, i) => (

@@ -200,7 +200,7 @@ test("qa files bug from failed test", async ({ page }) => {
 test("manager creates release and marks released after tag", async ({ page }) => {
   await loginAs(page, "bob");
   await page.goto("/repos/acme/work");
-  await page.getByRole("link", { name: "새 RELEASE" }).click();
+  await page.getByRole("link", { name: "새 릴리스" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "새 RELEASE" })).toBeVisible();
   await page.getByLabel("날짜").fill("2026-12-20");
   await page.getByLabel("제목").fill("1.1.0");
@@ -245,8 +245,8 @@ test("developer sees disabled new release", async ({ page }) => {
   await loginAs(page, "dave");
   await page.goto("/repos/acme/work");
   const nav = page.getByRole("navigation", { name: "저장소 메뉴" });
-  await expect(nav.getByRole("link", { name: "새 RELEASE" })).toHaveCount(0);
-  await expect(nav.getByText("새 RELEASE")).toHaveAttribute("aria-disabled", "true");
+  await expect(nav.getByRole("link", { name: "새 릴리스" })).toHaveCount(0);
+  await expect(nav.getByText("새 릴리스")).toHaveAttribute("aria-disabled", "true");
   await expect(nav.getByText("다음 역할 중 하나가 필요합니다: owner, manager")).toBeVisible();
 });
 

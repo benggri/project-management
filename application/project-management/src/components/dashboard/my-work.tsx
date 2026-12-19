@@ -42,16 +42,16 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
 }
 
 function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
-  const t = useT();
+  const { t, msg } = useT();
   const [expanded, setExpanded] = useState(false);
   const items = expanded ? [...list.items, ...list.rest] : list.items;
   return (
-    <section aria-label={t.msg(list.title)} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+    <section aria-label={msg(list.title)} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
       <h3 className="font-medium">
         <MsgText msg={list.title} />
       </h3>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">할 일이 없습니다</p>
+        <p className="text-sm text-muted-foreground">{t("dashboard.myWork.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {items.map((item) => (
@@ -62,12 +62,12 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
       {list.more > 0 && list.moreHref === "expand" ? (
         expanded ? null : (
           <button type="button" className="self-start text-sm underline" onClick={() => setExpanded(true)}>
-            {list.more}건 더 보기
+            {t("dashboard.myWork.more", { count: list.more })}
           </button>
         )
       ) : list.more > 0 && list.moreHref !== "expand" ? (
         <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
-          {list.more}건 더 보기
+          {t("dashboard.myWork.more", { count: list.more })}
         </Link>
       ) : null}
     </section>
@@ -75,10 +75,11 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
 }
 
 export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
+  const { t } = useT();
   return (
     <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">
       <h2 id="my-work-heading" className="text-section font-semibold">
-        내 할 일
+        {t("dashboard.myWork.heading")}
       </h2>
       <div className="grid gap-4 md:grid-cols-2">
         {lists.map((list) => (

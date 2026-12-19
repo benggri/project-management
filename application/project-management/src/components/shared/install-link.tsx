@@ -1,14 +1,18 @@
+"use client";
+
 import { buttonVariants } from "@/components/shared/ui";
+import { useT } from "@/i18n/client";
 
 export function InstallLink({
   href,
   button = false,
-  label = "App 설치하기",
-}: {
+  label,
+}: Readonly<{
   href: string;
   button?: boolean;
   label?: string;
-}) {
+}>) {
+  const { t } = useT();
   return (
     <a
       href={href}
@@ -16,7 +20,7 @@ export function InstallLink({
       rel="noreferrer"
       className={button ? buttonVariants({ variant: "outline" }) : "underline underline-offset-4"}
     >
-      {label} ↗
+      {label ?? t("shell.install.install")} ↗
     </a>
   );
 }

@@ -1,6 +1,7 @@
 import { LocalTime } from "@/components/dashboard/local-time";
+import { getT } from "@/i18n/server";
 
-export function RepoMeta({
+export async function RepoMeta({
   fullName,
   isPrivate,
   defaultBranch,
@@ -13,12 +14,13 @@ export function RepoMeta({
   commitSha: string | null;
   fetchedAt: string;
 }) {
+  const { t } = await getT();
   return (
     <div className="flex flex-col gap-1">
       <h1 className="text-title font-semibold">{fullName}</h1>
       <p className="text-sm text-muted-foreground">
-        {isPrivate ? "비공개" : "공개"} · {defaultBranch}
-        {commitSha ? <> · 커밋 <code>{commitSha.slice(0, 7)}</code></> : null} · <LocalTime iso={fetchedAt} /> 조회
+        {isPrivate ? t("shell.repos.private") : t("shell.repos.public")} · {defaultBranch}
+        {commitSha ? <> · {t("dashboard.meta.commit")} <code>{commitSha.slice(0, 7)}</code></> : null} · <LocalTime iso={fetchedAt} template={t("dashboard.meta.fetched")} />
       </p>
     </div>
   );

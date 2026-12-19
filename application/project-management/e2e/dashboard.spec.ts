@@ -73,9 +73,9 @@ test("추적표 필터 결과가 없으면 안내와 초기화를 보여주고 �
   await expect(header).toHaveAttribute("aria-sort", "descending");
   await header.getByRole("button").click();
   await expect(header).toHaveAttribute("aria-sort", "ascending");
-  const task = page.getByRole("columnheader", { name: /Task/ });
+  const task = page.locator("#trace").getByRole("columnheader", { name: /작업/ });
   await expect(task).toHaveAttribute("aria-sort", "none");
-  await task.getByRole("button", { name: "Task", exact: true }).click();
+  await task.getByRole("button", { name: "작업", exact: true }).click();
   await expect(task).toHaveAttribute("aria-sort", "ascending");
 });
 
@@ -177,11 +177,11 @@ test("12 검색 결과가 없으면 안내를 보여준다", async ({ page }) =>
   await shot(page, "12-trace-no-results");
 });
 
-test("13 Task 헤더로 정렬한다", async ({ page }) => {
+test("13 작업 헤더로 정렬한다", async ({ page }) => {
   await login(page);
   await page.goto("/repos/acme/app");
-  const task = page.getByRole("columnheader", { name: /Task/ });
-  await task.getByRole("button", { name: "Task", exact: true }).click();
+  const task = page.locator("#trace").getByRole("columnheader", { name: /작업/ });
+  await task.getByRole("button", { name: "작업", exact: true }).click();
   await expect(task).toHaveAttribute("aria-sort", "ascending");
   await shot(page, "13-trace-sort");
 });
@@ -243,7 +243,7 @@ test("17 현황 차트 5개와 추이 요약이 보인다", async ({ page }) => 
   await login(page);
   await page.goto("/repos/acme/app");
   const charts = page.locator("#charts");
-  for (const title of ["요구사항 승인 상태", "Task 상태", "테스트 결과", "레이어별 Task 진행", "문서 변경 추이"]) {
+  for (const title of ["요구사항 승인 상태", "작업 상태", "테스트 결과", "레이어별 작업 진행", "문서 변경 추이"]) {
     await expect(charts.getByRole("heading", { name: title })).toBeVisible();
   }
   await expect(charts.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();

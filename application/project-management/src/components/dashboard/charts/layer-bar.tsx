@@ -10,21 +10,21 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 const TASK_ORDER = ["todo", "in-progress", "review", "testing", "done", "none"];
 
 export function LayerBar({ data }: { data: { layer: string; counts: Record<string, number> }[] }) {
-  const t = useT();
+  const { t, msg } = useT();
   const total = (key: string) => data.reduce((n, d) => n + (d.counts[key] ?? 0), 0);
   const series = TASK_ORDER.filter((k) => total(k) > 0).map((k) => ({ ...seriesOf(k), value: total(k) }));
   const rows = data.map((d) => ({
-    layer: t.msg(LAYER_LABEL[d.layer] ?? d.layer),
+    layer: msg(LAYER_LABEL[d.layer] ?? d.layer),
     ...Object.fromEntries(series.map((s) => [s.key, d.counts[s.key] ?? 0])),
   }));
   const n = series.reduce((sum, s) => sum + s.value, 0);
   return (
     <ChartCard
-      title="레이어별 Task 진행"
-      summary={`레이어 ${data.length}개 · Task ${n}건`}
+      title={t("charts.layerTitle")}
+      summary={t("charts.layerSummary", { layers: data.length, count: n })}
       state={data.length === 0 ? "empty" : "ok"}
       table={{
-        head: ["레이어", ...series.map((s) => t.msg(s.label))],
+        head: [t("charts.layerColumn"), ...series.map((s) => msg(s.label))],
         rows: rows.map((r) => [r.layer, ...series.map((s) => (r as Record<string, string | number>)[s.key])]),
       }}
       legend={<SeriesLegend items={series} />}
@@ -39,7 +39,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
             <Bar
               key={s.key}
               dataKey={s.key}
-              name={t.msg(s.label)}
+              name={msg(s.label)}
               stackId="task"
               fill={s.fill}
               fillOpacity={s.opacity}

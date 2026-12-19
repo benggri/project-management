@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChartColumn, TriangleAlert } from "lucide-react";
@@ -95,6 +96,7 @@ export function ChartCard({
   legend?: ReactNode;
   size?: "sm" | "md";
 }) {
+  const { t } = useT();
   const [showTable, setShowTable] = useState(false);
   return (
     <div data-testid="chart-card" className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4">
@@ -112,10 +114,10 @@ export function ChartCard({
             aria-expanded={showTable}
             onClick={() => setShowTable((v) => !v)}
           >
-            표로 보기
+            {t("charts.showTable")}
           </Button>
           {showTable && (
-            <Table aria-label={`${title} 표`}>
+            <Table aria-label={t("charts.tableLabel", { title })}>
               <TableHeader>
                 <TableRow>
                   {table.head.map((h) => (
@@ -136,13 +138,13 @@ export function ChartCard({
           )}
         </>
       ) : state === "empty" ? (
-        <StateMessage icon={ChartColumn} title="표시할 데이터가 없습니다" description="해당하는 문서가 아직 없습니다." />
+        <StateMessage icon={ChartColumn} title={t("charts.emptyTitle")} description={t("charts.emptyDescription")} />
       ) : (
         <StateMessage
           icon={TriangleAlert}
           tone="danger"
-          title="변경 추이를 불러오지 못했습니다"
-          description="잠시 후 다시 시도하세요. 나머지 대시보드는 정상입니다."
+          title={t("charts.errorTitle")}
+          description={t("charts.errorDescription")}
         />
       )}
     </div>

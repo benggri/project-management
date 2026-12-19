@@ -2,6 +2,7 @@
 
 import { CircleX, Clock, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toneClasses, type Tone } from "@/components/shared/status-badge";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import type { Attention, TraceFilter } from "@/lib/pm/view";
 
@@ -44,12 +45,13 @@ function AttentionCard({
   );
 }
 
-export function AttentionCards({ attention, onApply }: { attention: Attention; onApply: (patch: Partial<TraceFilter>) => void }) {
+export function AttentionCards({ attention, onApply }: Readonly<{ attention: Attention; onApply: (patch: Partial<TraceFilter>) => void }>) {
+  const { t } = useT();
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      <AttentionCard icon={Clock} label="승인 대기" value={attention.pendingApproval} tone="warning" onClick={() => onApply({ approval: "pending" })} />
-      <AttentionCard icon={CircleX} label="실패 테스트" value={attention.failedTests} tone="danger" onClick={() => onApply({ failedOnly: true })} />
-      <AttentionCard icon={TriangleAlert} label="경고" value={attention.warnings} tone="warning" href="#warnings" />
+      <AttentionCard icon={Clock} label={t("dashboard.attention.pendingApproval")} value={attention.pendingApproval} tone="warning" onClick={() => onApply({ approval: "pending" })} />
+      <AttentionCard icon={CircleX} label={t("dashboard.attention.failedTests")} value={attention.failedTests} tone="danger" onClick={() => onApply({ failedOnly: true })} />
+      <AttentionCard icon={TriangleAlert} label={t("dashboard.attention.warnings")} value={attention.warnings} tone="warning" href="#warnings" />
     </div>
   );
 }

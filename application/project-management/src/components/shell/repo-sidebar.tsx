@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { useId } from "react";
@@ -19,6 +20,7 @@ interface Props {
 }
 
 function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) {
+  const { t } = useT();
   const pathname = usePathname();
   const reasonId = useId();
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
@@ -34,29 +36,29 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
   const create = `${base}/requests/new`;
   const release = `${base}/releases/new`;
   return (
-    <nav aria-label="저장소 메뉴" className="flex flex-col gap-1">
+    <nav aria-label={t("shell.nav.label")} className="flex flex-col gap-1">
       <Link href={base} aria-current={current(base)} className={item(pathname === base)}>
-        대시보드
+        {t("shell.nav.dashboard")}
       </Link>
       <Link href={board} aria-current={current(board)} className={item(pathname === board)}>
-        작업 보드
+        {t("shell.nav.board")}
       </Link>
       <Link
         href={reviews}
         aria-current={inReviews ? "page" : undefined}
         className={item(inReviews)}
       >
-        검토 중
+        {t("shell.nav.reviews")}
         {reviewCount !== null ? <Badge variant="secondary" className="font-mono tabular-nums">{reviewCount}</Badge> : null}
       </Link>
       {canCreate.allowed ? (
         <Link href={create} aria-current={current(create)} className={item(pathname === create)}>
-          새 요청
+          {t("shell.nav.newRequest")}
         </Link>
       ) : (
         <div className="flex min-h-9 flex-col justify-center gap-0.5 px-3 text-sm text-muted-foreground">
           <span aria-disabled="true" aria-describedby={`${reasonId}-create`}>
-            새 요청
+            {t("shell.nav.newRequest")}
           </span>
           <span id={`${reasonId}-create`} className="text-xs">
             <MsgText msg={canCreate.reason} />
@@ -65,12 +67,12 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
       )}
       {canRelease.allowed ? (
         <Link href={release} aria-current={current(release)} className={item(pathname === release)}>
-          새 RELEASE
+          {t("shell.nav.newRelease")}
         </Link>
       ) : (
         <div className="flex min-h-9 flex-col justify-center gap-0.5 px-3 text-sm text-muted-foreground">
           <span aria-disabled="true" aria-describedby={`${reasonId}-release`}>
-            새 RELEASE
+            {t("shell.nav.newRelease")}
           </span>
           <span id={`${reasonId}-release`} className="text-xs">
             <MsgText msg={canRelease.reason} />
@@ -79,24 +81,25 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
       )}
       <Separator className="my-2" />
       <Link href="/repos" className={item(false)}>
-        저장소 목록
+        {t("shell.nav.repoList")}
       </Link>
     </nav>
   );
 }
 
 export function RepoSidebar(props: Props) {
+  const { t } = useT();
   return (
     <>
       <HeaderMenuPortal>
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" />}>
             <Menu aria-hidden="true" />
-            메뉴
+            {t("shell.nav.menu")}
           </SheetTrigger>
           <SheetContent side="left" className="p-4">
             <SheetHeader>
-              <SheetTitle>저장소 메뉴</SheetTitle>
+              <SheetTitle>{t("shell.nav.label")}</SheetTitle>
             </SheetHeader>
             <SidebarNav {...props} />
           </SheetContent>

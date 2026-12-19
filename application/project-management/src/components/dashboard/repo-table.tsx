@@ -16,9 +16,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/shared/ui";
+import { useT } from "@/i18n/client";
 import type { RepoSummary } from "@/lib/vcs";
 
-export function RepoTable({ repos }: { repos: RepoSummary[] }) {
+export function RepoTable({ repos }: Readonly<{ repos: RepoSummary[] }>) {
+  const { t } = useT();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? repos.filter((r) => r.fullName.toLowerCase().includes(q)) : repos;
@@ -27,8 +29,8 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
     return (
       <StateMessage
         icon={SearchX}
-        title="접근 가능한 저장소가 없습니다"
-        description="로그인한 계정으로 접근할 수 있는 저장소가 없습니다."
+        title={t("shell.repos.emptyTitle")}
+        description={t("shell.repos.emptyDescription")}
       />
     );
   }
@@ -37,24 +39,24 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <Input
-          aria-label="저장소 검색"
-          placeholder="저장소 검색"
+          aria-label={t("shell.repos.search")}
+          placeholder={t("shell.repos.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full sm:w-64"
         />
         <span className="text-sm text-muted-foreground" aria-live="polite">
-          {q ? `${repos.length}건 중 ${shown.length}건` : `${repos.length}개`}
+          {q ? t("shell.repos.filteredCount", { total: repos.length, count: shown.length }) : t("shell.repos.totalCount", { count: repos.length })}
         </span>
       </div>
       {shown.length === 0 ? (
         <StateMessage
           icon={SearchX}
-          title="검색 결과가 없습니다"
-          description="다른 검색어를 입력해 보세요."
+          title={t("shell.repos.noResultTitle")}
+          description={t("shell.repos.noResultDescription")}
           action={
             <Button variant="outline" onClick={() => setQuery("")}>
-              검색 초기화
+              {t("shell.repos.resetSearch")}
             </Button>
           }
         />
@@ -62,9 +64,9 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
         <Table containerClassName={scrollShadowClass}>
           <TableHeader>
             <TableRow>
-              <TableHead>저장소</TableHead>
-              <TableHead>공개 여부</TableHead>
-              <TableHead>권한</TableHead>
+              <TableHead>{t("shell.repos.colRepo")}</TableHead>
+              <TableHead>{t("shell.repos.colVisibility")}</TableHead>
+              <TableHead>{t("shell.repos.colPermission")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -81,7 +83,7 @@ export function RepoTable({ repos }: { repos: RepoSummary[] }) {
                 <TableCell className="py-2.5">
                   <span className="inline-flex items-center gap-1.5">
                     {r.private ? <Lock className="size-4" aria-hidden /> : <Globe className="size-4" aria-hidden />}
-                    {r.private ? "비공개" : "공개"}
+                    {r.private ? t("shell.repos.private") : t("shell.repos.public")}
                   </span>
                 </TableCell>
                 <TableCell className="py-2.5">
