@@ -136,6 +136,8 @@ describe("doc detail page", () => {
   it("renders the lifecycle form under <doc>/lifecycle", async () => {
     const html = await render([...segs(TASK), "lifecycle"]);
     expect(html).toContain("TASK-001");
+    expect(html).toContain(ko.t("forms.lifecycle.methodRetire"));
+    expect(html).toContain(ko.t("forms.lifecycle.methodNew"));
   });
 
   it("is not found for bad paths, a missing document or repository", async () => {

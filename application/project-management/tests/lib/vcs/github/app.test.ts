@@ -113,6 +113,21 @@ describe("createInstallationClient", () => {
     expect(err.message).not.toMatch(leak);
   });
 
+  it("rejects an installation response without an id and a token response without a token", async () => {
+    server.use(http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({})));
+    await expect(createInstallationClient(repo, cfg)).rejects.toThrow("GitHub App request failed: no installation");
+    server.use(
+      http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })),
+      http.post(`${API}/app/installations/77/access_tokens`, () => HttpResponse.json({}, { status: 201 })),
+    );
+    await expect(createInstallationClient(repo, cfg)).rejects.toThrow("GitHub App request failed: no token");
+  });
+
+  it("rejects a non-RSA private key", () => {
+    const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+    expect(() => parsePrivateKey(ec)).toThrow("invalid app private key");
+  });
+
   it("access_tokens network error → VcsServiceUnavailableError", async () => {
     server.use(
       http.get(`${API}/repos/acme/app/installation`, () => HttpResponse.json({ id: 77 })),

@@ -16,7 +16,11 @@ const { wrap } = vi.hoisted(() => ({
       ((h.fns[name] ??= vi.fn()) as unknown as (...args: unknown[]) => unknown)(...a),
 }));
 
-class Redirect extends Error {}
+class Redirect extends Error {
+  constructor(readonly url: string) {
+    super(`redirect:${url}`);
+  }
+}
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Redirect(url);
@@ -125,14 +129,14 @@ describe("simple create actions", () => {
     fn("initSkeleton").mockResolvedValueOnce(OK).mockResolvedValueOnce(REDIRECTING).mockResolvedValueOnce(BAD);
     expect(await initSkeletonAction(null, form({}))).toBe(OK);
     expect(h.revalidate).toHaveBeenCalledTimes(1);
-    await expect(initSkeletonAction(null, form({}))).rejects.toThrow("/next");
+    await expect(initSkeletonAction(null, form({}))).rejects.toMatchObject({ url: "/next" });
     expect(await initSkeletonAction(null, form({}))).toBe(BAD);
     expect(h.revalidate).toHaveBeenCalledTimes(2);
   });
 
   it("createBugAction maps blank optional fields to null", async () => {
     fn("createBug").mockResolvedValue(OK);
-    await createBugAction(null, form({ title: "t", story: "s", body: "b" }));
+    expect(await createBugAction(null, form({ title: "t", story: "s", body: "b" }))).toBe(OK);
     expect(fn("createBug")).toHaveBeenCalledWith({ vcs: true }, STATE, {
       title: "t", story: "s", layer: null, assignee: null, body: "b", test: null,
     });
@@ -151,7 +155,7 @@ describe("simple create actions", () => {
     fn("createRelease").mockResolvedValue(OK);
     const f = form({ date: "2026-01-01", title: "t", tag: "v1", targetRepo: "o/x", requirements: ["FR-1", "FR-2"], tasks: ["T-1"], body: "b" });
     f.append("tasks", new File(["x"], "x.txt"));
-    await createReleaseAction(null, f);
+    expect(await createReleaseAction(null, f)).toBe(OK);
     expect(fn("createRelease").mock.calls[0][2]).toEqual({
       date: "2026-01-01", title: "t", tag: "v1", repo: "o/x", requirements: ["FR-1", "FR-2"], tasks: ["T-1"], body: "b",
     });
@@ -161,7 +165,7 @@ describe("simple create actions", () => {
     fn("createTest").mockResolvedValue(OK);
     const f = form({ title: "t", body: "b", requirements: ["FR-1"] });
     f.append("requirements", new File(["x"], "x.txt"));
-    await createTestAction(null, f);
+    expect(await createTestAction(null, f)).toBe(OK);
     expect(fn("createTest").mock.calls[0][2]).toEqual({ title: "t", body: "b", requirements: ["FR-1"] });
   });
 
@@ -171,9 +175,9 @@ describe("simple create actions", () => {
     expect(fn("createRequest")).not.toHaveBeenCalled();
 
     fn("createRequest").mockResolvedValueOnce(OK).mockResolvedValueOnce(REDIRECTING);
-    await createRequestAction(null, form({ title: "t", body: "b" }));
+    expect(await createRequestAction(null, form({ title: "t", body: "b" }))).toBe(OK);
     expect(fn("createRequest").mock.calls[0][2]).toEqual({ title: "t", body: "b", requestedBy: undefined });
-    await expect(createRequestAction(null, form({ title: "t", body: "b", proxy: "on", requestedBy: "kim" }))).rejects.toThrow("/next");
+    await expect(createRequestAction(null, form({ title: "t", body: "b", proxy: "on", requestedBy: "kim" }))).rejects.toMatchObject({ url: "/next" });
     expect(fn("createRequest").mock.calls[1][2]).toMatchObject({ requestedBy: "kim" });
   });
 });
@@ -191,13 +195,13 @@ describe("saveBoardAction", () => {
   });
 
   it("saves and revalidates, labelling statuses for messages", async () => {
-    fn("saveBoard").mockImplementation(async (_v, _s, _c, label: (s: string | null) => unknown) => {
-      expect(label("done")).toMatchObject({ key: expect.stringContaining("") });
-      expect(label(null)).toEqual({ key: "status.none" });
-      return { result: OK, stale: [], rejected: [] };
-    });
+    fn("saveBoard").mockResolvedValue({ result: OK, stale: [], rejected: [] });
     const out = await saveBoardAction(null, form({ changes: "[]" }));
     expect(out.result).toBe(OK);
+    const label = fn("saveBoard").mock.calls[0][3] as (s: string | null) => unknown;
+    expect(label("done")).toEqual({ key: "status.done" });
+    expect(label(null)).toEqual({ key: "status.none" });
+    expect(label("zzz")).toBe("zzz");
     expect(h.revalidate).toHaveBeenCalledTimes(1);
 
     fn("saveBoard").mockResolvedValue({ result: BAD, stale: [], rejected: [] });
@@ -226,7 +230,7 @@ describe("breakdownAction", () => {
   it("builds the input from rows and epic/story targets", async () => {
     fn("loadBreakdown").mockResolvedValue({ start: { path: "docs/fr-1.md" } });
     fn("createBreakdown").mockResolvedValue(OK);
-    await breakdownAction(
+    const done = await breakdownAction(
       null,
       form({ ...base, ...items, epicMode: "new", epicTitle: "E", storyMode: "existing", storyPath: "docs/s.md" }),
     );
@@ -242,10 +246,11 @@ describe("breakdownAction", () => {
       },
       "docs/fr-1.md",
     ]);
+    expect(done).toBe(OK);
     expect(h.revalidate).toHaveBeenCalledTimes(1);
 
     fn("createBreakdown").mockResolvedValue(BAD);
-    await breakdownAction(null, form({ ...base, ...items, epicMode: "existing", epicPath: "", storyMode: "none" }));
+    expect(await breakdownAction(null, form({ ...base, ...items, epicMode: "existing", epicPath: "", storyMode: "none" }))).toBe(BAD);
     expect(fn("createBreakdown").mock.calls[1][2]).toMatchObject({ epic: null, story: null });
     expect(h.revalidate).toHaveBeenCalledTimes(1);
   });
@@ -302,12 +307,12 @@ describe("document actions", () => {
   });
 
   it("changeStatusAction turns a blank origin into null and labels statuses", async () => {
-    fn("changeDocStatus").mockImplementation(async (_v, _s, _i, label: (s: string | null) => unknown) => {
-      expect(label(null)).toEqual({ key: "status.none" });
-      expect(label("zzz-unknown")).toBe("zzz-unknown");
-      return OK;
-    });
-    await changeStatusAction(null, form({ path: "p", from: "", to: "done" }));
+    fn("changeDocStatus").mockResolvedValue(OK);
+    expect(await changeStatusAction(null, form({ path: "p", from: "", to: "done" }))).toBe(OK);
+    const label = fn("changeDocStatus").mock.calls[0][3] as (s: string | null) => unknown;
+    expect(label(null)).toEqual({ key: "status.none" });
+    expect(label("done")).toEqual({ key: "status.done" });
+    expect(label("zzz-unknown")).toBe("zzz-unknown");
     expect(fn("changeDocStatus").mock.calls[0][2]).toEqual({ path: "p", from: null, to: "done" });
     await changeStatusAction(null, form({ path: "p", from: "draft", to: "done" }));
     expect(fn("changeDocStatus").mock.calls[1][2]).toMatchObject({ from: "draft" });
@@ -315,33 +320,34 @@ describe("document actions", () => {
 
   it("updateAssignmentAction maps blanks to null", async () => {
     fn("updateAssignment").mockResolvedValue(OK);
-    await updateAssignmentAction(null, form({ path: "p", fromAssignee: "", toAssignee: "kim", fromLayer: "bff", toLayer: "" }));
+    const r = await updateAssignmentAction(null, form({ path: "p", fromAssignee: "", toAssignee: "kim", fromLayer: "bff", toLayer: "" }));
     expect(fn("updateAssignment").mock.calls[0][2]).toEqual({
       path: "p", assignee: { from: null, to: "kim" }, layer: { from: "bff", to: null },
     });
+    expect(r).toBe(OK);
   });
 
   it("editWorkDocumentAction passes the edit", async () => {
     fn("editWorkDocument").mockResolvedValue(OK);
-    await editWorkDocumentAction(null, form({ path: "p", baseBlobSha: "s", title: "t", body: "b" }));
+    expect(await editWorkDocumentAction(null, form({ path: "p", baseBlobSha: "s", title: "t", body: "b" }))).toBe(OK);
     expect(fn("editWorkDocument").mock.calls[0][2]).toEqual({ path: "p", baseBlobSha: "s", title: "t", body: "b" });
   });
 
   it.each([["pass", true], ["fail", false], ["", null]])("recordTestRunAction maps %j to %j", async (choice, passed) => {
     fn("recordTestRun").mockResolvedValue(OK);
-    await recordTestRunAction(null, form({ path: "p", result: choice, memo: "m" }));
+    expect(await recordTestRunAction(null, form({ path: "p", result: choice, memo: "m" }))).toBe(OK);
     expect(fn("recordTestRun").mock.calls[0][2]).toEqual({ path: "p", passed, memo: "m" });
   });
 
   it("changeLifecycleAction passes optional fields and redirects on success", async () => {
     fn("changeLifecycle").mockResolvedValueOnce(OK).mockResolvedValueOnce(REDIRECTING);
-    await changeLifecycleAction(null, form({ path: "p", baseBlobSha: "s", method: "retire" }));
+    expect(await changeLifecycleAction(null, form({ path: "p", baseBlobSha: "s", method: "retire" }))).toBe(OK);
     expect(fn("changeLifecycle").mock.calls[0][2]).toEqual({
       path: "p", baseBlobSha: "s", method: "retire", title: undefined, body: undefined, target: undefined, reason: undefined,
     });
     await expect(
       changeLifecycleAction(null, form({ path: "p", baseBlobSha: "s", method: "replace", title: "t", body: "b", target: "x", reason: "r" })),
-    ).rejects.toThrow("/next");
+    ).rejects.toMatchObject({ url: "/next" });
     expect(fn("changeLifecycle").mock.calls[1][2]).toMatchObject({ title: "t", body: "b", target: "x", reason: "r" });
   });
 });
@@ -349,23 +355,23 @@ describe("document actions", () => {
 describe("review actions", () => {
   it("decideAction passes the verdict through", async () => {
     fn("decide").mockResolvedValue(OK);
-    await decideAction(null, form({ verdict: "approve", changeRequestId: "12", expectedHeadSha: "h", comment: "c" }));
+    expect(await decideAction(null, form({ verdict: "approve", changeRequestId: "12", expectedHeadSha: "h", comment: "c" }))).toBe(OK);
     expect(fn("decide").mock.calls[0][2]).toEqual({ changeRequestId: "12", expectedHeadSha: "h", verdict: "approve", comment: "c" });
     expect(h.revalidate).toHaveBeenCalledTimes(1);
   });
 
   it("commentAction passes the change request and body", async () => {
     fn("commentOnReview").mockResolvedValue(BAD);
-    await commentAction(null, form({ changeRequestId: "12", body: "b" }));
+    expect(await commentAction(null, form({ changeRequestId: "12", body: "b" }))).toBe(BAD);
     expect(fn("commentOnReview").mock.calls[0][2]).toEqual({ changeRequestId: "12", body: "b" });
     expect(h.revalidate).not.toHaveBeenCalled();
   });
 
   it("editAction omits a blank change request and redirects on success", async () => {
     fn("editDocument").mockResolvedValueOnce(OK).mockResolvedValueOnce(REDIRECTING);
-    await editAction(null, form({ path: "p", baseBlobSha: "s", title: "t", body: "b" }));
+    expect(await editAction(null, form({ path: "p", baseBlobSha: "s", title: "t", body: "b" }))).toBe(OK);
     expect(fn("editDocument").mock.calls[0][2]).toMatchObject({ changeRequestId: undefined });
-    await expect(editAction(null, form({ path: "p", changeRequestId: "7" }))).rejects.toThrow("/next");
+    await expect(editAction(null, form({ path: "p", changeRequestId: "7" }))).rejects.toMatchObject({ url: "/next" });
     expect(fn("editDocument").mock.calls[1][2]).toMatchObject({ changeRequestId: "7" });
   });
 });

@@ -1,6 +1,6 @@
 import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
-import { VcsChangeRequestPartialError, VcsConflictError } from "@/lib/vcs";
+import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError } from "@/lib/vcs";
 import { splitRequirement } from "@/lib/write/split";
 import { createFakeVcs, membersFile } from "./fake-vcs";
 
@@ -94,6 +94,12 @@ describe("splitRequirement", () => {
     expect(results[0].result).toMatchObject({ ok: false, code: "partial" });
     expect(results[0].result.links.map((l) => l.url)).toContain("https://x/pull/9");
     expect(f.callsOf("deleteBranch")).toHaveLength(0);
+  });
+
+  it.each(["commitFiles", "createChangeRequest"] as const)("surfaces expired credentials from %s instead of reporting a partial failure", async (step) => {
+    const f = setup();
+    f.failNext(step, new VcsAuthError("expired"));
+    await expect(splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items: [items[0]] })).rejects.toBeInstanceOf(VcsAuthError);
   });
 
   it("rejects non-accepted REQ", async () => {

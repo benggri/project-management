@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs";
 import { decide } from "@/lib/write/decide";
@@ -68,7 +69,7 @@ describe("decide edge cases", () => {
     };
     const r = await run(g, cr2, "accept");
     expect(r.ok).toBe(true);
-    expect(JSON.stringify(r.message)).toContain("issueFailed");
+    expect(tr(r).message).toBe("REQ-001 문서를 수락하고 병합했습니다. (Issue 갱신은 실패했습니다)");
   });
 
   it("posts a plain acceptance comment when no comment was given", async () => {

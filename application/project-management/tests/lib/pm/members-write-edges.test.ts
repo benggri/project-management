@@ -82,3 +82,33 @@ describe("applyMemberEdits updating roles and layers", () => {
     expect(applyMemberEdits(src, [upd("a", ["owner", "qa"])])).toContain("\r\n      - qa");
   });
 });
+
+describe("applyMemberEdits whitespace and layout variants", () => {
+  const add = { op: "add", login: "b", roles: ["qa"], layers: [] } as MemberEdit;
+  it("keeps CRLF line endings, a missing trailing newline and the body", () => {
+    expect(
+      applyMemberEdits("---\r\ntype: members\r\nx-pm-members:\r\n  - login: a\r\n    roles: [owner]\r\n---\r\n", [add]),
+    ).toBe("---\r\ntype: members\r\nx-pm-members:\r\n  - login: a\r\n    roles: [owner]\r\n  - login: b\r\n    roles: [qa]\r\n---\r\n");
+    expect(applyMemberEdits("---\ntype: members\n---", [add])).toBe("---\ntype: members\nx-pm-members:\n  - login: b\n    roles: [qa]\n---");
+    expect(applyMemberEdits("---\ntype: members\n---\n\n본문", [add])).toBe(
+      "---\ntype: members\nx-pm-members:\n  - login: b\n    roles: [qa]\n---\n\n본문",
+    );
+  });
+  it("fills an empty members key and quotes layers with spaces", () => {
+    expect(applyMemberEdits("---\nx-pm-members:\n---\n", [add])).toBe("---\nx-pm-members:\n  - login: b\n    roles: [qa]\n---\n");
+    expect(apply("x-pm-members:\n  - login: a\n    roles: [owner]\n", upd("a", ["owner"], ["x y"]))).toBe(
+      wrap('x-pm-members:\n  - login: a\n    roles: [owner]\n    layers: ["x y"]\n'),
+    );
+  });
+  it("extends a block roles list and drops a scalar layers value in the middle of an item", () => {
+    expect(apply("x-pm-members:\n  - login: a\n    roles:\n      - owner\n", upd("a", ["owner", "qa"]))).toBe(
+      wrap("x-pm-members:\n  - login: a\n    roles:\n      - owner\n      - qa\n"),
+    );
+    expect(apply("x-pm-members:\n  - login: a\n    roles: [owner]\n    layers: fe\n    z: 1\n", upd("a", ["owner"]))).toBe(
+      wrap("x-pm-members:\n  - login: a\n    roles: [owner]\n    z: 1\n"),
+    );
+  });
+  it("refuses a flow-style member item when its keys must change", () => {
+    expect(() => apply("x-pm-members:\n  - {login: a}\n", upd("a", ["qa"]))).toThrow(FrontMatterError);
+  });
+});

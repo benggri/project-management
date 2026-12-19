@@ -8,6 +8,11 @@ const API = "https://api.github.com";
 const repo = { owner: "acme", name: "app" };
 
 describe("github client: viewer and repositories", () => {
+  it("getViewer fails when GitHub returns no user", async () => {
+    server.use(http.get(`${API}/user`, () => new HttpResponse(null, { status: 404 })));
+    await expect(createGithubClient("t-nouser").getViewer()).rejects.toThrow("GitHub returned no user");
+  });
+
   it("getViewer maps the user", async () => {
     server.use(
       http.get(`${API}/user`, () =>
@@ -188,6 +193,22 @@ describe("github client: listCommitDates", () => {
       truncated: false,
     });
     expect(seen).toEqual(["main|docs|2026-11-17T15:00:00.000Z|100"]);
+  });
+
+  it("skips commits without a committer date and fails when the history is missing", async () => {
+    server.use(
+      http.get(`${API}/repos/o/r/commits`, () =>
+        HttpResponse.json([{ commit: { committer: null } }, { commit: { committer: { date: "2026-12-02T00:00:00Z" } } }]),
+      ),
+    );
+    expect(await createGithubClient("t-cd4").listCommitDates({ owner: "o", name: "r" }, "main", "docs", since)).toEqual({
+      dates: ["2026-12-02T00:00:00Z"],
+      truncated: false,
+    });
+    server.use(http.get(`${API}/repos/o/r/commits`, () => new HttpResponse(null, { status: 404 })));
+    await expect(createGithubClient("t-cd5").listCommitDates({ owner: "o", name: "r" }, "main", "docs", since)).rejects.toThrow(
+      "GitHub resource not found",
+    );
   });
 
   it("follows next up to 3 pages and flags truncation", async () => {

@@ -21,3 +21,24 @@ describe("DocDetailView lifecycle", () => {
     expect(html).not.toContain("연결된 문서가 없습니다");
   });
 });
+
+describe("DocDetailView titles", () => {
+  const render = (path: string, content: string) => {
+    const g = buildGraph([parseDocument({ path, content })!]);
+    return renderToStaticMarkup(<DocDetailView detail={buildDocDetail(g, path)!} repoPath="o/r" />);
+  };
+  const body = (heading: string) => `---\ntype: functional-requirement\nx-pm-status: approved\n---\n${heading}`;
+
+  it("shows only the id when the title repeats it, and both when they differ", () => {
+    const same = render("docs/requirements/functional/FR-003-c.md", body("# FR-003\n"));
+    expect(same).toContain('<span class="font-mono tabular-nums">FR-003</span>');
+    expect(same).not.toContain("FR-003 FR-003");
+    const differs = render("docs/requirements/functional/FR-004-d.md", body("# 결제\n"));
+    expect(differs).toContain('<span class="font-mono tabular-nums">FR-004</span> 결제');
+  });
+
+  it("falls back to the title, then the path, for a document without an id", () => {
+    expect(render("docs/requirements/functional/plain.md", body("# 이름\n"))).toContain("이름");
+    expect(render("docs/requirements/functional/untitled.md", body(""))).toContain("docs/requirements/functional/untitled.md");
+  });
+});

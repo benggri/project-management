@@ -1,6 +1,6 @@
 import { tr } from "../../helpers/i18n";
 import { describe, expect, it, vi } from "vitest";
-import { VcsConflictError, VcsForbiddenError, VcsProtectedError, type CreatableOwner } from "@/lib/vcs";
+import { VcsAuthError, VcsConflictError, VcsForbiddenError, VcsProtectedError, type CreatableOwner } from "@/lib/vcs";
 import { creatableOwnersForMode, createRepositoryWithSkeleton, validateRepoName } from "@/lib/write/repos";
 import { REPO_NO_APP_ACCESS_MESSAGE } from "@/lib/write/result";
 import { createFakeVcs } from "./fake-vcs";
@@ -201,5 +201,35 @@ describe("createRepositoryWithSkeleton in app mode", () => {
     });
     expect(r).toMatchObject({ ok: true, message: REPO_NO_APP_ACCESS_MESSAGE });
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("gives only the repository link when the owner has no installation and no install url is configured", async () => {
+    const f = createFakeVcs({ hideCreatedRepos: true });
+    const r = await createRepositoryWithSkeleton(f.client, input, {
+      sleep: async () => {},
+      installations: [{ id: "3", account: "someone-else", accountKind: "user", allRepositories: false, settingsUrl: "https://github.com/settings/installations/3" }],
+    });
+    expect(tr(r)).toEqual({
+      ok: true,
+      message: tr(REPO_NO_APP_ACCESS_MESSAGE),
+      links: [{ label: "저장소", url: "https://github.com/kim/my-project" }],
+    });
+  });
+
+  it("rethrows an unexpected failure of the access check", async () => {
+    const f = createFakeVcs({ installations: [{ id: "9", account: "kim", accountKind: "user", allRepositories: false, settingsUrl: "u" }] });
+    f.failNext("getRepository", new Error("boom"));
+    await expect(createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} })).rejects.toThrow("boom");
+  });
+});
+
+describe("createRepositoryWithSkeleton failures that must surface", () => {
+  it("rethrows unknown create errors and expired credentials during the skeleton commit", async () => {
+    const f = createFakeVcs();
+    f.failNext("createRepository", new Error("boom"));
+    await expect(createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} })).rejects.toThrow("boom");
+    const g = createFakeVcs();
+    g.failNext("commitFiles", new VcsAuthError("expired"));
+    await expect(createRepositoryWithSkeleton(g.client, input, { sleep: async () => {} })).rejects.toBeInstanceOf(VcsAuthError);
   });
 });

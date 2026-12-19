@@ -86,7 +86,7 @@ describe("lifecycle edges", () => {
   it("revalidates restore and prints sentences without a new id", () => {
     expect(revalidateLifecycle({ kind: "restore", oldPath: A.path }, [A])).not.toBeNull();
     expect(revalidateLifecycle({ kind: "restore", oldPath: A.path }, [retiredA])).toBeNull();
-    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: A.path, targetPath: "x" }, { old: "FR-001" }))).toContain("FR-001");
+    expect(tr(lifecycleSentence({ kind: "supersede", oldPath: A.path, targetPath: "x" }, { old: "FR-001" }))).toBe("이 변경이 병합되면 FR-001이(가) (으)로 대체됩니다");
   });
 });
 
@@ -94,7 +94,7 @@ describe("test run edges", () => {
   it("creates a table in an empty body and reports no memo without history", () => {
     const row = "| 2026-01-01 00:00 | kim | 통과 | |";
     expect(String(appendRunRow("", row, "ko"))).toContain(row);
-    expect(String(appendRunRow("# T\r\n\r\ntext\r\n", row, "ko"))).toContain("\r\n");
+    expect(String(appendRunRow("# T\r\n\r\ntext\r\n", row, "ko"))).toBe("# T\r\n\r\ntext\r\n\r\n" + String(appendRunRow("", row, "ko")).replace(/\n/g, "\r\n"));
     expect(lastRunMemo("# nothing")).toBeNull();
   });
 
@@ -108,8 +108,8 @@ describe("test run edges", () => {
 describe("board describe", () => {
   const card = { id: "TASK-001" } as never;
   it("describes assignee-only and combined changes", () => {
-    expect(tr(describeChange({ path: "p", assignee: { from: null, to: "a" } } as never, card))).toContain("TASK-001");
-    expect(tr(describeChange({ path: "p", status: { from: "todo", to: "done" }, assignee: { from: "a", to: null } } as never, card))).toContain("TASK-001");
+    expect(tr(describeChange({ path: "p", assignee: { from: null, to: "a" } } as never, card))).toBe("- TASK-001: 담당 없음 → a");
+    expect(tr(describeChange({ path: "p", status: { from: "todo", to: "done" }, assignee: { from: "a", to: null } } as never, card))).toBe("- TASK-001: todo → done, 담당 a → 없음");
   });
 });
 

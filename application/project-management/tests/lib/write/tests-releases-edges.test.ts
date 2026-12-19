@@ -60,6 +60,22 @@ describe("recordTestRun refusals", () => {
   });
 });
 
+describe("recordTestRun on tests without id or status", () => {
+  it("refuses a test with no status and records a run for an id-less test using the current time", async () => {
+    const PLAIN = "docs/test/plain.md";
+    const f = mk({
+      [PLAIN]: `---\ntype: test\ntitle: P\nx-pm-status: ready\n---\n\n${TABLE}`,
+      "docs/test/nostatus.md": `---\ntype: test\ntitle: N\n---\n\n${TABLE}`,
+    });
+    const s = (await f.state())!;
+    expect(await recordTestRun(f.client, s, { ...run, path: "docs/test/nostatus.md" })).toMatchObject({ ok: false, code: "invalid" });
+    const r = await recordTestRun(f.client, s, { path: PLAIN, passed: false, memo: "깨짐" });
+    expect(r).toMatchObject({ ok: true });
+    expect(f.file("main", PLAIN)).toMatch(/\| bob \| .*깨짐 \|/);
+    expect(f.file("main", PLAIN)).toContain("x-pm-status: failed");
+  });
+});
+
 describe("createRelease refusals", () => {
   const input = { date: "2026-12-20", title: "1.1.0", tag: "v1.1.0", repo: "", requirements: [FR], tasks: [] as string[], body: "내용" };
   it("rejects an oversized body and missing requirements", async () => {

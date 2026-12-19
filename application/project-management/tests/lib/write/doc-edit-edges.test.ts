@@ -111,4 +111,20 @@ describe("loadDocEdit edges", () => {
     f.client.readFile = async (ref, b, p) => (p === T1 ? null : real(ref, b, p));
     expect(await loadDocEdit(f.client, await st(f), T1)).toBeNull();
   });
+
+  it("names an id-less document by its type and gives a title-less one an empty title", async () => {
+    const PLAIN = "docs/test/plain.md";
+    const f = setup(undefined, { [PLAIN]: "---\ntype: test\nx-pm-status: draft\n---\n\n본문\n" });
+    const data = await loadDocEdit(f.client, await st(f), PLAIN);
+    expect(data).toMatchObject({ id: "test", edit: { title: "", body: "\n본문\n" } });
+  });
+
+  it("titles a status change without a previous status with the none label", async () => {
+    const PLAIN = "docs/test/plain.md";
+    const f = setup(undefined, { [PLAIN]: "---\ntype: test\ntitle: P\n---\n\n# P\n" });
+    const r = await changeDocStatus(f.client, await st(f), { path: PLAIN, from: null, to: "draft" }, label);
+    expect(r.ok).toBe(true);
+    const commit = f.callsOf("commitFiles")[0].args[2] as { message: string };
+    expect(commit.message).toBe("pm: test 상태 없음 → draft");
+  });
 });

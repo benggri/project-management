@@ -28,7 +28,15 @@ vi.mock("@/lib/session", () => ({ getSession: async () => h.session }));
 vi.mock("@/components/dashboard/app-header", () => ({ AppHeader: () => <header>app-header</header> }));
 vi.mock("@/components/dashboard/repo-list", () => ({ RepoList: () => <ul>repo-list</ul> }));
 vi.mock("@/components/dashboard/dashboard-content", () => ({
-  DashboardContent: () => <div>dashboard-content</div>,
+  DashboardContent: async ({ params }: { params: Promise<{ owner: string; repo: string }> }) => {
+    const { owner, repo } = await params;
+    return <div>{`dashboard-content ${owner}/${repo}`}</div>;
+  },
+}));
+const INSTALL_URL = "https://github.com/apps/pm/installations/new";
+vi.mock("@/lib/env", async (orig) => ({
+  ...(await orig<typeof import("@/lib/env")>()),
+  appInstallUrl: () => INSTALL_URL,
 }));
 vi.mock("@/components/theme/theme-provider", () => ({ ThemeProvider: ({ children }: { children: React.ReactNode }) => <div data-theme>{children}</div> }));
 
@@ -115,8 +123,9 @@ describe("app shell pages", () => {
     expect(html).toContain(ko.t("shell.repos.title"));
     expect(html).toContain('href="/repos/new"');
     expect(html).toContain("repo-list");
-    expect(await page(ReposLayout({ children: <p>inner</p> } as never))).toContain("inner");
-    expect(await page(ReposLayout({ children: <p>inner</p> } as never))).toContain("app-header");
+    const layout = await page(ReposLayout({ children: <p>inner</p> } as never));
+    expect(layout).toContain("app-header");
+    expect(layout.indexOf("app-header")).toBeLessThan(layout.indexOf("inner"));
   });
 
   it("renders the repos error screen and retries", async () => {
@@ -128,14 +137,27 @@ describe("app shell pages", () => {
   });
 
   it("renders the dashboard page and the not-found screen", async () => {
-    expect(await page(RepoDashboardPage(routeParams(P)))).toContain("dashboard-content");
+    expect(await page(RepoDashboardPage(routeParams(P)))).toContain("dashboard-content o/r");
     expect(await page(DocNotFound())).toContain(ko.t("shell.docNotFound.title"));
   });
 
-  it("shows the new repository form with install link only when owners are hidden", async () => {
+  it("shows the install link only when some owners are hidden from the app", async () => {
     const f = setup(["owner"]);
-    f.client.listCreatableOwners = async () => [{ login: "kim", kind: "user", admin: true }];
-    expect(await page(NewRepoPage())).toContain(ko.t("shell.repos.newRepo"));
+    f.client.listCreatableOwners = async () => [
+      { login: "kim", kind: "user", admin: true },
+      { login: "acme", kind: "org", admin: true },
+    ];
+    f.client.listInstallations = async () => [{ account: "kim", allRepositories: true }] as never;
+    const hidden = await page(NewRepoPage());
+    expect(hidden).toContain(ko.t("shell.repos.newRepo"));
+    expect(hidden).toContain(ko.t("forms.repo.installFirst"));
+    expect(hidden).toContain(`href="${INSTALL_URL}"`);
+
+    f.client.listInstallations = async () => [{ account: "kim", allRepositories: true }, { account: "acme", allRepositories: true }] as never;
+    const shown = await page(NewRepoPage());
+    expect(shown).not.toContain(INSTALL_URL);
+    expect(shown).not.toContain(ko.t("forms.repo.installFirst"));
+    expect(shown).toContain(ko.t("forms.repo.mine", { login: "kim" }));
   });
 });
 
@@ -144,8 +166,9 @@ describe("repository layout", () => {
 
   it("shows the sidebar with the review count", async () => {
     const html = await render();
-    expect(html).toContain("body");
+    expect(html).toContain('<main id="main" class="min-w-0 flex-1 p-6"><p>body</p></main>');
     expect(html).toContain(ko.t("shell.nav.dashboard"));
+    expect(html).toContain('href="/repos/o/r"');
   });
 
   it("falls back to a sidebar without counts when the repository cannot be loaded", async () => {
@@ -193,8 +216,7 @@ describe("create form pages", () => {
 
   it("shows the bug form to someone allowed to report, and the reason otherwise", async () => {
     expect(await page(NewBugPage(routeParams(P)))).toContain(heading("forms.bug.heading"));
-    const denied = setup(["developer"]);
-    expect(denied).toBeTruthy();
+    setup(["developer"]);
     const html = await page(NewBugPage(routeParams(P)));
     expect(html).toContain(heading("forms.create"));
     expect(html).toContain("disabled");

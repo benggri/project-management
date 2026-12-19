@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // 기본 워커 수(코어 수만큼)로 커버리지까지 켜서 돌리면 jsdom·prerender 스위트가 서로 CPU를 두고 다퉈 개별 테스트가 5초 기본값을 넘길 수 있다. 느린 테스트가 아니라 병렬 부하 때문이므로 여유만 둔다.
+    testTimeout: 15_000,
     exclude: ["e2e/**", "node_modules/**"],
     setupFiles: ["tests/msw/server.ts"],
     coverage: {

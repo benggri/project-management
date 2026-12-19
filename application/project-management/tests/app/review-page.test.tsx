@@ -144,7 +144,7 @@ describe("review detail page", () => {
     const f = setup(["owner", "manager"]);
     const cr = await openPr(f, { [FR]: retireContent(fr(), null) }, ["pm:requirement"], "[FR-001] 폐기");
     const html = await render(cr.id);
-    expect(html).toContain("FR-001");
+    expect(html).toContain(ko.t("pm.lifecycle.sentenceRetire", { old: "FR-001" }));
     expect(html).not.toContain(ko.t("detail.edit.open"));
   });
 
@@ -157,8 +157,7 @@ describe("review detail page", () => {
       "[FR-002] 대체",
     );
     const html = await render(cr.id);
-    expect(html).toContain("FR-001");
-    expect(html).toContain("FR-002");
+    expect(html).toContain(ko.t("pm.lifecycle.sentenceSupersede", { old: "FR-001", new: "FR-002" }));
   });
 
   it("is not found for an unknown change request or repository", async () => {

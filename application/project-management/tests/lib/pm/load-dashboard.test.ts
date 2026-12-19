@@ -213,6 +213,48 @@ describe("loadDashboard", () => {
     expect(r.kind === "ok" && r.rows[0].releases.map((x) => x.tagExists)).toEqual([null, null]);
   });
 
+  describe("tags in other repositories", () => {
+    const rel = (n: number, repoName: string) => ({
+      path: `docs/release/RELEASE-2026-12-0${n}.md`,
+      content: `---\ntype: release\nx-pm-tag: v${n}\nx-pm-repo: ${repoName}\nx-pm-requirements: [${FR}]\n---\n`,
+    });
+    const tagsOf = (r: Awaited<ReturnType<typeof loadDashboard>>) => (r.kind === "ok" ? r.rows[0].releases.map((x) => x.tagExists) : null);
+
+    it("looks each other repository up once (case-insensitively) and treats an inaccessible one as unknown", async () => {
+      const vcs = fake("read", [docs[0], rel(1, "o/other"), rel(2, "O/Other"), rel(3, "o/hidden")]);
+      vi.mocked(vcs.getRepository).mockImplementation(async (x) =>
+        x.name === "hidden" ? null : x.name === "r" ? repo("read") : { ...repo("read"), name: x.name, fullName: `${x.owner}/${x.name}` },
+      );
+      const r = await loadDashboard(vcs, ref);
+      expect(tagsOf(r)?.sort()).toEqual([null, true, true].sort());
+      expect(vcs.tagExists).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(vcs.getRepository).mock.calls.filter(([x]) => x.name === "other")).toHaveLength(1);
+    });
+
+    it("treats a failing repository lookup as unknown and propagates auth errors", async () => {
+      const vcs = fake("read", [docs[0], rel(1, "o/other")]);
+      vi.mocked(vcs.getRepository).mockImplementation(async (x) => {
+        if (x.name === "other") throw new Error("boom");
+        return repo("read");
+      });
+      expect(tagsOf(await loadDashboard(vcs, ref))).toEqual([null]);
+      const auth = fake("read", [docs[0], rel(1, "o/other")]);
+      vi.mocked(auth.getRepository).mockImplementation(async (x) => {
+        if (x.name === "other") throw new VcsAuthError("401");
+        return repo("read");
+      });
+      await expect(loadDashboard(auth, ref)).rejects.toBeInstanceOf(VcsAuthError);
+    });
+  });
+
+  it("skips unparsable files and rethrows unexpected read errors", async () => {
+    const ok = await loadDashboard(fake("read", [...docs, { path: "docs/notes/plain.txt", content: "x" }]), ref);
+    expect(ok.kind).toBe("ok");
+    const vcs = fake("read");
+    vi.mocked(vcs.readDocs).mockRejectedValue(new Error("boom"));
+    await expect(loadDashboard(vcs, ref)).rejects.toThrow("boom");
+  });
+
   it("propagates VcsAuthError from tagExists and listMembers", async () => {
     const a = fake("read");
     vi.mocked(a.tagExists).mockRejectedValue(new VcsAuthError("401"));
