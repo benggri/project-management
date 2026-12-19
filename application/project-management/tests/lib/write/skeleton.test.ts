@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsProtectedError } from "@/lib/vcs";
 import { SKELETON_PATHS } from "@/lib/pm/skeleton";
@@ -65,7 +66,7 @@ describe("initSkeleton", () => {
     const f = createFakeVcs();
     await initSkeleton(f.client, (await f.state())!);
     const r = await initSkeleton(f.client, (await f.state())!);
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: true,
       message: "이미 열린 골격 초기화 PR이 있습니다",
     });
@@ -80,7 +81,7 @@ describe("initSkeleton", () => {
       ...s,
       repo: { ...s.repo, defaultBranch: "none" },
     });
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "invalid",
       message: "첫 커밋이 없는 저장소입니다. GitHub에서 README를 추가한 뒤 다시 시도하세요",
@@ -99,7 +100,7 @@ describe("initSkeleton", () => {
       files: { "docs/members.md": "no front matter\n" },
     });
     const r = await initSkeleton(f.client, (await f.state())!);
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "invalid",
       message: "members.md가 올바르지 않아 골격 초기화를 할 수 없습니다. 경고 패널을 확인해 고치세요",
@@ -114,7 +115,7 @@ describe("initSkeleton", () => {
     for (const p of SKELETON_PATHS.slice(2)) files[p] = "";
     const f = createFakeVcs({ files });
     const r = await initSkeleton(f.client, (await f.state())!);
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "invalid",
       message: "골격 파일이 이미 모두 있습니다",
@@ -127,7 +128,7 @@ describe("initSkeleton", () => {
     const r = await initSkeleton(f.client, (await f.state())!);
     const kept = [...f.branches.keys()].find((b) => b.startsWith("pm/init-"))!;
     expect(kept).toBeDefined();
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "partial",
       links: [{ label: "브랜치", url: `https://github.com/o/r/tree/${kept}` }],

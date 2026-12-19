@@ -1,3 +1,4 @@
+import { msg, type MessageKey, type Msg } from "@/i18n/types";
 import { can } from "@/lib/pm/permissions";
 import { docIdFromPath, parseDocument } from "@/lib/pm/okf";
 import { bundleLink, nextDocId, newDocPath } from "@/lib/pm/ids";
@@ -48,13 +49,21 @@ const RESULT: Record<Verdict, string> = {
   "request-changes": "changes-requested",
   close: "closed",
 };
-const VERBS: Record<Verdict, string> = {
-  accept: "수락",
-  reject: "반려",
-  approve: "승인",
-  "request-changes": "수정 요청",
-  close: "닫기",
+const COMMIT_VERBS: Record<Verdict, MessageKey> = {
+  accept: "content.verdict.accept",
+  reject: "content.verdict.reject",
+  approve: "content.verdict.approve",
+  "request-changes": "content.verdict.requestChanges",
+  close: "content.verdict.close",
 };
+// 병합 결과 문구에 쓰는 동사. 병합까지 가는 결정(수락·반려·승인)만 있다.
+const MERGED_VERBS: Partial<Record<Verdict, MessageKey>> = {
+  accept: "write.verdict.accept",
+  reject: "write.verdict.reject",
+  approve: "write.verdict.approve",
+};
+const mergedMessage = (id: string, verdict: Verdict, note: Msg | "" = ""): Msg =>
+  msg("write.decide.merged", { id, verb: msg(MERGED_VERBS[verdict] ?? "write.verdict.accept"), note });
 
 export async function decide(
   vcs: VcsClient,
@@ -78,7 +87,7 @@ async function run(
   const { ref, repo, viewer } = state;
   const { verdict } = input;
   const cr = await vcs.getChangeRequest(ref, input.changeRequestId);
-  if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
+  if (!cr || cr.state !== "open") return invalid(msg("write.notOpenCr"));
   const links = [{ label: "PR", url: cr.url }];
   setLinks(links);
   const problem = targetProblem(cr, repo.defaultBranch);
@@ -107,16 +116,16 @@ async function run(
   }
   const path = change ? (change.kind === "supersede-new" ? change.newPath : change.oldPath) : docPaths[0];
   const kind = kindOfPath(path);
-  if (!kind) return invalid("요구사항 문서(REQ·FR·NFR)만 결정할 수 있습니다", links);
+  if (!kind) return invalid(msg("write.decide.notRequirement"), links);
   const allowedVerdicts: Verdict[] = kind === "REQ" ? ["accept", "reject"] : ["approve", "request-changes"];
   if (change) allowedVerdicts.push("close");
-  if (!allowedVerdicts.includes(verdict)) return invalid("문서 유형에 맞지 않는 결정입니다", links);
+  if (!allowedVerdicts.includes(verdict)) return invalid(msg("write.decide.wrongVerdict"), links);
 
   const d = can(kind === "REQ" ? "request.decide" : "requirement.decide", permissionContext(state));
   if (!d.allowed) return forbidden(d.reason, links);
   const comment = input.comment?.trim() || undefined;
   if ((verdict === "reject" || verdict === "request-changes" || verdict === "close") && !comment) {
-    return invalid("의견을 입력하세요", links);
+    return invalid(msg("write.commentRequired"), links);
   }
   if (change && (verdict === "accept" || verdict === "approve")) {
     const newDoc = change.kind === "supersede-new" ? headDocs.find((x) => x.path === change.newPath) : undefined;
@@ -126,7 +135,7 @@ async function run(
   }
 
   const headFile = await vcs.readFile(ref, cr.headBranch, path);
-  if (!headFile) return invalid("문서를 찾을 수 없습니다", links);
+  if (!headFile) return invalid(msg("write.docNotFound"), links);
   // 같은 경로가 기본 브랜치에 생겼어도 이 PR이 새로 추가한 문서면 신규 문서(번호 충돌 대상)다.
   const isEditPr = !cr.addedPaths.includes(path);
   const isSelf = cr.author.toLowerCase() === viewer.login.toLowerCase();
@@ -140,14 +149,14 @@ async function run(
   if (closing) {
     await vcs.reviewChangeRequest(ref, cr.id, { verdict: isSelf ? "comment" : "request-changes", body: comment! });
     await vcs.updateChangeRequest(ref, cr.id, { state: "closed" });
-    const message = verdict === "close" ? `${id} 변경 요청을 닫았습니다` : `${id} 변경을 반려하고 변경 요청을 닫았습니다`;
+    const message = msg(verdict === "close" ? "write.decide.closed" : "write.decide.rejectedClosed", { id });
     return { ok: true, message, links };
   }
 
   if (change && isEditPr) {
     const blocked = await mergeWithProtection(vcs, state, cr, cr.headSha, isSelf, verdict);
     if (blocked) return blocked;
-    return { ok: true, message: `${id} 문서를 ${VERBS[verdict]}하고 병합했습니다.`, links };
+    return { ok: true, message: mergedMessage(id, verdict), links };
   }
 
   const parsed = parseDocument({ path, content: headFile.content });
@@ -167,24 +176,24 @@ async function run(
   }
 
   const committed = await vcs.commitFiles(ref, cr.headBranch, {
-    message: `docs: ${id} ${VERBS[verdict]}`,
+    message: contentT(state).t("content.decideCommit", { id, verb: msg(COMMIT_VERBS[verdict]) }),
     files: [{ path, content: setFields(headFile.content, patch), baseBlobSha: headFile.blobSha }],
     expectedHeadSha: cr.headSha,
   });
   if (verdict === "request-changes") {
     // 상태 커밋이 성공한 뒤에 리뷰를 남겨야 충돌 후 재시도에서 리뷰가 중복되지 않는다.
     await vcs.reviewChangeRequest(ref, cr.id, { verdict: isSelf ? "comment" : "request-changes", body: comment! });
-    return { ok: true, message: `${id} 수정을 요청했습니다`, links };
+    return { ok: true, message: msg("write.decide.changesRequested", { id }), links };
   }
 
   let headSha = committed.commitSha;
-  let note = "";
+  let note: Msg | "" = "";
   let finalId = id;
   if (!isEditPr) {
     const moved = await renumberIfCollides(vcs, state, cr, path, kind, headSha, fields, change?.oldPath);
     headSha = moved.headSha;
     if (moved.newId) {
-      note = ` 번호가 ${id}에서 ${moved.newId}로 바뀌었습니다.`;
+      note = msg("write.decide.renumbered", { from: id, to: moved.newId });
       finalId = moved.newId;
     }
   }
@@ -192,7 +201,6 @@ async function run(
   const merged = await mergeWithProtection(vcs, state, cr, headSha, isSelf, verdict);
 
   // 결정은 브랜치에 기록됐으므로 병합이 막혀도 Issue에는 결과를 남긴다.
-  let message = `${finalId} 문서를 ${VERBS[verdict]}하고 병합했습니다.${note}`;
   let issueFailed = false;
   const issueId = kind === "REQ" && !isEditPr ? issueIdOf(fields) : null;
   if (issueId) {
@@ -210,9 +218,9 @@ async function run(
       issueFailed = true;
     }
   }
-  if (merged) return { ...merged, message: `${merged.message}${note}${issueFailed ? " (Issue 갱신은 실패했습니다)" : ""}` };
-  if (issueFailed) message += " (Issue 갱신은 실패했습니다)";
-  return { ok: true, message, links };
+  const issueNote = issueFailed ? msg("write.decide.issueFailed") : "";
+  if (merged) return { ...merged, message: msg("write.decide.blocked", { message: merged.message, note, issue: issueNote }) };
+  return { ok: true, message: mergedMessage(finalId, verdict, msg("write.decide.noted", { note, issue: issueNote })), links };
 }
 
 async function mergeWithProtection(
@@ -271,14 +279,14 @@ async function renumberIfCollides(
   const title = typeof fields["title"] === "string" ? fields["title"] : "";
   const newPath = newDocPath(kind, newId, title);
   const file = await vcs.readFile(ref, cr.headBranch, path);
-  if (!file) throw new Error("문서를 읽을 수 없습니다");
+  if (!file) throw new Error("document could not be read");
   const files: FileChange[] = [
     { path, content: null, baseBlobSha: file.blobSha },
     { path: newPath, content: file.content, baseBlobSha: null },
   ];
   if (oldPath) {
     const old = await vcs.readFile(ref, cr.headBranch, oldPath);
-    if (!old) throw new Error("문서를 읽을 수 없습니다");
+    if (!old) throw new Error("document could not be read");
     files.push({
       path: oldPath,
       content: setFields(old.content, { superseded_by: bundleLink(newPath) }),

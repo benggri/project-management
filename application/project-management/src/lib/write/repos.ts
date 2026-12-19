@@ -1,5 +1,5 @@
 import { createTranslator } from "@/i18n/translate";
-import type { Locale } from "@/i18n/types";
+import { msg, type Locale, type Msg } from "@/i18n/types";
 import { skeletonFiles } from "@/lib/pm/skeleton";
 import {
   VcsAuthError,
@@ -26,7 +26,7 @@ import {
 const HEAD_ATTEMPTS = 5;
 const HEAD_INTERVAL_MS = 1000;
 
-export function validateRepoName(name: string): string | null {
+export function validateRepoName(name: string): Msg | null {
   if (name === "." || name === ".." || !/^[A-Za-z0-9._-]{1,100}$/.test(name)) return REPO_NAME_MESSAGE;
   return null;
 }
@@ -79,13 +79,13 @@ export async function createRepositoryWithSkeleton(
   try {
     repo = await vcs.createRepository(input);
   } catch (e) {
-    if (e instanceof VcsConflictError) return invalid("같은 이름의 저장소가 있습니다");
-    if (e instanceof VcsForbiddenError) return forbidden("이 조직에 저장소를 만들 권한이 없습니다");
+    if (e instanceof VcsConflictError) return invalid(msg("write.repo.nameTaken"));
+    if (e instanceof VcsForbiddenError) return forbidden(msg("write.repo.noCreateAccess"));
     throw e;
   }
   const ref = { owner: repo.owner, name: repo.name };
   const link = {
-    label: "저장소",
+    label: msg("write.repo.link"),
     url: repoUrl(ref),
   };
 
@@ -96,7 +96,7 @@ export async function createRepositoryWithSkeleton(
     return {
       ok: true,
       message: REPO_NO_APP_ACCESS_MESSAGE,
-      links: [...(settingsUrl ? [{ label: "설치 설정 열기", url: settingsUrl }] : []), link],
+      links: [...(settingsUrl ? [{ label: msg("write.repo.installSettings"), url: settingsUrl }] : []), link],
     };
   }
 
@@ -107,7 +107,7 @@ export async function createRepositoryWithSkeleton(
       if (head || i === HEAD_ATTEMPTS) break;
       await sleep(HEAD_INTERVAL_MS);
     }
-    if (!head) throw new Error("기본 브랜치가 나타나지 않았습니다");
+    if (!head) throw new Error("default branch did not appear");
     const viewer = await vcs.getViewer();
     const files = skeletonFiles({
       existingPaths: [],
@@ -144,7 +144,7 @@ export async function createRepositoryWithSkeleton(
       ok: false,
       code: "partial",
       message: REPO_PARTIAL_MESSAGE,
-      links: [link, { label: "대시보드", url: `/repos/${repo.owner}/${repo.name}` }],
+      links: [link, { label: msg("write.repo.dashboard"), url: `/repos/${repo.owner}/${repo.name}` }],
     };
   }
 }

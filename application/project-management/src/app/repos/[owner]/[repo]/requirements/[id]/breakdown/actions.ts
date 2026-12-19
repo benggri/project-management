@@ -1,14 +1,15 @@
 "use server";
 
+import { msg } from "@/i18n/types";
 import type { BreakdownInput } from "@/lib/pm/breakdown";
 import { createBreakdown, loadBreakdown } from "@/lib/write/breakdown";
 import { loadRepoState } from "@/lib/write/context";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";
 
-const FORMAT_ERROR = "요청 형식이 올바르지 않습니다";
+const FORMAT_ERROR = msg("write.requestFormat");
 
 export async function breakdownAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const text = (key: string) => {
@@ -48,9 +49,9 @@ export async function breakdownAction(_prev: WriteResult | null, form: FormData)
 
   return withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     const start = await loadBreakdown(vcs, state, text("startId"));
-    if (!start) return invalid("원본 요구사항을 찾을 수 없습니다");
+    if (!start) return invalid(msg("write.split.sourceNotFound"));
     const result = await createBreakdown(vcs, state, input, start.start.path);
     if (wroteSomething(result)) revalidateRepoLayout();
     return result;

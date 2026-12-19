@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it, vi } from "vitest";
 import { VcsConflictError, VcsForbiddenError, VcsProtectedError, type CreatableOwner } from "@/lib/vcs";
 import { creatableOwnersForMode, createRepositoryWithSkeleton, validateRepoName } from "@/lib/write/repos";
@@ -40,7 +41,7 @@ describe("createRepositoryWithSkeleton", () => {
     const f = createFakeVcs({ headAppearsAfter: 99 });
     const sleep = vi.fn(async () => {});
     const r = await createRepositoryWithSkeleton(f.client, input, { sleep });
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "partial",
       message: "저장소는 만들었지만 골격을 넣지 못했습니다. 대시보드에서 [골격 초기화 PR 만들기]로 이어가세요",
@@ -65,13 +66,13 @@ describe("createRepositoryWithSkeleton", () => {
   it("maps 422 and 403", async () => {
     const f = createFakeVcs();
     f.failNext("createRepository", new VcsConflictError("exists"));
-    expect(await createRepositoryWithSkeleton(f.client, input)).toMatchObject({
+    expect(tr(await createRepositoryWithSkeleton(f.client, input))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "같은 이름의 저장소가 있습니다",
     });
     f.failNext("createRepository", new VcsForbiddenError("no"));
-    expect(await createRepositoryWithSkeleton(f.client, input)).toMatchObject({
+    expect(tr(await createRepositoryWithSkeleton(f.client, input))).toMatchObject({
       ok: false,
       code: "forbidden",
       message: "이 조직에 저장소를 만들 권한이 없습니다",
@@ -84,7 +85,7 @@ describe("createRepositoryWithSkeleton", () => {
       ...input,
       name: "..",
     });
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "invalid",
       message: "이름은 영문·숫자·-·_·. 으로 100자 이하여야 합니다",
@@ -135,9 +136,9 @@ describe("createRepositoryWithSkeleton in app mode", () => {
       installations: [{ id: "9", account: "KIM", accountKind: "user", allRepositories: false, settingsUrl }],
     });
     const r = await createRepositoryWithSkeleton(f.client, input, { sleep: async () => {} });
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
-      message: REPO_NO_APP_ACCESS_MESSAGE,
+      message: tr(REPO_NO_APP_ACCESS_MESSAGE),
       links: [
         { label: "설치 설정 열기", url: settingsUrl },
         { label: "저장소", url: "https://github.com/kim/my-project" },

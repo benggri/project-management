@@ -2,7 +2,7 @@
 
 import { loadRepoState } from "@/lib/write/context";
 import { createRelease } from "@/lib/write/releases";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";
@@ -15,7 +15,7 @@ export async function createReleaseAction(_prev: WriteResult | null, form: FormD
   const list = (key: string) => form.getAll(key).filter((v): v is string => typeof v === "string");
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return createRelease(vcs, state, {
       date: text("date"),
       title: text("title"),

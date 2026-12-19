@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VcsAuthError, VcsForbiddenError, VcsServiceUnavailableError, type VcsClient } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
@@ -135,7 +136,7 @@ describe("delegated editDocument", () => {
     const path = "docs/requirements/REQ-001.md";
     const blobSha = (await f.client.readFile(f.ref, "main", path))!.blobSha;
     const r = await editDocument(user, (await f.state())!, { path, baseBlobSha: blobSha, body: "x", title: "t" }, { serviceClient });
-    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
     expect(serviceClient).not.toHaveBeenCalled();
   });
 
@@ -178,7 +179,7 @@ describe("delegated editDocument", () => {
 
 describe("toWriteError", () => {
   it("maps VcsForbiddenError to APP_PERMISSION_MESSAGE in app mode only", () => {
-    expect(toWriteError(new VcsForbiddenError("x"))).toMatchObject({ message: "권한이 없습니다" });
+    expect(tr(toWriteError(new VcsForbiddenError("x")))).toMatchObject({ message: "권한이 없습니다" });
     vi.stubEnv("GITHUB_APP_ID", "123");
     expect(toWriteError(new VcsForbiddenError("x"))).toMatchObject({ code: "forbidden", message: APP_PERMISSION_MESSAGE });
     expect(toWriteError(new VcsServiceUnavailableError("x"))).toMatchObject({ message: SERVICE_TOKEN_MESSAGE });

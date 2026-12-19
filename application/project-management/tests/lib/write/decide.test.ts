@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { restoreContent, retireContent } from "@/lib/pm/lifecycle";
@@ -70,6 +71,15 @@ describe("decide", () => {
     expect([...f.issues.values()][0].comments).toEqual(["Accepted\n\ngood"]);
   });
 
+  it("accept commits the decision message in the writer's language", async () => {
+    const f = setup();
+    const cr = await openReq(f);
+    const state = { ...(await f.state())!, locale: "en" as const };
+    await decide(f.client, state, { changeRequestId: cr.id, expectedHeadSha: cr.headSha, verdict: "accept", comment: "good" });
+    const messages = f.callsOf("commitFiles").map((c) => JSON.stringify(c.args));
+    expect(messages.some((m) => /docs: \S+ Accept/.test(m))).toBe(true);
+  });
+
   it("reject merges rejected and closes conversation not-planned", async () => {
     const f = setup();
     const cr = await openReq(f);
@@ -119,7 +129,7 @@ describe("decide", () => {
       (await f.state())!,
       { changeRequestId: cr.id, expectedHeadSha: "old", verdict: "approve" },
     );
-    expect(r).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요." });
+    expect(tr(r)).toMatchObject({ ok: false, code: "conflict", message: "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요." });
     expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 
@@ -133,7 +143,7 @@ describe("decide", () => {
       { message: "m", files: [{ path: "docs/other.md", content: "---\ntype: task\n---\n", baseBlobSha: null }] },
     );
     const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
-    expect(await run(f, fresh, "approve")).toMatchObject(
+    expect(tr(await run(f, fresh, "approve"))).toMatchObject(
       { ok: false, code: "invalid", message: "문서 1개짜리 PR만 앱에서 승인할 수 있습니다" },
     );
   });
@@ -153,7 +163,7 @@ describe("decide", () => {
     });
     const r = await run(f, cr, "accept");
     expect(r).toMatchObject({ ok: true });
-    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+    expect(tr(r.message)).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
     expect(f.file("main", "docs/requirements/REQ-002-social-login.md")).toContain("x-pm-status: accepted");
     expect(f.file("main", "docs/requirements/REQ-001-social-login.md")).toBeUndefined();
     expect([...f.issues.values()][0].title).toBe("[REQ-002] Social login");
@@ -164,7 +174,7 @@ describe("decide", () => {
     const f = setup(["owner"], { requireApproval: true });
     const cr = await openPr(f, FR, FR_DOC);
     const r = await run(f, cr, "approve");
-    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED, links: [{ url: cr.url }] });
+    expect(tr(r)).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED, links: [{ url: cr.url }] });
     expect(f.callsOf("reviewChangeRequest")).toHaveLength(0);
     const pr = f.prs.get(cr.id)!;
     expect(pr.state).toBe("open");
@@ -208,7 +218,7 @@ describe("decide", () => {
     const f = setup(["client"]);
     const cr = await openReq(f);
     const r = await run(f, cr, "accept");
-    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "owner 역할이 필요합니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "forbidden", message: "owner 역할이 필요합니다" });
     expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 
@@ -230,7 +240,7 @@ describe("decide", () => {
     expect((await run(f, await crOf(first.id), "accept")).ok).toBe(true);
     const r = await run(f, await crOf(second.id), "reject", "중복");
     expect(r).toMatchObject({ ok: true });
-    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+    expect(tr(r.message)).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
     expect(f.prs.get(second.id)!.state).toBe("merged");
     expect(mainDoc(f, "docs/requirements/REQ-001.md").status).toBe("accepted");
     expect(mainDoc(f, "docs/requirements/REQ-002.md").status).toBe("rejected");
@@ -256,7 +266,7 @@ describe("decide", () => {
     const cr = await openReq(f);
     const r = await run(f, cr, "reject", "범위 밖");
     expect(r).toMatchObject({ ok: false, code: "protected", links: [{ url: cr.url }] });
-    expect(r.message).toContain("반려했지만");
+    expect(tr(r.message)).toContain("반려했지만");
     expect(r.message).not.toContain("승인했지만");
     const issue = [...f.issues.values()][0];
     expect(issue.state).toBe("closed");
@@ -279,14 +289,14 @@ describe("decide", () => {
     });
     const r = await run(f, cr, "accept");
     expect(r).toMatchObject({ ok: false, code: "protected" });
-    expect(r.message).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
+    expect(tr(r.message)).toContain("번호가 REQ-001에서 REQ-002로 바뀌었습니다");
   });
 
   it("accept on a protected branch still comments on the Issue", async () => {
     const f = setup(["owner"], { requireApproval: true });
     const cr = await openReq(f);
     const r = await run(f, cr, "accept");
-    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
+    expect(tr(r)).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
     expect([...f.issues.values()][0].comments.at(-1)).toContain("수락됨");
   });
 
@@ -304,7 +314,7 @@ describe("decide", () => {
     const f = setup();
     const cr = await openReq(f);
     f.failNext("mergeChangeRequest", new VcsMergeConflictError("conflict"));
-    expect(await run(f, cr, "accept")).toMatchObject({
+    expect(tr(await run(f, cr, "accept"))).toMatchObject({
       ok: false,
       code: "merge-conflict",
       message: "기본 브랜치와 충돌합니다. GitHub에서 해결하세요.",
@@ -318,7 +328,7 @@ describe("decide", () => {
     f.failNext("mergeChangeRequest", new VcsProtectedError("blocked"));
     f.failNext("mergeChangeRequest", new VcsProtectedError("blocked"));
     const r = await run(f, cr, "approve");
-    expect(r).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
+    expect(tr(r)).toMatchObject({ ok: false, code: "protected", message: MERGE_PROTECTED });
     expect(f.callsOf("reviewChangeRequest")).toHaveLength(1);
   });
 });
@@ -389,9 +399,9 @@ describe("decide lifecycle change requests", () => {
   it("close closes lifecycle PR and requires comment", async () => {
     const f = setup(["owner"], {}, mainFiles);
     const cr = await supersedeNewFr(f);
-    expect(await run(f, cr, "close")).toMatchObject({ ok: false, code: "invalid", message: "의견을 입력하세요" });
+    expect(tr(await run(f, cr, "close"))).toMatchObject({ ok: false, code: "invalid", message: "의견을 입력하세요" });
     const r = await run(f, cr, "close", "필요 없음");
-    expect(r).toMatchObject({ ok: true, message: "FR-002 변경 요청을 닫았습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "FR-002 변경 요청을 닫았습니다" });
     expect(f.prs.get(cr.id)!.state).toBe("closed");
     expect(f.prs.get(cr.id)!.reviews[0].body).toBe("필요 없음");
   });
@@ -399,7 +409,7 @@ describe("decide lifecycle change requests", () => {
   it("close on non-lifecycle PR is refused", async () => {
     const f = setup(["owner"], {}, mainFiles);
     const cr = await openPr(f, FR, FR_DOC.replace("본문", "수정"));
-    expect(await run(f, cr, "close", "x")).toMatchObject({ ok: false, code: "invalid", message: "문서 유형에 맞지 않는 결정입니다" });
+    expect(tr(await run(f, cr, "close", "x"))).toMatchObject({ ok: false, code: "invalid", message: "문서 유형에 맞지 않는 결정입니다" });
     expect(f.prs.get(cr.id)!.state).toBe("open");
   });
 
@@ -444,7 +454,7 @@ describe("decide lifecycle change requests", () => {
     });
     const before = f.callsOf("commitFiles").length;
     const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
-    expect(await run(f, fresh, "accept")).toMatchObject({
+    expect(tr(await run(f, fresh, "accept"))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "대체 대상이 바뀌었습니다: 옛 문서가 이미 폐기됐습니다. 이 변경 요청을 닫고 다시 만드세요",
@@ -467,7 +477,7 @@ describe("decide lifecycle change requests", () => {
       ["pm:requirement"],
     );
     const before = f.callsOf("commitFiles").length;
-    expect(await run(f, cr, "approve")).toMatchObject({
+    expect(tr(await run(f, cr, "approve"))).toMatchObject({
       ok: false,
       message: "대체 대상이 바뀌었습니다: 대체 문서가 폐기됐습니다. 이 변경 요청을 닫고 다시 만드세요",
     });
@@ -489,7 +499,7 @@ describe("decide lifecycle change requests", () => {
       ["pm:requirement"],
     );
     const before = f.callsOf("commitFiles").length;
-    expect(await run(f, cr, "approve")).toMatchObject({
+    expect(tr(await run(f, cr, "approve"))).toMatchObject({
       ok: false,
       message: "대체 대상이 바뀌었습니다: 대체 순환이 생깁니다. 이 변경 요청을 닫고 다시 만드세요",
     });
@@ -528,7 +538,7 @@ describe("decide lifecycle change requests", () => {
     });
     const before = f.callsOf("commitFiles").length;
     const fresh = (await f.client.getChangeRequest(f.ref, cr.id))!;
-    expect(await run(f, fresh, "approve")).toMatchObject({
+    expect(tr(await run(f, fresh, "approve"))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "대체 대상이 바뀌었습니다: 옛 문서가 폐기 상태가 아닙니다. 이 변경 요청을 닫고 다시 만드세요",

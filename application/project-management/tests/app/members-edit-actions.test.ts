@@ -1,3 +1,5 @@
+import { tr } from "../helpers/i18n";
+import { msg } from "@/i18n/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WriteResult } from "@/lib/write/result";
 
@@ -33,12 +35,12 @@ describe("editMembersAction", () => {
     ["missing login", [{ op: "remove" }]],
   ])("rejects %s without writing", async (_n, edits) => {
     const r = await editMembersAction(null, form(edits));
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
     expect(edit).not.toHaveBeenCalled();
   });
 
   it("passes valid edits and the base blob sha through", async () => {
-    edit.mockResolvedValue({ ok: true, message: "m", links: [] });
+    edit.mockResolvedValue({ ok: true, message: msg("pm.passthrough", { text: "m" }), links: [] });
     const edits = [
       { op: "update", login: "a", roles: ["developer"], layers: ["bff"] },
       { op: "remove", login: "b" },

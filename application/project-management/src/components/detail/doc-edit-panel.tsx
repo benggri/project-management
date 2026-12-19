@@ -1,7 +1,7 @@
 "use client";
 
 import { MsgText } from "@/i18n/msg-text";
-import { msg, type Msg } from "@/i18n/types";
+import type { Msg } from "@/i18n/types";
 import { useActionState, useState } from "react";
 import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { nativeSelectClass } from "@/components/shared/field-styles";
@@ -212,7 +212,11 @@ export function DocEditPanel({
       <h2 id="doc-edit-heading" className="text-section font-semibold">
         편집
       </h2>
-      {locked ? <p className="text-sm text-muted-foreground">{data.lock}</p> : null}
+      {data.lock ? (
+        <p className="text-sm text-muted-foreground">
+          <MsgText msg={data.lock} />
+        </p>
+      ) : null}
       {data.status && data.type === "release" ? (
         <ReleaseStatus owner={owner} repo={repo} data={data} locked={locked} action={statusAction} />
       ) : data.status ? (
@@ -225,7 +229,7 @@ export function DocEditPanel({
         </Button>
       ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
         <DisabledReason
-          decision={data.edit.decision.allowed ? { allowed: false, reason: msg("pm.passthrough", { text: NOT_ON_DIRECT_BRANCH_MESSAGE }) } : data.edit.decision}
+          decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
         >
           <Button type="button" variant="outline" size="sm">
             제목·본문 수정

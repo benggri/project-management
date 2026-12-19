@@ -46,7 +46,7 @@ describe("board domain", () => {
   });
 
   it("reapplyPending keeps matching and drops moved", () => {
-    const cards = buildBoardCards(graph(), { review: () => null, lock: (p) => (p.includes("OPS") ? "PR #9 잠금" : null) });
+    const cards = buildBoardCards(graph(), { review: () => null, lock: (p) => (p.includes("OPS") ? msg("pm.passthrough", { text: "PR #9 잠금" }) : null) });
     const pending: BoardChange[] = [
       { path: T1, status: { from: "in-progress", to: "review" } },
       { path: `${STORY}/task/TASK-002-b.md`, status: { from: "todo", to: "in-progress" } },

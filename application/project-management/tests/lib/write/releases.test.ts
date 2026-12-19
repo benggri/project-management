@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { createRelease, loadReleaseForm } from "@/lib/write/releases";
 import { createFakeVcs, membersFile } from "./fake-vcs";
@@ -44,7 +45,7 @@ describe("createRelease", () => {
   it("createRelease writes planned release", async () => {
     const f = setup();
     const r = await createRelease(f.client, (await f.state())!, { ...input, repo: "acme/app", requirements: [FR, NFR] });
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: "RELEASE-2026-12-20을(를) 만들었습니다",
       links: [{ label: "RELEASE-2026-12-20", url: "/repos/o/r/docs/release/RELEASE-2026-12-20.md" }],
@@ -65,9 +66,9 @@ describe("createRelease", () => {
 
   it("rejects same date", async () => {
     const f = setup();
-    expect(await createRelease(f.client, (await f.state())!, { ...input, date: "2026-12-01" })).toMatchObject({
+    expect(tr(await createRelease(f.client, (await f.state())!, { ...input, date: "2026-12-01" }))).toMatchObject({
       ok: false,
-      message: "같은 날짜의 RELEASE가 이미 있습니다",
+      message: "같은 날짜의 릴리스가 이미 있습니다",
     });
     expect(commits(f)).toHaveLength(0);
   });
@@ -79,23 +80,23 @@ describe("createRelease", () => {
       const { VcsConflictError } = await import("@/lib/vcs");
       throw new VcsConflictError("exists");
     };
-    expect(await createRelease(f.client, state, input)).toMatchObject({
+    expect(tr(await createRelease(f.client, state, input))).toMatchObject({
       ok: false,
       code: "conflict",
-      message: "같은 날짜의 RELEASE가 이미 있습니다",
+      message: "같은 날짜의 릴리스가 이미 있습니다",
     });
   });
 
   it("rejects invalid tag/date/repo", async () => {
     const f = setup();
     const state = (await f.state())!;
-    expect(await createRelease(f.client, state, { ...input, date: "2026-02-30" })).toMatchObject({
+    expect(tr(await createRelease(f.client, state, { ...input, date: "2026-02-30" }))).toMatchObject({
       message: "날짜는 YYYY-MM-DD 형식으로 입력하세요",
     });
-    expect(await createRelease(f.client, state, { ...input, tag: "v 1" })).toMatchObject({
+    expect(tr(await createRelease(f.client, state, { ...input, tag: "v 1" }))).toMatchObject({
       message: "태그 이름이 올바르지 않습니다",
     });
-    expect(await createRelease(f.client, state, { ...input, repo: "acme" })).toMatchObject({
+    expect(tr(await createRelease(f.client, state, { ...input, repo: "acme" }))).toMatchObject({
       message: "저장소는 owner/name 형식으로 입력하세요",
     });
     expect(commits(f)).toHaveLength(0);
@@ -105,11 +106,11 @@ describe("createRelease", () => {
     const f = setup();
     const state = (await f.state())!;
     const empty = { ok: false, message: "포함 요구사항을 1개 이상 고르세요" };
-    expect(await createRelease(f.client, state, { ...input, requirements: [] })).toMatchObject(empty);
-    expect(await createRelease(f.client, state, { ...input, requirements: [FR_DRAFT] })).toMatchObject(empty);
-    expect(await createRelease(f.client, state, { ...input, requirements: [T1] })).toMatchObject(empty);
+    expect(tr(await createRelease(f.client, state, { ...input, requirements: [] }))).toMatchObject(empty);
+    expect(tr(await createRelease(f.client, state, { ...input, requirements: [FR_DRAFT] }))).toMatchObject(empty);
+    expect(tr(await createRelease(f.client, state, { ...input, requirements: [T1] }))).toMatchObject(empty);
     expect(await createRelease(f.client, state, { ...input, tasks: [OPS] })).toMatchObject({ ok: false, code: "invalid" });
-    expect(await createRelease(f.client, state, { ...input, title: " " })).toMatchObject({
+    expect(tr(await createRelease(f.client, state, { ...input, title: " " }))).toMatchObject({
       message: "제목은 1~100자로 입력하세요",
     });
     expect(commits(f)).toHaveLength(0);
@@ -130,8 +131,8 @@ describe("retired docs in release form", () => {
     const data = await loadReleaseForm(f.client, state);
     expect(data.requirements.map((r) => r.path)).toEqual([NFR]);
     expect(data.tasks).toEqual([]);
-    expect(await createRelease(f.client, state, { ...input, tasks: [] })).toMatchObject({ ok: false, code: "invalid", message: "포함 요구사항을 1개 이상 고르세요" });
-    expect(await createRelease(f.client, state, { ...input, requirements: [NFR], tasks: [T1] })).toMatchObject({ ok: false, code: "invalid", message: "포함 작업은 Task만 고를 수 있습니다" });
+    expect(tr(await createRelease(f.client, state, { ...input, tasks: [] }))).toMatchObject({ ok: false, code: "invalid", message: "포함 요구사항을 1개 이상 고르세요" });
+    expect(tr(await createRelease(f.client, state, { ...input, requirements: [NFR], tasks: [T1] }))).toMatchObject({ ok: false, code: "invalid", message: "포함 작업은 작업만 고를 수 있습니다" });
     expect(commits(f)).toHaveLength(0);
   });
 });

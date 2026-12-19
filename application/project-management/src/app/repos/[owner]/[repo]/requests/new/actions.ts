@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { can } from "@/lib/pm/permissions";
 import { createRequest } from "@/lib/write/requests";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
-import { forbidden, invalid, type WriteResult } from "@/lib/write/result";
+import { forbidden, invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";
@@ -19,7 +19,7 @@ export async function createRequestAction(_prev: WriteResult | null, form: FormD
   const proxy = form.get("proxy") !== null;
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     const decision = can("request.create", permissionContext(state));
     if (!decision.allowed) return forbidden(decision.reason);
     return createRequest(vcs, state, {

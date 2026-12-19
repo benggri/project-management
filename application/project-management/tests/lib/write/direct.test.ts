@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { commitOrPropose, directTarget, lockReason, readForWrite } from "@/lib/write/direct";
@@ -19,7 +20,7 @@ describe("commitOrPropose", () => {
     const f = createFakeVcs({ files, protectCommits: true });
     const r = await commitOrPropose(f.client, (await f.state())!, { message: "m", files: [change], title: "제목" });
     const pr = [...f.prs.values()][0];
-    expect(r).toEqual({ ok: true, message: "브랜치 보호로 PR 경유 중", links: [{ label: "PR", url: pr.url }] });
+    expect(tr(r)).toEqual({ ok: true, message: "브랜치 보호로 PR 경유 중", links: [{ label: "PR", url: pr.url }] });
     expect(pr.labels).toEqual(["pm:direct"]);
     expect(pr.title).toBe("제목");
     expect(f.file(pr.headBranch, "docs/a.md")).toBeDefined();
@@ -70,7 +71,7 @@ describe("commitOrPropose on open direct PR", () => {
     const a = await seedPr(f, "pm:direct", "docs/a.md");
     await seedPr(f, "pm:direct", "docs/b.md");
     const r = await commitOrPropose(f.client, (await f.state())!, { message: "m", files: [{ ...change, path: "docs/c.md" }], title: "t" });
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: `브랜치 보호로 PR #${a.id}에 이어서 반영했습니다`,
       links: [{ label: "PR", url: f.prs.get(a.id)!.url }],
@@ -86,7 +87,7 @@ describe("commitOrPropose on open direct PR", () => {
     const headBefore = f.branches.get(a.branch)!.head;
     const commitsBefore = f.callsOf("commitFiles").length;
     const r = await commitOrPropose(f.client, state, { message: "m", files: [change], title: "t" });
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: `PR #${a.id}의 변경 파일이 너무 많습니다. GitHub에서 병합한 뒤 다시 시도하세요` });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: `PR #${a.id}의 변경 파일이 너무 많습니다. GitHub에서 병합한 뒤 다시 시도하세요` });
     expect(f.callsOf("commitFiles")).toHaveLength(commitsBefore);
     expect(f.callsOf("createChangeRequest")).toHaveLength(1);
     expect(f.branches.get(a.branch)!.head).toBe(headBefore);
@@ -100,8 +101,8 @@ describe("lockReason", () => {
     const req = await seedPr(f, "pm:request", "docs/x.md");
     const newer = await seedPr(f, "pm:direct", "docs/y.md");
     const state = (await f.state())!;
-    expect(lockReason(state, "docs/x.md")).toBe(`다른 변경 요청(PR #${req.id})에서 수정 중인 문서입니다`);
-    expect(lockReason(state, "docs/y.md")).toBe(`다른 변경 요청(PR #${newer.id})에서 수정 중인 문서입니다`);
+    expect(tr(lockReason(state, "docs/x.md"))).toBe(`다른 변경 요청(PR #${req.id})에서 수정 중인 문서입니다`);
+    expect(tr(lockReason(state, "docs/y.md"))).toBe(`다른 변경 요청(PR #${newer.id})에서 수정 중인 문서입니다`);
     expect(lockReason(state, "docs/t.md")).toBeNull();
     expect(lockReason(state, "docs/other.md")).toBeNull();
   });
@@ -109,7 +110,7 @@ describe("lockReason", () => {
   it("lockReason locks paths changed by fork pm PRs", async () => {
     const f = createFakeVcs({ files });
     const fork = await seedPr(f, "pm:request", "docs/x.md", { fromFork: true });
-    expect(lockReason((await f.state())!, "docs/x.md")).toBe(`다른 변경 요청(PR #${fork.id})에서 수정 중인 문서입니다`);
+    expect(tr(lockReason((await f.state())!, "docs/x.md"))).toBe(`다른 변경 요청(PR #${fork.id})에서 수정 중인 문서입니다`);
   });
 
   it("lockReason ignores PRs without a pm label", async () => {
@@ -123,7 +124,7 @@ describe("lockReason", () => {
     await seedPr(f, "pm:direct", "docs/t.md");
     await seedPr(f, "pm:request", "docs/x.md", { createdAt: "2026-12-17T00:00:50Z" });
     const older = await seedPr(f, "pm:requirement", "docs/x.md", { createdAt: "2026-12-17T00:00:05Z" });
-    expect(lockReason((await f.state())!, "docs/x.md")).toBe(`다른 변경 요청(PR #${older.id})에서 수정 중인 문서입니다`);
+    expect(tr(lockReason((await f.state())!, "docs/x.md"))).toBe(`다른 변경 요청(PR #${older.id})에서 수정 중인 문서입니다`);
   });
 });
 

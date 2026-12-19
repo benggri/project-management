@@ -1,6 +1,6 @@
 export const pm = {
   // 아직 Msg가 아닌 문자열(lib/write의 잠금 사유 등)을 그대로 싣는 임시 통로.
-  // Task 6이 lib/write 사용처를, Task 8이 나머지 UI 사용처를 없앤다(tests/i18n/passthrough.test.ts의 목록이 비면 삭제).
+  // 소스에서는 더 쓰지 않는다. 테스트 픽스처 전용.
   passthrough: "{text}",
   board: {
     none: "없음",

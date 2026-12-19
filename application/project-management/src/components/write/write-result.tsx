@@ -1,17 +1,24 @@
+"use client";
+
 import Link from "next/link";
 import { Alert, AlertDescription, Button } from "@/components/shared/ui";
+import { useT } from "@/i18n/client";
+import { MsgText } from "@/i18n/msg-text";
 import type { WriteResult } from "@/lib/write/result";
 
 export function WriteResultView({ result, onReload }: { result: WriteResult | null; onReload?: () => void }) {
+  const { t } = useT();
   if (!result) return null;
   return (
     <Alert variant={result.ok ? "default" : "destructive"} role={result.ok ? "status" : "alert"}>
       <AlertDescription className="flex flex-col gap-2">
-        <span>{result.message}</span>
+        <span>
+          <MsgText msg={result.message} />
+        </span>
         {!result.ok && result.code === "conflict" && onReload ? (
           <span>
             <Button type="button" variant="outline" size="sm" onClick={onReload}>
-              다시 불러오기
+              {t("write.reload")}
             </Button>
           </span>
         ) : null}
@@ -21,11 +28,11 @@ export function WriteResultView({ result, onReload }: { result: WriteResult | nu
               <li key={l.url}>
                 {l.url.startsWith("/") ? (
                   <Link href={l.url} prefetch={false} className="underline">
-                    {l.label}
+                    <MsgText msg={l.label} />
                   </Link>
                 ) : (
                   <a href={l.url} target="_blank" rel="noreferrer" className="underline">
-                    {l.label} ↗
+                    <MsgText msg={l.label} /> ↗
                   </a>
                 )}
               </li>

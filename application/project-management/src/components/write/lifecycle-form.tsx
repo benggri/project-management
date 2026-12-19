@@ -8,6 +8,7 @@ import { nativeSelectClass } from "@/components/shared/field-styles";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import { docHref } from "@/lib/pm/detail";
+import { MsgText } from "@/i18n/msg-text";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
 import type { LifecycleFormData, LifecycleMethod } from "@/lib/write/lifecycle";
 
@@ -65,7 +66,9 @@ export function LifecycleForm({
     return (
       <div className="flex max-w-3xl flex-col gap-4">
         {heading}
-        <p className="text-sm text-muted-foreground">{data.lock ?? NOT_ON_DIRECT_BRANCH_MESSAGE}</p>
+        <p className="text-sm text-muted-foreground">
+          <MsgText msg={data.lock ?? NOT_ON_DIRECT_BRANCH_MESSAGE} />
+        </p>
         <div>{cancel}</div>
       </div>
     );

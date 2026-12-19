@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseDocument } from "@/lib/pm/okf";
 import { VcsChangeRequestPartialError } from "@/lib/vcs";
@@ -51,7 +52,7 @@ describe("editDocument", () => {
       (await f.state())!,
       { path: FR, baseBlobSha: "stale", body: "x", title: "t" },
     );
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "conflict",
       message: "다른 사람이 먼저 수정했습니다. 최신 내용을 불러온 뒤 다시 저장하세요.",
@@ -121,7 +122,7 @@ describe("editDocument", () => {
       (await f.state())!,
       { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" },
     );
-    expect(r).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "forbidden", message: "manager 역할이 필요합니다" });
   });
 
   it("refuses to edit through a change request that is not for the same single doc", async () => {
@@ -221,7 +222,7 @@ describe("editDocument delegated author", () => {
     );
     expect(own.ok).toBe(true);
     const other = await editDocument(f.client, state, { path: REQ, baseBlobSha: "x", body: "b", title: "t" });
-    expect(other).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
+    expect(tr(other)).toMatchObject({ ok: false, code: "forbidden", message: "본인이 작성한 요청만 수정할 수 있습니다" });
   });
 });
 
@@ -235,7 +236,7 @@ describe("editDocument lifecycle protection", () => {
       (await f.state())!,
       { path: FR, baseBlobSha: await blob(f), body: "x", title: "t" },
     );
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
     expect(f.callsOf("createBranch")).toHaveLength(0);
   });
 

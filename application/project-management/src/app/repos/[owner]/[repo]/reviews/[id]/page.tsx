@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { msg } from "@/i18n/types";
 import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
 import { CircleX, GitMerge } from "lucide-react";
@@ -29,7 +30,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
 import { getLocale } from "@/i18n/server";
 
-const NO_DOC_MESSAGE = "문서가 없는 변경 요청은 앱에서 결정할 수 없습니다";
+const NO_DOC_MESSAGE = msg("write.noDocForDecision");
 const text = (v: unknown) => (typeof v === "string" ? v : null);
 const FINAL_STATUS: Record<string, string> = { accepted: "수락", rejected: "반려" };
 
@@ -169,7 +170,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
       {editable && path && file && parsed && editDecision ? (
         editDecision.allowed ? (
           <>
-            {editDecision.via === "service" ? <p className="text-sm text-muted-foreground">{SERVICE_NOTICE}</p> : null}
+            {editDecision.via === "service" ? <p className="text-sm text-muted-foreground"><MsgText msg={SERVICE_NOTICE} /></p> : null}
             <DocEditForm
               key={file.blobSha}
               owner={owner}
@@ -197,7 +198,9 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
 
       {cr.state === "open" && problem ? (
         <Alert>
-          <AlertDescription>{problem}</AlertDescription>
+          <AlertDescription>
+            <MsgText msg={problem} />
+          </AlertDescription>
         </Alert>
       ) : singleDoc && kind ? (
         <ReviewActions
@@ -214,7 +217,9 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         />
       ) : cr.state === "open" ? (
         <Alert>
-          <AlertDescription>{docPaths.length === 0 ? NO_DOC_MESSAGE : MULTI_DOC_MESSAGE}</AlertDescription>
+          <AlertDescription>
+            <MsgText msg={docPaths.length === 0 ? NO_DOC_MESSAGE : MULTI_DOC_MESSAGE} />
+          </AlertDescription>
         </Alert>
       ) : null}
 

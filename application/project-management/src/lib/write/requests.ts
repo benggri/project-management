@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { proxyAuthorLine } from "@/lib/pm/markers";
 import { can } from "@/lib/pm/permissions";
 import { createDocument, setFields } from "@/lib/pm/okf-write";
@@ -37,7 +38,7 @@ export async function createRequest(
   const problem = validateTitleBody(title, input.body);
   if (problem) return invalid(problem);
   const requestedBy = input.requestedBy?.trim();
-  if (proxy && !requestedBy) return invalid("대리 작성 시 요청자를 입력하세요");
+  if (proxy && !requestedBy) return invalid(msg("write.request.proxyNeedsRequester"));
 
   // 서비스 토큰은 판단과 검증을 통과한 뒤에만 받고, 이후 모든 호스팅 호출은 이 클라이언트로 한다.
   let vcs = user;
@@ -61,7 +62,7 @@ export async function createRequest(
   try {
     await vcs.ensureLabels(ref, ["pm:request"]);
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    if (!head) return invalid(msg("write.noDefaultBranch"));
     const used = [...state.allDocPaths];
     await withNumberingRetry(async () => {
       created.length = 0;
@@ -107,7 +108,7 @@ export async function createRequest(
     issueCreated = true;
     created.push({ label: "Issue", url: issue.url });
     const file = await vcs.readFile(ref, branch, path);
-    if (!file) throw new Error("커밋한 문서를 읽을 수 없습니다");
+    if (!file) throw new Error("committed document could not be read");
     await vcs.commitFiles(ref, branch, {
       message: trailer(t.t("content.issueLinkCommit", { id })),
       files: [{ path, content: setFields(content, { "x-pm-issue": issue.url }), baseBlobSha: file.blobSha }],
@@ -122,7 +123,7 @@ export async function createRequest(
     prCreated = true;
     created.push({ label: "PR", url: pr.url });
     await vcs.updateConversation(ref, issue.id, { body: withAuthor(`${issueBody}\nPR: ${pr.url}`) });
-    return { ok: true, message: `${id} 요청을 등록했습니다`, links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
+    return { ok: true, message: msg("write.request.registered", { id }), links: [created[2], created[1]], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
     if (e instanceof VcsAuthError && !delegated) throw e;
     console.error(`createRequest partial failure for ${id}`, e);

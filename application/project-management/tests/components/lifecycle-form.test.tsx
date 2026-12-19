@@ -33,7 +33,7 @@ const base: LifecycleFormData = {
 
 let root: Root | null = null;
 let host: HTMLElement;
-const ok: WriteResult = { ok: true, message: "", links: [] };
+const ok: WriteResult = { ok: true, message: msg("pm.passthrough", { text: "" }), links: [] };
 
 async function mount(data: LifecycleFormData, action = vi.fn(async () => ok)) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,7 +86,7 @@ describe("LifecycleForm", () => {
   });
 
   it("keeps input after failed submit", async () => {
-    const fail: WriteResult = { ok: false, code: "invalid", message: "실패", links: [] };
+    const fail: WriteResult = { ok: false, code: "invalid", message: msg("pm.passthrough", { text: "실패" }), links: [] };
     const action = await mount(base, vi.fn(async () => fail));
     const input = host.querySelector("input[name=title]") as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -119,7 +119,7 @@ describe("LifecycleForm", () => {
   });
 
   it("lock replaces the form with the reason", async () => {
-    await mount({ ...base, lock: "다른 변경 요청(PR #7)에서 수정 중인 문서입니다" });
+    await mount({ ...base, lock: msg("pm.passthrough", { text: "다른 변경 요청(PR #7)에서 수정 중인 문서입니다" }) });
     expect(host.querySelector("form")).toBeNull();
     expect(host.textContent).toContain("PR #7");
   });

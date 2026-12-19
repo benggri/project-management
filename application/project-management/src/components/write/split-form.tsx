@@ -1,5 +1,6 @@
 "use client";
 
+import { msg } from "@/i18n/types";
 import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
@@ -130,12 +131,12 @@ export function SplitForm({
         <ul aria-label="분리 결과" className="flex flex-col gap-2">
           {done.map((r) => (
             <li key={r.result.links[0]?.url ?? r.title}>
-              <WriteResultView result={{ ...r.result, message: `${r.title}: ${r.result.message}` }} />
+              <WriteResultView result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }} />
             </li>
           ))}
           {failed.map((r) => (
             <li key={`failed-${r.title}`}>
-              <WriteResultView result={{ ...r.result, message: `${r.title}: ${r.result.message}` }} />
+              <WriteResultView result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }} />
             </li>
           ))}
         </ul>

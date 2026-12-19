@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { isApprovedMerged } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
@@ -12,12 +13,12 @@ import { contentT, permissionContext, validateTitleBody, type RepoState } from "
 import { commitOrPropose, viaSuffix } from "./direct";
 import { forbidden, invalid, type WriteResult } from "./result";
 
-const BAD_DATE = "날짜는 YYYY-MM-DD 형식으로 입력하세요";
-const BAD_TAG = "태그 이름이 올바르지 않습니다";
-const BAD_REPO = "저장소는 owner/name 형식으로 입력하세요";
-const NO_REQUIREMENT = "포함 요구사항을 1개 이상 고르세요";
-const SAME_DATE = "같은 날짜의 RELEASE가 이미 있습니다";
-const BAD_TASK = "포함 작업은 Task만 고를 수 있습니다";
+const BAD_DATE = msg("write.release.badDate");
+const BAD_TAG = msg("write.release.badTag");
+const BAD_REPO = msg("write.release.badRepo");
+const NO_REQUIREMENT = msg("write.release.noRequirement");
+const SAME_DATE = msg("write.release.sameDate");
+const BAD_TASK = msg("write.release.badTask");
 
 export interface ReleaseFormData {
   today: string;
@@ -101,7 +102,7 @@ export async function createRelease(
   if (result.ok) {
     return {
       ok: true,
-      message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
+      message: msg("write.createdVia", { id, via: viaSuffix(result) }),
       links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
     };
   }

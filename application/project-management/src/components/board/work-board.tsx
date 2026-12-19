@@ -98,7 +98,7 @@ export function WorkBoard({
   repo: string;
   data: BoardData;
   action: (prev: BoardSaveResult | null, form: FormData) => Promise<BoardSaveResult>;
-  limit: { max: number; message: string };
+  limit: { max: number; message: Msg };
 }) {
   const t = useT();
   const router = useRouter();
@@ -129,7 +129,7 @@ export function WorkBoard({
 
   const [pending, setPending] = useState<BoardChange[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [limitMessage, setLimitMessage] = useState<string | null>(null);
+  const [limitMessage, setLimitMessage] = useState<Msg | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<BoardSaveResult | null>(null);
@@ -156,7 +156,7 @@ export function WorkBoard({
     if (code === "conflict") {
       const stale = new Set(out.stale.map((s) => s.path));
       setPending((cur) => cur.filter((c) => !stale.has(c.path)));
-      setNotes(out.stale.map((s) => ({ path: s.path, message: msg("pm.passthrough", { text: s.message }) })));
+      setNotes(out.stale.map((s) => ({ path: s.path, message: s.message })));
       setAwaitingCards(true);
     } else if (out.result.ok) {
       setPending([]);
@@ -204,7 +204,7 @@ export function WorkBoard({
 
   const decide = (base: BoardCard, to: string): Decision => {
     if (!canEdit.allowed) return canEdit;
-    if (base.lock) return { allowed: false, reason: msg("pm.passthrough", { text: base.lock }) };
+    if (base.lock) return { allowed: false, reason: base.lock };
     if (to === effectiveStatus(base)) return { allowed: false, reason: msg("pm.board.sameStatus") };
     if (to === base.rawStatus) return ALLOW;
     return canTransition({ type: base.type, from: base.rawStatus, to, assignee: base.assignee, viewer, roles });
@@ -274,7 +274,7 @@ export function WorkBoard({
       decision: !canAssign.allowed
         ? canAssign
         : base.lock
-          ? { allowed: false, reason: msg("pm.passthrough", { text: base.lock }) }
+          ? { allowed: false, reason: base.lock }
           : to === currentAssignee
             ? { allowed: false, reason: msg("pm.board.currentAssignee") }
             : ALLOW,
@@ -329,7 +329,9 @@ export function WorkBoard({
 
       {limitMessage ? (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{limitMessage}</AlertDescription>
+          <AlertDescription>
+            <MsgText msg={limitMessage} />
+          </AlertDescription>
         </Alert>
       ) : null}
       {result?.ok ? <WriteResultView result={result} /> : null}
@@ -352,18 +354,22 @@ export function WorkBoard({
             {saved && saved.rejected.length > 0 ? (
               <ul className="list-disc pl-4">
                 {saved.rejected.map((r) => (
-                  <li key={r.path}>{r.message}</li>
+                  <li key={r.path}>
+                    <MsgText msg={r.message} />
+                  </li>
                 ))}
               </ul>
             ) : (
-              withheld.message
+              <MsgText msg={withheld.message} />
             )}
           </AlertDescription>
         </Alert>
       ) : null}
       {withheld?.code === "conflict" && notes.length === 0 ? (
         <Alert role="status">
-          <AlertDescription>{withheld.message}</AlertDescription>
+          <AlertDescription>
+            <MsgText msg={withheld.message} />
+          </AlertDescription>
         </Alert>
       ) : null}
 

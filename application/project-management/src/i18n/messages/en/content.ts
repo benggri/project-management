@@ -42,4 +42,6 @@ export const content: Messages["content"] = {
   memberLayers: " · layers {layers}",
   rolesCommit: "docs: Change roles",
   rolesTitle: "Change roles",
+  decideCommit: "docs: {id} {verb}",
+  verdict: { accept: "Accept", reject: "Reject", approve: "Approve", requestChanges: "Request changes", close: "Close" },
 };

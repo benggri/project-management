@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsAuthError, VcsForbiddenError } from "@/lib/vcs";
 import { commentOnConversation, loadConversation } from "@/lib/write/conversation";
@@ -29,7 +30,7 @@ describe("commentOnConversation", () => {
   it("posts a trimmed comment to the document issue", async () => {
     const f = setup();
     const r = await commentOnConversation(f.client, (await f.state())!, { path: FR, body: "  확인 부탁  " });
-    expect(r).toMatchObject({ ok: true, message: "의견을 남겼습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "의견을 남겼습니다" });
     expect(f.callsOf("commentConversation")[0].args).toEqual([f.ref, "7", "확인 부탁"]);
   });
 
@@ -42,7 +43,7 @@ describe("commentOnConversation", () => {
   it("rejects an empty body", async () => {
     const f = setup();
     const r = await commentOnConversation(f.client, (await f.state())!, { path: FR, body: "  " });
-    expect(r).toMatchObject({ ok: false, message: "의견을 입력하세요" });
+    expect(tr(r)).toMatchObject({ ok: false, message: "의견을 입력하세요" });
     expect(f.callsOf("commentConversation")).toHaveLength(0);
   });
 
@@ -57,7 +58,7 @@ describe("commentOnConversation", () => {
     const f = setup();
     f.failNext("commentConversation", new VcsForbiddenError("no"));
     const r = await commentOnConversation(f.client, (await f.state())!, { path: FR, body: "x" });
-    expect(r).toMatchObject({ ok: false, message: "권한이 없어 의견을 남길 수 없습니다" });
+    expect(tr(r)).toMatchObject({ ok: false, message: "권한이 없어 의견을 남길 수 없습니다" });
   });
 
   it("rejects a document with an open change request", async () => {
@@ -65,14 +66,14 @@ describe("commentOnConversation", () => {
     const blob = (await f.client.readFile(f.ref, "main", FR))!.blobSha;
     await editDocument(f.client, (await f.state())!, { path: FR, baseBlobSha: blob, body: "새 본문", title: "t" });
     const r = await commentOnConversation(f.client, (await f.state())!, { path: FR, body: "x" });
-    expect(r).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
     expect(f.callsOf("commentConversation")).toHaveLength(0);
   });
 
   it.each([NOISSUE, TASK, "docs/none.md"])("rejects %s", async (path) => {
     const f = setup();
     const r = await commentOnConversation(f.client, (await f.state())!, { path, body: "x" });
-    expect(r).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
   });
 });
 

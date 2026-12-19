@@ -1,7 +1,7 @@
 "use server";
 
 import { loadRepoState } from "@/lib/write/context";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { createTest } from "@/lib/write/tests";
 import { withVcs } from "@/lib/with-vcs";
@@ -14,7 +14,7 @@ export async function createTestAction(_prev: WriteResult | null, form: FormData
   };
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return createTest(vcs, state, {
       title: text("title"),
       body: text("body"),

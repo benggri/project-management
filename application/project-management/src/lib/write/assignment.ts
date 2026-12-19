@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { parseMembers, type MemberEntry } from "@/lib/pm/members";
 import { LAYERS } from "@/lib/pm/members-write";
@@ -6,8 +7,8 @@ import type { BoardType } from "@/lib/pm/transitions";
 import { VcsForbiddenError, type Member, type VcsClient } from "@/lib/vcs";
 import type { RepoState } from "./context";
 
-export const LAYER_PROBLEM = "레이어를 확인하세요";
-export const ASSIGNEE_PROBLEM = "담당자를 후보에서 고르세요";
+export const LAYER_PROBLEM = msg("write.layerProblem");
+export const ASSIGNEE_PROBLEM = msg("write.assigneeProblem");
 
 export interface CandidatePool {
   entries: MemberEntry[];
@@ -30,7 +31,7 @@ export async function loadCandidatePool(vcs: VcsClient, state: RepoState): Promi
   return { entries, collaborators };
 }
 
-export const layerProblem = (layer: string | null): string | null =>
+export const layerProblem = (layer: string | null): Msg | null =>
   layer !== null && !(LAYERS as readonly string[]).includes(layer) ? LAYER_PROBLEM : null;
 
 export const assigneeProblemIn = (
@@ -38,7 +39,7 @@ export const assigneeProblemIn = (
   type: BoardType,
   layer: string | null,
   assignee: string | null,
-): string | null =>
+): Msg | null =>
   assignee === null || assigneeCandidates(pool.entries, pool.collaborators, type, layer).includes(assignee)
     ? null
     : ASSIGNEE_PROBLEM;
@@ -49,7 +50,7 @@ export async function assigneeProblem(
   type: BoardType,
   layer: string | null,
   assignee: string | null,
-): Promise<string | null> {
+): Promise<Msg | null> {
   if (assignee === null) return null;
   return assigneeProblemIn(await loadCandidatePool(vcs, state), type, layer, assignee);
 }

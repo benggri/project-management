@@ -47,7 +47,7 @@ describe("createBreakdown", () => {
     const f = setup();
     const r = await createBreakdown(f.client, (await f.state())!, input(), FR);
     const base = "docs/development/epic/EPIC-001-auth/story/STORY-002-google";
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: "문서 3건을 만들었습니다",
       links: [
@@ -98,7 +98,7 @@ describe("createBreakdown", () => {
       input({ items: [{ type: "ops-task", title: "a", layer: null, assignee: "sam" }] }),
     ];
     for (const b of bad) {
-      expect(await createBreakdown(f.client, state, b, FR)).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+      expect(tr(await createBreakdown(f.client, state, b, FR))).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
     }
     expect(f.calls.some((c) => c.method === "commitFiles")).toBe(false);
   });
@@ -106,7 +106,7 @@ describe("createBreakdown", () => {
   it("rejects an unknown layer with the layer copy", async () => {
     const f = setup();
     const b = input({ items: [{ type: "task", title: "a", layer: "mobile", assignee: null }] });
-    expect(await createBreakdown(f.client, (await f.state())!, b, FR)).toMatchObject({
+    expect(tr(await createBreakdown(f.client, (await f.state())!, b, FR))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "레이어를 확인하세요",
@@ -119,7 +119,7 @@ describe("createBreakdown", () => {
     const state = (await f.state())!;
     const other = "docs/requirements/functional/FR-002-other.md";
     state.docs = [...state.docs, { ...state.docs.find((d) => d.path === FR)!, path: other, id: "FR-002" }];
-    expect(await createBreakdown(f.client, state, input({ requirements: [other] }), FR)).toMatchObject({
+    expect(tr(await createBreakdown(f.client, state, input({ requirements: [other] }), FR))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "잘못된 요청입니다",
@@ -129,7 +129,7 @@ describe("createBreakdown", () => {
 
   it("rejects an empty requirement list with the required message", async () => {
     const f = setup();
-    expect(await createBreakdown(f.client, (await f.state())!, input({ requirements: [] }), FR)).toMatchObject({
+    expect(tr(await createBreakdown(f.client, (await f.state())!, input({ requirements: [] }), FR))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "승인된 요구사항에서만 분해할 수 있습니다",
@@ -139,14 +139,14 @@ describe("createBreakdown", () => {
 
   it("rejects unapproved or in-review start", async () => {
     const draft = setup({ status: "in-review" });
-    expect(await createBreakdown(draft.client, (await draft.state())!, input(), FR)).toMatchObject({
+    expect(tr(await createBreakdown(draft.client, (await draft.state())!, input(), FR))).toMatchObject({
       ok: false,
       message: "승인된 요구사항에서만 분해할 수 있습니다",
     });
     const f = setup();
     const state = (await f.state())!;
     state.docs = state.docs.map((d) => (d.path === FR ? { ...d, review: { changeRequestId: "7", url: "https://github.com/o/r/pull/7", isNew: false, headSha: "x" } } : d));
-    expect(await createBreakdown(f.client, state, input(), FR)).toMatchObject({
+    expect(tr(await createBreakdown(f.client, state, input(), FR))).toMatchObject({
       ok: false,
       message: "승인된 요구사항에서만 분해할 수 있습니다",
     });
@@ -160,14 +160,14 @@ describe("createBreakdown", () => {
   it("rejects existing story that is not a story", async () => {
     const f = setup();
     const r = await createBreakdown(f.client, (await f.state())!, input({ story: { existing: EPIC } }), FR);
-    expect(r).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, message: "잘못된 요청입니다" });
   });
 
   it("goes through direct PR when protected", async () => {
     const f = setup({ protect: true });
     const r = await createBreakdown(f.client, (await f.state())!, input(), FR);
     const pr = [...f.prs.values()][0];
-    expect(r).toMatchObject({ ok: true, message: "문서 3건을 만들었습니다 · 브랜치 보호로 PR 경유 중" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "문서 3건을 만들었습니다 · 브랜치 보호로 PR 경유 중" });
     expect(r.ok && r.links.at(-1)).toEqual({ label: "PR", url: pr.url });
     expect(pr.title).toBe("pm: EPIC-001 ▸ STORY-002 작업 2건 추가");
     expect(pr.labels).toEqual(["pm:direct"]);
@@ -190,11 +190,11 @@ describe("createBreakdown with other pm PRs", () => {
     const pr = await openPr(f, STORY, storyDoc + "x\n");
     const state = (await f.state())!;
     const locked = { ok: false, message: `다른 변경 요청(PR #${pr.id})에서 수정 중인 문서입니다` };
-    expect(await createBreakdown(f.client, state, input({ story: { existing: STORY } }), FR)).toMatchObject(locked);
+    expect(tr(await createBreakdown(f.client, state, input({ story: { existing: STORY } }), FR))).toMatchObject(locked);
     expect(f.calls.some((c) => c.method === "commitFiles" && c.args[1] === "main")).toBe(false);
     const f2 = setup();
     const pr2 = await openPr(f2, EPIC, epicDoc + "x\n");
-    expect(await createBreakdown(f2.client, (await f2.state())!, input(), FR)).toMatchObject({
+    expect(tr(await createBreakdown(f2.client, (await f2.state())!, input(), FR))).toMatchObject({
       ok: false,
       message: `다른 변경 요청(PR #${pr2.id})에서 수정 중인 문서입니다`,
     });
@@ -261,7 +261,7 @@ describe("retired requirement", () => {
     const state = (await f.state())!;
     expect(await loadBreakdown(f.client, state, "FR-001")).toBeNull();
     const r = await createBreakdown(f.client, state, input(), FR);
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "승인된 요구사항에서만 분해할 수 있습니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "승인된 요구사항에서만 분해할 수 있습니다" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

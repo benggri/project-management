@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsChangeRequestPartialError, VcsConflictError, VcsProtectedError } from "@/lib/vcs";
 import { createRequest } from "@/lib/write/requests";
@@ -92,7 +93,7 @@ describe("createRequest", () => {
   it("proxy requires requestedBy and manager/owner", async () => {
     const client = setup(["client"]);
     const denied = await createRequest(client.client, (await client.state())!, { title: "t", body: "b", requestedBy: "영업팀" });
-    expect(denied).toMatchObject({ ok: false, code: "forbidden", message: "다음 역할 중 하나가 필요합니다: owner, manager" });
+    expect(tr(denied)).toMatchObject({ ok: false, code: "forbidden", message: "다음 역할 중 하나가 필요합니다: owner, manager" });
 
     const owner = setup(["owner"]);
     const state = (await owner.state())!;
@@ -157,6 +158,6 @@ describe("createRequest", () => {
     f.failNext("createChangeRequest", new Error("GitHub request failed: 500 POST /repos/o/r/pulls"));
     const r = await createRequest(f.client, (await f.state())!, { title: "Partial", body: "b" });
     expect(r.message).not.toContain("GitHub request failed");
-    expect(r.message).toContain("일부만 완료되었습니다");
+    expect(tr(r.message)).toContain("일부만 완료되었습니다");
   });
 });

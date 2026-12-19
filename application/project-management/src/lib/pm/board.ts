@@ -18,7 +18,7 @@ export interface BoardCard {
   storyPath: string | null;
   storyLabel: string | null;
   review: { id: string; url: string } | null;
-  lock: string | null;
+  lock: Msg | null;
 }
 
 export interface BoardChange {
@@ -51,7 +51,7 @@ export function storyChain(g: DocGraph, doc: ParsedDoc): { storyPath: string | n
 
 export function buildBoardCards(
   g: DocGraph,
-  opts: { review: (path: string) => BoardCard["review"]; lock: (path: string) => string | null },
+  opts: { review: (path: string) => BoardCard["review"]; lock: (path: string) => Msg | null },
 ): BoardCard[] {
   return g.docs
     .filter((d) => (BOARD_TYPES as readonly string[]).includes(d.type) && !isRetired(d))
@@ -120,7 +120,7 @@ export function reapplyPending(
     const message = !card
       ? missingMessage(change.path)
       : card.lock
-        ? msg("pm.passthrough", { text: card.lock })
+        ? card.lock
         : staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
     if (message) dropped.push({ change, message });
     else kept.push(change);

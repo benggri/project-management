@@ -40,4 +40,6 @@ export const content = {
   memberLayers: " · 레이어 {layers}",
   rolesCommit: "docs: 역할 변경",
   rolesTitle: "역할 변경",
+  decideCommit: "docs: {id} {verb}",
+  verdict: { accept: "수락", reject: "반려", approve: "승인", requestChanges: "수정 요청", close: "닫기" },
 } as const;

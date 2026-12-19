@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { createBug, loadBugForm } from "@/lib/write/bugs";
 import { createFakeVcs, membersFile } from "./fake-vcs";
@@ -79,7 +80,7 @@ describe("createBug", () => {
     const f = setup();
     const r = await createBug(f.client, (await f.state())!, input);
     const path = `${STORY_1_DIR}/bug/BUG-002-token-refresh-fails.md`;
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: "BUG-002을(를) 만들었습니다",
       links: [{ label: "BUG-002", url: `/repos/o/r/${path}` }],
@@ -109,7 +110,7 @@ describe("createBug", () => {
   it("rejects non-story", async () => {
     const f = setup();
     const state = (await f.state())!;
-    expect(await createBug(f.client, state, { ...input, story: EPIC })).toMatchObject({ ok: false, message: "Story를 선택하세요" });
+    expect(tr(await createBug(f.client, state, { ...input, story: EPIC }))).toMatchObject({ ok: false, message: "스토리를 선택하세요" });
     expect(await createBug(f.client, state, { ...input, story: "docs/none.md" })).toMatchObject({ ok: false });
     expect(await createBug(f.client, state, { ...input, test: STORY_1 })).toMatchObject({ ok: false, code: "invalid" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
@@ -120,10 +121,10 @@ describe("createBug", () => {
     const state = (await f.state())!;
     const ghost = "docs/development/epic/EPIC-001-auth/story/STORY-009-ghost/story.md";
     state.docs = [...state.docs, { ...state.docs.find((d) => d.path === STORY_1)!, path: ghost, id: "STORY-009" }];
-    expect(await createBug(f.client, state, { ...input, story: ghost })).toMatchObject({
+    expect(tr(await createBug(f.client, state, { ...input, story: ghost }))).toMatchObject({
       ok: false,
       code: "invalid",
-      message: expect.stringContaining("BUG를 만들 수 없습니다"),
+      message: expect.stringContaining("버그를 만들 수 없습니다"),
     });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
@@ -131,12 +132,12 @@ describe("createBug", () => {
   it("rejects assignee outside candidates", async () => {
     const f = setup();
     const state = (await f.state())!;
-    expect(await createBug(f.client, state, { ...input, assignee: "bob" })).toMatchObject({
+    expect(tr(await createBug(f.client, state, { ...input, assignee: "bob" }))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "담당자를 후보에서 고르세요",
     });
-    expect(await createBug(f.client, state, { ...input, layer: "nope" })).toMatchObject({
+    expect(tr(await createBug(f.client, state, { ...input, layer: "nope" }))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "레이어를 확인하세요",
@@ -146,7 +147,7 @@ describe("createBug", () => {
 
   it("rejects bad title and developer", async () => {
     const f = setup();
-    expect(await createBug(f.client, (await f.state())!, { ...input, title: " " })).toMatchObject({
+    expect(tr(await createBug(f.client, (await f.state())!, { ...input, title: " " }))).toMatchObject({
       ok: false,
       message: "제목은 1~100자로 입력하세요",
     });
@@ -172,7 +173,7 @@ describe("retired docs in bug form", () => {
     });
     expect((await loadBugForm(live.client, (await live.state())!, TEST_1)).defaultStory).toBeNull();
     const r = await createBug(f.client, state, { title: "Token refresh fails", story: STORY_1, layer: "backend", assignee: "dave", body: "x", test: TEST_1 });
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

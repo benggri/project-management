@@ -53,7 +53,7 @@ describe("changeLifecycle", () => {
   it("new replacement commits both files in one commit", async () => {
     const f = setup();
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1));
-    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-005(으)로 대체했습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-005(으)로 대체했습니다" });
     if (r.ok) expect(r.links.map((l) => l.label)).toEqual(["TASK-005", "TASK-001"]);
     expect(commits(f)).toHaveLength(1);
     const c = commitOf(f);
@@ -76,7 +76,7 @@ describe("changeLifecycle", () => {
       files: [{ path: `${STORY}/task/TASK-005-new.md`, content: "x", baseBlobSha: null }],
     });
     const r = await changeLifecycle(f.client, state, input(T1));
-    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-006(으)로 대체했습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-006(으)로 대체했습니다" });
     // 시드 커밋 1 + 실패한 시도 1 + 성공 1. 실패한 시도는 아무것도 남기지 않는다.
     expect(commits(f)).toHaveLength(3);
     expect(commitOf(f, 2).files.map((x) => x.path)).toEqual([`${STORY}/task/TASK-006-new.md`, T1]);
@@ -87,7 +87,7 @@ describe("changeLifecycle", () => {
   it("existing target writes only old doc", async () => {
     const f = setup();
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "existing", target: T2 }));
-    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-002(으)로 대체했습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-001을(를) TASK-002(으)로 대체했습니다" });
     expect(commitOf(f).files.map((x) => x.path)).toEqual([T1]);
     expect(f.file("main", T1)).toContain(`superseded_by: ${LINK_T2}`);
   });
@@ -95,7 +95,7 @@ describe("changeLifecycle", () => {
   it("retire writes reason in commit body", async () => {
     const f = setup();
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire", reason: "불필요" }));
-    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다" });
     expect(commitOf(f).message).toBe("pm: TASK-001 폐기\n\n불필요");
     expect(f.file("main", T1)).toContain("status: deprecated");
     expect(f.file("main", T1)).not.toContain("superseded_by");
@@ -108,7 +108,7 @@ describe("changeLifecycle", () => {
       baseBlobSha: sha(T3_BODY),
       method: "restore",
     });
-    expect(r).toMatchObject({ ok: true, message: "TASK-003을(를) 되살렸습니다" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-003을(를) 되살렸습니다" });
     expect(commitOf(f).message).toBe("pm: TASK-003 되살리기");
     expect(f.file("main", T3)).toBe(T3_BODY.replace("status: deprecated\n", ""));
   });
@@ -116,7 +116,7 @@ describe("changeLifecycle", () => {
   it("protected branch goes through pm:direct PR", async () => {
     const f = setup({ protect: true });
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "retire" }));
-    expect(r).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다 · 브랜치 보호로 PR 경유 중" });
+    expect(tr(r)).toMatchObject({ ok: true, message: "TASK-001을(를) 폐기했습니다 · 브랜치 보호로 PR 경유 중" });
     if (r.ok) expect(r.links.map((l) => l.label)).toEqual(["PR"]);
   });
 
@@ -202,7 +202,7 @@ describe("changeLifecycle", () => {
         title: "새 제목",
         body: "본문",
       });
-      expect(r).toMatchObject({ ok: true, message: "FR-001 대체 요청을 만들었습니다" });
+      expect(tr(r)).toMatchObject({ ok: true, message: "FR-001 대체 요청을 만들었습니다" });
       const pr = prOf(f);
       expect(pr.title).toBe("[FR-002] 새 제목 (FR-001 대체)");
       expect(pr.body.split("\n")[0]).toBe("Supersedes FR-001");
@@ -243,7 +243,7 @@ describe("changeLifecycle", () => {
         method: "retire",
         reason: "중복",
       });
-      expect(r).toMatchObject({ ok: true, message: "REQ-001 폐기 요청을 만들었습니다" });
+      expect(tr(r)).toMatchObject({ ok: true, message: "REQ-001 폐기 요청을 만들었습니다" });
       expect(prOf(f)).toMatchObject({ title: "[REQ-001] 폐기", labels: ["pm:request"], body: "Refs owner/repo#7" });
       expect(commitOf(f).message).toBe("pm: REQ-001 폐기\n\n중복");
     });
@@ -271,7 +271,7 @@ describe("changeLifecycle", () => {
         baseBlobSha: sha(FR_BODY),
         method: "retire",
       });
-      expect(r).toMatchObject({ ok: true, message: "FR-001 폐기 요청을 만들었습니다" });
+      expect(tr(r)).toMatchObject({ ok: true, message: "FR-001 폐기 요청을 만들었습니다" });
       expect(commits(f)).toHaveLength(before + 1);
       expect(commits(f)[before].args[1]).not.toBe("pm/direct-x");
       expect(commitOf(f, before).files[0].baseBlobSha).toBe(sha(FR_BODY));
@@ -381,7 +381,7 @@ describe("changeLifecycle input and branch state", () => {
   it("bogus method commits nothing", async () => {
     const f = setup();
     const r = await changeLifecycle(f.client, (await f.state())!, input(T1, { method: "bogus" }));
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
     expect(commits(f)).toHaveLength(0);
   });
 

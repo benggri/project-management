@@ -67,7 +67,7 @@ export function BoardCardView({
   hasPending: boolean;
   href: string;
   // 드래그와 메뉴를 막는 이유(잠금·읽기 전용)
-  blocked: string | null;
+  blocked: Msg | null;
   readOnly: boolean;
   menu: { status: MenuOption[]; assign: MenuOption[] } | null;
   busy: boolean;
@@ -168,7 +168,7 @@ export function BoardCardView({
       </div>
       {blocked ? (
         <p id={reasonId} className="text-xs text-muted-foreground">
-          {blocked}
+          <MsgText msg={blocked} />
         </p>
       ) : null}
     </div>

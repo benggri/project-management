@@ -46,7 +46,7 @@ describe("createTest", () => {
       (await f.state())!,
       { title: "카카오 로그인 실패 처리", requirements: [FR, FR], body: "절차 설명" },
     );
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: "TEST-002을(를) 만들었습니다",
       links: [{ label: "TEST-002", url: "/repos/o/r/docs/test/TEST-002.md" }],
@@ -91,7 +91,7 @@ describe("createTest", () => {
   it("rejects non-requirement link and empty selection", async () => {
     const f = setup();
     const state = (await f.state())!;
-    expect(await createTest(f.client, state, { title: "x", requirements: [TEST_1], body: "" })).toMatchObject({
+    expect(tr(await createTest(f.client, state, { title: "x", requirements: [TEST_1], body: "" }))).toMatchObject({
       ok: false,
       code: "invalid",
       message: "잘못된 요청입니다",
@@ -99,7 +99,7 @@ describe("createTest", () => {
     expect(await createTest(f.client, state, { title: "x", requirements: ["docs/none.md"], body: "" })).toMatchObject(
       { ok: false },
     );
-    expect(await createTest(f.client, state, { title: "x", requirements: [], body: "" })).toMatchObject({
+    expect(tr(await createTest(f.client, state, { title: "x", requirements: [], body: "" }))).toMatchObject({
       ok: false,
       message: "연결 요구사항을 1개 이상 고르세요",
     });
@@ -109,7 +109,7 @@ describe("createTest", () => {
   it("rejects bad title and developer", async () => {
     const f = setup();
     expect(
-      await createTest(f.client, (await f.state())!, { title: "  ", requirements: [FR], body: "" }),
+      tr(await createTest(f.client, (await f.state())!, { title: "  ", requirements: [FR], body: "" })),
     ).toMatchObject({
       ok: false,
       message: "제목은 1~100자로 입력하세요",
@@ -131,7 +131,7 @@ describe("recordTestRun", () => {
   it("recordTestRun appends row and sets failed", async () => {
     const f = setup();
     const r = await run(f);
-    expect(r).toEqual({
+    expect(tr(r)).toEqual({
       ok: true,
       message: "실행 결과를 기록했습니다(실패)",
       links: [{ label: "BUG 만들기", url: bugFromTestHref("o", "r", TEST_1) }],
@@ -166,30 +166,30 @@ describe("recordTestRun", () => {
     );
     const before = f.callsOf("commitFiles").length;
     const r = await run(f, { path: NEW });
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("pm:direct") });
     expect(f.callsOf("commitFiles")).toHaveLength(before);
   });
 
   it("records a pass without a bug link", async () => {
     const f = setup({ extra: { [TEST_1]: testDoc("failed") } });
     const r = await run(f, { passed: true, memo: "" });
-    expect(r).toEqual({ ok: true, message: "실행 결과를 기록했습니다(통과)", links: [] });
+    expect(tr(r)).toEqual({ ok: true, message: "실행 결과를 기록했습니다(통과)", links: [] });
     expect(f.file("main", TEST_1)).toContain("x-pm-status: passed");
     expect(f.file("main", TEST_1)).toContain("| 2026-12-18 10:30 | bob | 통과 |");
   });
 
   it("refuses draft and missing result", async () => {
     const f = setup({ extra: { [TEST_1]: testDoc("draft") } });
-    expect(await run(f)).toMatchObject({ ok: false, code: "invalid", message: "준비(ready) 상태로 바꾼 뒤 기록하세요" });
+    expect(tr(await run(f))).toMatchObject({ ok: false, code: "invalid", message: "준비(ready) 상태로 바꾼 뒤 기록하세요" });
     const g = setup();
-    expect(await run(g, { passed: null })).toMatchObject({ ok: false, message: "결과를 고르세요" });
+    expect(tr(await run(g, { passed: null }))).toMatchObject({ ok: false, message: "결과를 고르세요" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 
   it("refuses broken table and commits nothing", async () => {
     const broken = "# 로그인\n\n## 실행 이력\n\n| 일시 | 결과 | 실행자 |\n| --- | --- | --- |\n| 2026-12-16 | pass | frank |\n";
     const f = setup({ extra: { [TEST_1]: testDoc("ready", broken) } });
-    expect(await run(f, { passed: true })).toMatchObject({
+    expect(tr(await run(f, { passed: true }))).toMatchObject({
       ok: false,
       code: "invalid",
       message: '실행 이력 표를 읽을 수 없습니다. 문서의 "## 실행 이력" 표를 확인하세요',
@@ -224,7 +224,7 @@ describe("recordTestRun", () => {
 
   it("refuses too long memo, developer and non-test documents", async () => {
     const f = setup();
-    expect(await run(f, { memo: "가".repeat(501) })).toMatchObject({ ok: false, message: "메모는 500자 이하로 입력하세요" });
+    expect(tr(await run(f, { memo: "가".repeat(501) }))).toMatchObject({ ok: false, message: "메모는 500자 이하로 입력하세요" });
     expect(await run(f, { path: FR })).toMatchObject({ ok: false, code: "invalid" });
     const d = setup({ viewer: "dave" });
     expect(await run(d)).toMatchObject({ ok: false, code: "forbidden" });
@@ -240,7 +240,7 @@ describe("retired requirements", () => {
     expect(data.requirements.map((r) => r.id)).toEqual(["NFR-001"]);
     expect(data.start).toBeNull();
     const r = await createTest(f.client, state, { title: "폐기 요구 테스트", requirements: [FR], body: "x" });
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "잘못된 요청입니다" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });
@@ -251,7 +251,7 @@ describe("recordTestRun on a retired test", () => {
       { extra: { [TEST_1]: testDoc("ready").replace("x-pm-status: ready", "x-pm-status: ready\nstatus: deprecated") } },
     );
     const r = await recordTestRun(f.client, (await f.state())!, { path: TEST_1, passed: true, memo: "", now: NOW });
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: "이미 대체·폐기된 문서입니다" });
     expect(f.callsOf("commitFiles")).toHaveLength(0);
   });
 });

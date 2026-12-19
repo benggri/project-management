@@ -1,3 +1,4 @@
+import { msg, type Msg } from "@/i18n/types";
 import { atLeast, PM_LABELS, VcsProtectedError, type ChangeRequest, type FileChange, type VcsClient } from "@/lib/vcs";
 import { branchName, type RepoState } from "./context";
 import {
@@ -10,9 +11,10 @@ import {
   type WriteResult,
 } from "./result";
 
-export const DIRECT_MESSAGE = "저장소에 반영했습니다";
-export const viaSuffix = (result: { message: string }): string =>
-  result.message === DIRECT_MESSAGE ? "" : ` · ${result.message}`;
+export const DIRECT_MESSAGE = msg("write.direct");
+// 저장소에 바로 반영한 경우가 아니면 " · 이어서 반영한 방식"을 성공 문구 뒤에 붙인다.
+export const viaSuffix = (result: { message: Msg }): Msg | "" =>
+  result.message.key === DIRECT_MESSAGE.key ? "" : msg("write.via", { message: result.message });
 
 export const MAX_ATTEMPTS = 3;
 
@@ -63,7 +65,7 @@ export function directTarget(state: RepoState): DirectTarget {
   return { branch: changeRequest.headBranch, changeRequest, truncated };
 }
 
-export function lockReason(state: RepoState, path: string): string | null {
+export function lockReason(state: RepoState, path: string): Msg | null {
   const targetId = directTarget(state).changeRequest?.id;
   const locker = state.changeRequests
     .map((c) => c.changeRequest)
@@ -95,8 +97,8 @@ export async function commitOrPropose(
   input: { message: string; files: FileChange[]; title: string },
 ): Promise<WriteResult> {
   const { ref, repo } = state;
-  if (!atLeast(repo.permission, "write")) return forbidden("저장소 쓰기 권한이 없습니다");
-  if (!input.message.trim() || !input.title.trim() || input.files.length === 0) return invalid("변경 내용이 올바르지 않습니다");
+  if (!atLeast(repo.permission, "write")) return forbidden(msg("write.noWriteAccess"));
+  if (!input.message.trim() || !input.title.trim() || input.files.length === 0) return invalid(msg("write.badChange"));
   const target = directTarget(state);
   if (target.changeRequest) {
     if (target.truncated) return invalid(DIRECT_TOO_MANY_FILES(target.changeRequest.id));
@@ -119,7 +121,7 @@ export async function commitOrPropose(
   }
   try {
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    if (!head) return invalid(msg("write.noDefaultBranch"));
     await vcs.ensureLabels(ref, ["pm:direct"]);
     const branch = branchName("direct");
     await vcs.createBranch(ref, branch, head);
@@ -131,7 +133,7 @@ export async function commitOrPropose(
       body: input.message,
       labels: ["pm:direct"],
     });
-    return { ok: true, message: "브랜치 보호로 PR 경유 중", links: [{ label: "PR", url: pr.url }] };
+    return { ok: true, message: msg("write.directViaPr"), links: [{ label: "PR", url: pr.url }] };
   } catch (e) {
     return toWriteError(e);
   }

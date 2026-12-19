@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { FrontMatterError } from "@/lib/pm/okf-write";
 import { can } from "@/lib/pm/permissions";
 import { reconcileMembers, type MemberState } from "@/lib/pm/members";
@@ -25,7 +26,6 @@ import {
   MEMBERS_PR_CREATED_MESSAGE,
   forbidden,
   invalid,
-  koText,
   toWriteError,
   type ResultLink,
   type WriteResult,
@@ -112,7 +112,7 @@ export async function editMembers(
   const { ref, repo } = state;
   const decision = can("members.edit", permissionContext(state));
   if (!decision.allowed) return forbidden(decision.reason);
-  if (!state.membersPath) return invalid("역할 파일이 필요합니다(골격 초기화)");
+  if (!state.membersPath) return invalid(msg("write.members.needFile"));
   const path = state.membersPath;
   const open = state.ops.members[0];
   const target = open ? open.headBranch : repo.defaultBranch;
@@ -133,7 +133,7 @@ export async function editMembers(
     try {
       rows = readEditorRows(file.content);
     } catch (e) {
-      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(koText(e.detail)));
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.detail));
       throw e;
     }
     const roster = new Set(rows.map((r) => lower(r.login)));
@@ -162,7 +162,7 @@ export async function editMembers(
     try {
       after = applyMemberEdits(file.content, input.edits);
     } catch (e) {
-      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(koText(e.detail)));
+      if (e instanceof FrontMatterError) return invalid(MEMBERS_EDIT_REFUSED(e.detail));
       throw e;
     }
     const violation = validateMemberEdits(file.content, after, input.edits);
@@ -178,13 +178,13 @@ export async function editMembers(
       });
       return {
         ok: true,
-        message: `열린 PR #${open.id}에 커밋했습니다`,
+        message: msg("write.members.committedToPr", { id: open.id }),
         links: [{ label: "PR", url: open.url }],
       };
     }
 
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    if (!head) return invalid(msg("write.noDefaultBranch"));
     await vcs.ensureLabels(ref, ["pm:members"]);
     branch = branchName("members");
     await vcs.createBranch(ref, branch, head);

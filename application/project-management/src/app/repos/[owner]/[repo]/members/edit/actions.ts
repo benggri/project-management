@@ -4,7 +4,7 @@ import { ROLES, type Role } from "@/lib/pm/members";
 import type { MemberEdit } from "@/lib/pm/members-write";
 import { loadRepoState } from "@/lib/write/context";
 import { editMembers } from "@/lib/write/members";
-import { INVALID_REQUEST_MESSAGE, invalid, type WriteResult } from "@/lib/write/result";
+import { INVALID_REQUEST_MESSAGE, invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";
@@ -48,7 +48,7 @@ export async function editMembersAction(_prev: WriteResult | null, form: FormDat
   if (!edits) return invalid(INVALID_REQUEST_MESSAGE);
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return editMembers(vcs, state, { baseBlobSha: text("baseBlobSha"), edits });
   });
   if (wroteSomething(result)) revalidateRepoLayout();

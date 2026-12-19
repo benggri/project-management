@@ -5,14 +5,8 @@ import { describe, expect, it } from "vitest";
 const SRC = join(process.cwd(), "src");
 const MESSAGES = /^src\/i18n\/messages\//;
 
-// pm.passthrough를 아직 쓰는 파일. Task 6이 lib/write 사용처를 없애고, Task 8이 목록을 비운다.
-const PASSTHROUGH_PENDING: string[] = [
-  "src/components/board/work-board.tsx",
-  "src/components/detail/doc-edit-panel.tsx",
-  "src/components/detail/release-status.tsx",
-  "src/lib/pm/board.ts",
-  "src/lib/write/doc-edit.ts",
-];
+// 비어 있어야 한다: 소스는 pm.passthrough 없이 Msg를 그대로 전달한다. 키 자체는 컴포넌트 테스트 픽스처가 쓰므로 남겨 둔다.
+const PASSTHROUGH_PENDING: string[] = [];
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import { VcsChangeRequestPartialError, VcsConflictError } from "@/lib/vcs";
 import { splitRequirement } from "@/lib/write/split";
@@ -99,13 +100,13 @@ describe("splitRequirement", () => {
     const f = setup("draft");
     const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
     expect(out.results).toEqual([]);
-    expect(out.error).toMatchObject({ ok: false, code: "invalid", message: "수락된 요구사항만 분리할 수 있습니다" });
+    expect(tr(out.error)).toMatchObject({ ok: false, code: "invalid", message: "수락된 요구사항만 분리할 수 있습니다" });
     expect(f.callsOf("createBranch")).toHaveLength(0);
   });
 
   it("requires manager and 1-20 items", async () => {
     const denied = setup("accepted", ["developer"]);
-    expect((await splitRequirement(denied.client, (await denied.state())!, { reqPath: REQ_PATH, items })).error).toMatchObject({
+    expect(tr((await splitRequirement(denied.client, (await denied.state())!, { reqPath: REQ_PATH, items })).error)).toMatchObject({
       code: "forbidden",
       message: "manager 역할이 필요합니다",
     });
@@ -144,7 +145,7 @@ describe("retired requirement", () => {
   it("rejects splitting a retired REQ", async () => {
     const f = setup("accepted", ["manager"], true);
     const out = await splitRequirement(f.client, (await f.state())!, { reqPath: REQ_PATH, items });
-    expect(out.error).toMatchObject({ ok: false, code: "invalid", message: "원본 요구사항을 찾을 수 없습니다" });
+    expect(tr(out.error)).toMatchObject({ ok: false, code: "invalid", message: "원본 요구사항을 찾을 수 없습니다" });
     expect(f.calls.filter((c) => c.method === "commitFiles")).toHaveLength(0);
   });
 });

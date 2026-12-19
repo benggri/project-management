@@ -1,16 +1,16 @@
 "use server";
 
-import { msg } from "@/i18n/types";
+import { msg, type Msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import type { BoardChange } from "@/lib/pm/board";
 import { saveBoard, type BoardSaveResult } from "@/lib/write/board";
 import { loadRepoState } from "@/lib/write/context";
-import { INVALID_REQUEST_MESSAGE, invalid } from "@/lib/write/result";
+import { INVALID_REQUEST_MESSAGE, invalid, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { withVcs } from "@/lib/with-vcs";
 import { getLocale } from "@/i18n/server";
 
-const rejectedAs = (message: string): BoardSaveResult => ({ result: invalid(message), stale: [], rejected: [] });
+const rejectedAs = (message: Msg): BoardSaveResult => ({ result: invalid(message), stale: [], rejected: [] });
 
 export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormData): Promise<BoardSaveResult> {
   const text = (key: string) => {
@@ -27,7 +27,7 @@ export async function saveBoardAction(_prev: BoardSaveResult | null, form: FormD
 
   return withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text("owner"), text("repo"), await getLocale());
-    if (!state) return rejectedAs("저장소를 찾을 수 없습니다");
+    if (!state) return rejectedAs(REPO_NOT_FOUND_MESSAGE);
     const out = await saveBoard(vcs, state, changes as BoardChange[], (s) => statusLabel(s)?.label ?? s ?? msg("status.none"));
     if (wroteSomething(out.result)) revalidateRepoLayout();
     return out;

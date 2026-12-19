@@ -1,4 +1,4 @@
-import type { MsgParam } from "@/i18n/types";
+import { msg, type Msg, type MsgParam } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import {
   buildBoardCards,
@@ -20,10 +20,10 @@ import type { VcsClient } from "@/lib/vcs";
 import { assigneeProblemIn, loadCandidatePool } from "./assignment";
 import { contentT, permissionContext, type RepoState } from "./context";
 import { commitOrPropose, directTarget, lockReason, readForWrite, type WriteBase } from "./direct";
-import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, koText, type WriteResult } from "./result";
+import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
 export const MAX_BOARD_CHANGES = 50;
-export const TOO_MANY_CHANGES_MESSAGE = `한 번에 ${MAX_BOARD_CHANGES}건까지 저장할 수 있습니다`;
+export const TOO_MANY_CHANGES_MESSAGE = msg("write.board.tooMany", { count: MAX_BOARD_CHANGES });
 
 export interface BoardData {
   cards: BoardCard[];
@@ -37,8 +37,8 @@ export interface BoardData {
 
 export interface BoardSaveResult {
   result: WriteResult;
-  stale: { path: string; message: string }[];
-  rejected: { path: string; message: string }[];
+  stale: { path: string; message: Msg }[];
+  rejected: { path: string; message: Msg }[];
 }
 
 function boardCards(state: RepoState) {
@@ -84,6 +84,8 @@ export async function loadBoard(vcs: VcsClient, state: RepoState): Promise<Board
   };
 }
 
+const cardProblem = (id: string, problem: Msg): Msg => msg("write.board.cardProblem", { id, problem });
+
 const fail = (result: WriteResult, stale: BoardSaveResult["stale"] = [], rejected: BoardSaveResult["rejected"] = []) => ({
   result,
   stale,
@@ -126,7 +128,7 @@ export async function saveBoard(
   const stale: BoardSaveResult["stale"] = [];
   const rejected: BoardSaveResult["rejected"] = [];
   let denied = false;
-  const reject = (path: string, message: string, isDenied: boolean) => {
+  const reject = (path: string, message: Msg, isDenied: boolean) => {
     rejected.push({ path, message });
     denied ||= isDenied;
   };
@@ -135,12 +137,12 @@ export async function saveBoard(
   for (const change of changes) {
     const card = byPath.get(change.path);
     if (!card) {
-      stale.push({ path: change.path, message: koText(missingMessage(change.path)) });
+      stale.push({ path: change.path, message: missingMessage(change.path) });
       continue;
     }
     const message = staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
     if (message) {
-      stale.push({ path: change.path, message: koText(message) });
+      stale.push({ path: change.path, message });
       continue;
     }
     if (card.lock) {
@@ -149,7 +151,7 @@ export async function saveBoard(
     }
     if (change.status) {
       if (change.status.from === change.status.to) {
-        reject(change.path, `${card.id}: 같은 상태입니다`, false);
+        reject(change.path, cardProblem(card.id, msg("pm.board.sameStatus")), false);
         continue;
       }
       const base = can("work.status", ctx);
@@ -164,20 +166,20 @@ export async function saveBoard(
           })
         : base;
       if (!d.allowed) {
-        reject(change.path, `${card.id}: ${koText(d.reason)}`, true);
+        reject(change.path, cardProblem(card.id, d.reason), true);
         continue;
       }
     }
     if (change.assignee) {
       const d = can("work.assign", ctx);
       if (!d.allowed) {
-        reject(change.path, `${card.id}: ${koText(d.reason)}`, true);
+        reject(change.path, cardProblem(card.id, d.reason), true);
         continue;
       }
       const to = change.assignee.to;
       const problem = to === change.assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, to);
       if (problem) {
-        reject(change.path, `${card.id}: ${problem}`, false);
+        reject(change.path, cardProblem(card.id, problem), false);
         continue;
       }
     }
@@ -195,11 +197,11 @@ export async function saveBoard(
   planned.forEach(({ change, card }, i) => {
     const base = bases[i];
     if (!base) {
-      stale.push({ path: change.path, message: koText(missingMessage(change.path)) });
+      stale.push({ path: change.path, message: missingMessage(change.path) });
       return;
     }
     if (base.baseBlobSha === null) {
-      reject(change.path, `${card.id}: ${NOT_ON_DIRECT_BRANCH_MESSAGE}`, false);
+      reject(change.path, cardProblem(card.id, NOT_ON_DIRECT_BRANCH_MESSAGE), false);
       return;
     }
     const doc = parseDocument({ path: change.path, content: base.content });
@@ -209,7 +211,7 @@ export async function saveBoard(
     };
     const message = staleMessage(change, card.id, current, label);
     if (message) {
-      stale.push({ path: change.path, message: koText(message) });
+      stale.push({ path: change.path, message });
       return;
     }
     const patch: Record<string, unknown> = {};

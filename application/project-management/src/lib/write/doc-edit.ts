@@ -19,7 +19,7 @@ import { NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type Wr
 export const EDIT_TYPES = ["epic", "story", "task", "ops-task", "bug", "test", "release"];
 const ASSIGN_TYPES: readonly string[] = ["task", "bug", "ops-task"];
 const LAYER_TYPES: readonly string[] = ["task", "bug"];
-export const CHANGED_FIRST_MESSAGE = "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도하세요";
+export const CHANGED_FIRST_MESSAGE = msg("write.changedFirst");
 
 export interface DocEditData {
   path: string;
@@ -34,7 +34,7 @@ export interface DocEditData {
     decision: Decision;
   } | null;
   edit: { decision: Decision; baseBlobSha: string | null; title: string; body: string };
-  lock: string | null;
+  lock: Msg | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
@@ -114,7 +114,7 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
 
   // 직접 쓰는 브랜치에 파일이 없으면 상태·담당자 변경도 거부되므로 미리 막는다.
   if (base.baseBlobSha === null) {
-    const off: Decision = { allowed: false, reason: msg("pm.passthrough", { text: NOT_ON_DIRECT_BRANCH_MESSAGE }) };
+    const off: Decision = { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE };
     // 이미 거부된 항목은 원래 사유(역할 등)를 유지한다.
     const only = (d: Decision) => (d.allowed ? off : d);
     if (status) status = { ...status, options: status.options.map((o) => ({ ...o, decision: only(o.decision) })) };
@@ -144,7 +144,7 @@ export async function changeDocStatus(
   label: (s: string | null) => MsgParam,
 ): Promise<WriteResult> {
   const doc = state.docs.find((d) => d.path === input.path);
-  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  if (!doc) return invalid(msg("write.docNotFound"));
   const id = idOf(doc);
 
   if (doc.type === "task" || doc.type === "bug" || doc.type === "ops-task") {
@@ -160,9 +160,9 @@ export async function changeDocStatus(
     );
     if (r.stale.length > 0) return changedFirst();
     if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
-    return { ...r.result, message: `${id} 상태를 바꿨습니다${viaSuffix(r.result)}` };
+    return { ...r.result, message: msg("write.doc.statusChanged", { id, via: viaSuffix(r.result) }) };
   }
-  if (doc.type !== "test" && doc.type !== "release") return invalid("이 문서는 상태를 바꿀 수 없습니다");
+  if (doc.type !== "test" && doc.type !== "release") return invalid(msg("write.doc.noStatusChange"));
 
   const ctx = permissionContext(state);
   const perm = workEditDecision(ctx, doc.type);
@@ -182,7 +182,7 @@ export async function changeDocStatus(
   if (locked) return invalid(locked);
 
   const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (!base) return invalid(msg("write.docNotFound"));
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const parsed = parseDocument({ path: input.path, content: base.content });
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
@@ -198,7 +198,7 @@ export async function changeDocStatus(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, { "x-pm-status": input.to }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 상태를 바꿨습니다${viaSuffix(r)}` } : unify(r);
+    return r.ok ? { ...r, message: msg("write.doc.statusChanged", { id, via: viaSuffix(r) }) } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -214,10 +214,10 @@ export async function updateAssignment(
   },
 ): Promise<WriteResult> {
   const doc = state.docs.find((d) => d.path === input.path);
-  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  if (!doc) return invalid(msg("write.docNotFound"));
   const perm = can("work.assign", permissionContext(state));
   if (!perm.allowed) return forbidden(perm.reason);
-  if (!ASSIGN_TYPES.includes(doc.type)) return invalid("이 문서는 담당자를 지정할 수 없습니다");
+  if (!ASSIGN_TYPES.includes(doc.type)) return invalid(msg("write.doc.noAssign"));
   const { assignee } = input;
   // 레이어가 없는 유형(ops-task)은 기존 값을 그대로 둔다.
   const layer = LAYER_TYPES.includes(doc.type) ? input.layer : { from: input.layer.from, to: input.layer.from };
@@ -225,7 +225,7 @@ export async function updateAssignment(
   const layerChanged = layer.to !== layer.from;
   const badLayer = layerChanged ? layerProblem(layer.to) : null;
   if (badLayer) return invalid(badLayer);
-  if (!assigneeChanged && !layerChanged) return invalid("바뀐 내용이 없습니다");
+  if (!assigneeChanged && !layerChanged) return invalid(msg("write.doc.nothingChanged"));
   if (assigneeChanged || layerChanged) {
     const badAssignee = await assigneeProblem(vcs, state, doc.type as BoardType, layer.to, assignee.to);
     if (badAssignee) return invalid(badAssignee);
@@ -234,7 +234,7 @@ export async function updateAssignment(
   if (locked) return invalid(locked);
 
   const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (!base) return invalid(msg("write.docNotFound"));
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const parsed = parseDocument({ path: input.path, content: base.content });
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
@@ -252,7 +252,7 @@ export async function updateAssignment(
       message: title,
       files: [{ path: input.path, content: setFields(base.content, patch), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 담당·레이어를 바꿨습니다${viaSuffix(r)}` } : unify(r);
+    return r.ok ? { ...r, message: msg("write.doc.assignmentChanged", { id, via: viaSuffix(r) }) } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -264,7 +264,7 @@ export async function editWorkDocument(
   input: { path: string; baseBlobSha: string; title: string; body: string },
 ): Promise<WriteResult> {
   const doc = state.docs.find((d) => d.path === input.path);
-  if (!doc) return invalid("문서를 찾을 수 없습니다");
+  if (!doc) return invalid(msg("write.docNotFound"));
   const perm = workEditDecision(permissionContext(state), doc.type);
   if (!perm.allowed) return forbidden(perm.reason);
   const locked = lockReason(state, input.path);
@@ -274,7 +274,7 @@ export async function editWorkDocument(
   if (problem) return invalid(problem);
 
   const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (!base) return invalid(msg("write.docNotFound"));
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   if (base.baseBlobSha !== input.baseBlobSha) return changedFirst();
   const parsed = parseDocument({ path: input.path, content: base.content });
@@ -287,7 +287,7 @@ export async function editWorkDocument(
       message,
       files: [{ path: input.path, content: setFields(replaceBody(base.content, input.body), { title }), baseBlobSha: base.baseBlobSha }],
     });
-    return r.ok ? { ...r, message: `${id} 문서를 저장했습니다${viaSuffix(r)}` } : unify(r);
+    return r.ok ? { ...r, message: msg("write.doc.saved", { id, via: viaSuffix(r) }) } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }

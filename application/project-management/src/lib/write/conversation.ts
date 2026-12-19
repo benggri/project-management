@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { CONVERSATION_TYPES } from "@/lib/pm/conversation";
 import { can } from "@/lib/pm/permissions";
 import { VcsAuthError, VcsForbiddenError, type RepoRef, type VcsClient } from "@/lib/vcs";
@@ -26,15 +27,15 @@ export async function commentOnConversation(
   const d = can("review.comment", permissionContext(state));
   if (!d.allowed) return forbidden(d.reason);
   const body = input.body.trim();
-  if (!body) return invalid("의견을 입력하세요");
+  if (!body) return invalid(msg("write.commentRequired"));
   const doc = state.docs.find((x) => x.path === input.path);
   const issueId = doc && CONVERSATION_TYPES.includes(doc.type) && !doc.review ? issueIdOf(doc.fields) : null;
   if (!issueId) return invalid(INVALID_REQUEST_MESSAGE);
   try {
     await vcs.commentConversation(state.ref, issueId, body);
-    return { ok: true, message: "의견을 남겼습니다", links: [] };
+    return { ok: true, message: msg("write.commentPosted"), links: [] };
   } catch (e) {
-    if (e instanceof VcsForbiddenError) return forbidden("권한이 없어 의견을 남길 수 없습니다");
+    if (e instanceof VcsForbiddenError) return forbidden(msg("write.commentForbidden"));
     return toWriteError(e);
   }
 }

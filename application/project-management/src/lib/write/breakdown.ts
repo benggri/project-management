@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, isRequirement, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
@@ -121,7 +122,7 @@ export async function createBreakdown(
       paths,
       result: {
         ok: true,
-        message: `문서 ${docs.length}건을 만들었습니다${viaSuffix(result)}`,
+        message: msg("write.breakdown.created", { count: docs.length, via: viaSuffix(result) }),
         links: [
           ...docs.map((doc) => ({ label: doc.id, url: docHref(state.ref.owner, state.ref.name, doc.path) })),
           ...result.links,

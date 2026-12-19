@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { isRetired } from "@/lib/pm/lifecycle";
 import { can } from "@/lib/pm/permissions";
 import { createDocument } from "@/lib/pm/okf-write";
@@ -5,7 +6,7 @@ import { nextDocId, newDocPath } from "@/lib/pm/ids";
 import { VcsAuthError, VcsChangeRequestPartialError, VcsConflictError, type VcsClient } from "@/lib/vcs";
 import { withNumberingRetry } from "./direct";
 import { branchLink, branchName, contentT, discardBranch, permissionContext, reviewPath, validateTitleBody, type RepoState } from "./context";
-import { PARTIAL_MESSAGE, forbidden, invalid, koText, toWriteError, type ResultLink, type WriteResult } from "./result";
+import { PARTIAL_MESSAGE, forbidden, invalid, toWriteError, type ResultLink, type WriteResult } from "./result";
 
 export interface SplitItem {
   kind: "FR" | "NFR";
@@ -32,20 +33,20 @@ export async function splitRequirement(
   const d = can("requirement.split", permissionContext(state));
   if (!d.allowed) return reject(forbidden(d.reason));
   const req = state.docs.find((doc) => doc.path === input.reqPath);
-  if (!req || req.type !== "requirement" || isRetired(req)) return reject(invalid("원본 요구사항을 찾을 수 없습니다"));
-  if (req.status !== "accepted") return reject(invalid("수락된 요구사항만 분리할 수 있습니다"));
+  if (!req || req.type !== "requirement" || isRetired(req)) return reject(invalid(msg("write.split.sourceNotFound")));
+  if (req.status !== "accepted") return reject(invalid(msg("write.split.notAccepted")));
   if (input.items.length < 1 || input.items.length > MAX_SPLIT_ITEMS) {
-    return reject(invalid(`항목은 1~${MAX_SPLIT_ITEMS}개여야 합니다`));
+    return reject(invalid(msg("write.split.itemCount", { max: MAX_SPLIT_ITEMS })));
   }
   const items = input.items.map((i) => ({ ...i, title: i.title.trim() }));
   for (const [n, item] of items.entries()) {
     const problem = validateTitleBody(item.title, item.body);
-    if (problem) return reject(invalid(`항목 ${n + 1}: ${koText(problem)}`));
+    if (problem) return reject(invalid(msg("write.split.itemProblem", { n: n + 1, problem })));
   }
 
   const head = await vcs.getBranchHead(ref, repo.defaultBranch).catch((e) => e);
   if (head instanceof Error) return reject(toWriteError(head));
-  if (!head) return reject(invalid("기본 브랜치를 찾을 수 없습니다"));
+  if (!head) return reject(invalid(msg("write.noDefaultBranch")));
   try {
     await vcs.ensureLabels(ref, ["pm:requirement"]);
   } catch (e) {
@@ -107,7 +108,7 @@ export async function splitRequirement(
           item,
           result: {
             ok: true,
-            message: `${id} 변경 요청을 만들었습니다`,
+            message: msg("write.split.created", { id }),
             links: [{ label: "PR", url: pr.url }],
             redirectTo: reviewPath(ref, pr.id),
           },
@@ -125,7 +126,7 @@ export async function splitRequirement(
         result = toWriteError(e, created);
       } catch {
         console.error(`split failure for ${id || item.title}`, e);
-        result = { ok: false, code: "partial", message: `${id || item.title} 등록에 실패했습니다. 서버 로그를 확인하세요.`, links: created };
+        result = { ok: false, code: "partial", message: msg("write.split.failedSeeLog", { what: id || item.title }), links: created };
       }
       results.push({ item, result });
     }

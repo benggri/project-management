@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
@@ -15,7 +16,7 @@ import { contentT, permissionContext, validateTitleBody, type RepoState } from "
 import { commitOrPropose, directTarget, viaSuffix, withNumberRetry } from "./direct";
 import { INVALID_REQUEST_MESSAGE, STORY_NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, type WriteResult } from "./result";
 
-const NO_STORY = "Story를 선택하세요";
+const NO_STORY = msg("write.bug.noStory");
 
 export interface BugFormData {
   test: { path: string; id: string } | null;
@@ -120,7 +121,7 @@ export async function createBug(
       paths: [path],
       result: {
         ok: true,
-        message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
+        message: msg("write.createdVia", { id, via: viaSuffix(result) }),
         links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
       },
     };

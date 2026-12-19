@@ -6,7 +6,7 @@ import { changeDocStatus, editWorkDocument, updateAssignment } from "@/lib/write
 import { changeLifecycle, type LifecycleMethod } from "@/lib/write/lifecycle";
 import { commentOnConversation } from "@/lib/write/conversation";
 import { loadRepoState, type RepoState } from "@/lib/write/context";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { redirect } from "next/navigation";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { recordTestRun } from "@/lib/write/tests";
@@ -22,7 +22,7 @@ const text = (form: FormData, key: string) => {
 export async function commentConversationAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"), await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return commentOnConversation(vcs, state, { path: text(form, "path"), body: text(form, "body") });
   });
   if (wroteSomething(result)) revalidateRepoLayout();
@@ -34,7 +34,7 @@ const orNull = (v: string) => (v === "" ? null : v);
 async function run(form: FormData, write: (vcs: VcsClient, state: RepoState) => Promise<WriteResult>): Promise<WriteResult> {
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, text(form, "owner"), text(form, "repo"), await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return write(vcs, state);
   });
   if (wroteSomething(result)) revalidateRepoLayout();

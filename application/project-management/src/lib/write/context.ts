@@ -1,5 +1,5 @@
 import { createTranslator } from "@/i18n/translate";
-import type { Locale, Msg } from "@/i18n/types";
+import { msg, type Locale, type Msg } from "@/i18n/types";
 import { cache } from "react";
 import { authMode } from "@/lib/env";
 import { parseMembers, rolesOf, type Role } from "@/lib/pm/members";
@@ -99,10 +99,10 @@ export function permissionContext(state: RepoState, reviewAuthor?: string, docAu
 const APP_LABELS = ["pm:request", "pm:requirement"];
 
 // 앱이 결정·수정할 수 있는 변경 요청인지: 같은 저장소의 pm 요청 PR이며 기본 브랜치로 향해야 한다.
-export function targetProblem(cr: ChangeRequest, defaultBranch: string): string | null {
-  if (cr.fromFork) return "포크에서 온 변경 요청은 앱에서 처리할 수 없습니다";
-  if (cr.baseBranch !== defaultBranch) return "기본 브랜치로 향하지 않는 변경 요청입니다";
-  if (!cr.labels.some((l) => APP_LABELS.includes(l))) return "앱이 만든 요구사항 변경 요청이 아닙니다";
+export function targetProblem(cr: ChangeRequest, defaultBranch: string): Msg | null {
+  if (cr.fromFork) return msg("write.targetFork");
+  if (cr.baseBranch !== defaultBranch) return msg("write.targetBase");
+  if (!cr.labels.some((l) => APP_LABELS.includes(l))) return msg("write.targetNotApp");
   return null;
 }
 
@@ -118,10 +118,10 @@ export const contentT = (state: RepoState) => createTranslator(state.locale);
 
 export const MAX_BODY_BYTES = 100 * 1024;
 
-export function validateTitleBody(title: string, body: string): Msg | string | null {
+export function validateTitleBody(title: string, body: string): Msg | null {
   const t = title.trim();
   if (t.length < 1 || t.length > MAX_TITLE) return TITLE_PROBLEM;
-  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return "본문은 100KB 이하여야 합니다";
+  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return msg("write.bodyTooLarge");
   return null;
 }
 
@@ -143,7 +143,7 @@ export function branchName(id: string): string {
 export const repoUrl = (ref: RepoRef) => `https://github.com/${ref.owner}/${ref.name}`;
 
 export function branchLink(ref: RepoRef, branch: string): ResultLink {
-  return { label: "브랜치", url: `${repoUrl(ref)}/tree/${branch}` };
+  return { label: msg("write.branch"), url: `${repoUrl(ref)}/tree/${branch}` };
 }
 
 const openDocsCache = new WeakMap<RepoState, { changeRequest: ChangeRequest; docs: ParsedDoc[] }[]>();

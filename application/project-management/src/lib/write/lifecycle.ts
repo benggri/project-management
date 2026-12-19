@@ -1,3 +1,4 @@
+import { msg, type MessageKey, type Msg } from "@/i18n/types";
 import { docHref, type DocRef } from "@/lib/pm/detail";
 import { buildGraph, LINK_FIELDS, resolvedLinks } from "@/lib/pm/graph";
 import { bundleLink, nextDocId } from "@/lib/pm/ids";
@@ -64,12 +65,12 @@ export interface LifecycleFormData {
   retired: boolean;
   supersededBy: DocRef | null;
   decision: Decision;
-  lock: string | null;
+  lock: Msg | null;
   candidates: { path: string; id: string; title: string }[];
   referencing: DocRef[];
 }
 
-const NOT_FOUND = "문서를 찾을 수 없습니다";
+const NOT_FOUND = msg("write.docNotFound");
 
 const idOf = (d: ParsedDoc) => d.id ?? d.path;
 const refOf = (d: ParsedDoc): DocRef => ({ path: d.path, id: d.id, title: d.title ?? d.id ?? d.path, type: d.type });
@@ -192,7 +193,7 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
         message,
         files: [oldFile(retireContent(base.content, bundleLink(to.path)))],
       });
-      return r.ok ? { ...r, message: `${old}을(를) ${idOf(to)}(으)로 대체했습니다${viaSuffix(r)}` } : unify(r);
+      return r.ok ? { ...r, message: msg("write.lifecycle.superseded", { old, to: idOf(to), via: viaSuffix(r) }) } : unify(r);
     }
     const title = t.t(input.method === "retire" ? "content.retireCommit" : "content.restoreCommit", { old });
     const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
@@ -202,8 +203,8 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
       message: reason ? `${title}\n\n${reason}` : title,
       files: [oldFile(content)],
     });
-    const done = input.method === "retire" ? "폐기했습니다" : "되살렸습니다";
-    return r.ok ? { ...r, message: `${old}을(를) ${done}${viaSuffix(r)}` } : unify(r);
+    const done = input.method === "retire" ? "write.lifecycle.retired" : "write.lifecycle.restored";
+    return r.ok ? { ...r, message: msg(done, { old, via: viaSuffix(r) }) } : unify(r);
   } catch (e) {
     return toWriteError(e);
   }
@@ -245,7 +246,7 @@ async function replaceWithNew(
       paths: [path],
       result: {
         ok: true as const,
-        message: `${old}을(를) ${id}(으)로 대체했습니다${viaSuffix(r)}`,
+        message: msg("write.lifecycle.superseded", { old, to: id, via: viaSuffix(r) }),
         links: [
           { label: id, url: docHref(state.ref.owner, state.ref.name, path) },
           { label: old, url: docHref(state.ref.owner, state.ref.name, input.path) },
@@ -256,7 +257,12 @@ async function replaceWithNew(
   });
 }
 
-const VERB: Record<LifecycleMethod, string> = { new: "대체", existing: "대체", retire: "폐기", restore: "되살리기" };
+const VERB: Record<LifecycleMethod, MessageKey> = {
+  new: "write.lifecycle.verb.replace",
+  existing: "write.lifecycle.verb.replace",
+  retire: "write.lifecycle.verb.retire",
+  restore: "write.lifecycle.verb.restore",
+};
 
 async function reviewedChange(
   vcs: VcsClient,
@@ -283,7 +289,7 @@ async function reviewedChange(
       const p = plan(newId);
       const paths = p.files.filter((f) => f.baseBlobSha === null).map((f) => f.path);
       const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-      if (!head) return { result: invalid("기본 브랜치를 찾을 수 없습니다"), paths };
+      if (!head) return { result: invalid(msg("write.noDefaultBranch")), paths };
       const branch = branchName(newId ?? old);
       let created = false;
       try {
@@ -298,7 +304,7 @@ async function reviewedChange(
           body: p.body,
           labels: [label],
         });
-        const message = `${old} ${VERB[input.method]} 요청을 만들었습니다`;
+        const message = msg("write.lifecycle.requested", { old, verb: msg(VERB[input.method]) });
         const result: WriteResult = {
           ok: true,
           message,
@@ -312,7 +318,7 @@ async function reviewedChange(
           const result: WriteResult = {
             ok: false,
             code: "partial",
-            message: PARTIAL_MESSAGE(`${VERB[input.method]} 요청`),
+            message: PARTIAL_MESSAGE(msg("write.lifecycle.requestOf", { verb: msg(VERB[input.method]) })),
             links: [{ label: "PR", url: e.changeRequest.url }],
           };
           return { result, paths };

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { loadRepoState } from "@/lib/write/context";
-import { invalid, type WriteResult } from "@/lib/write/result";
+import { invalid, type WriteResult, REPO_NOT_FOUND_MESSAGE } from "@/lib/write/result";
 import { revalidateRepoLayout, wroteSomething } from "@/lib/write/revalidate";
 import { initSkeleton } from "@/lib/write/skeleton";
 import { withVcs } from "@/lib/with-vcs";
@@ -17,7 +17,7 @@ export async function initSkeletonAction(_prev: WriteResult | null, form: FormDa
   const repo = text("repo");
   const result = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
-    if (!state) return invalid("저장소를 찾을 수 없습니다");
+    if (!state) return invalid(REPO_NOT_FOUND_MESSAGE);
     return initSkeleton(vcs, state);
   });
   if (wroteSomething(result)) revalidateRepoLayout();

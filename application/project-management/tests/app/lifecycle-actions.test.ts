@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WriteResult } from "@/lib/write/result";
 
@@ -30,7 +31,7 @@ beforeEach(() => {
 
 describe("changeLifecycleAction", () => {
   it("passes form fields to changeLifecycle and omits absent ones", async () => {
-    change.mockResolvedValue({ ok: true, message: "m", links: [] });
+    change.mockResolvedValue({ ok: true, message: msg("pm.passthrough", { text: "m" }), links: [] });
     const r = await changeLifecycleAction(null, form(fields));
     expect(r).toMatchObject({ ok: true });
     expect(change).toHaveBeenCalledWith(vcs, { repo: "state" }, {
@@ -46,12 +47,12 @@ describe("changeLifecycleAction", () => {
   });
 
   it("redirects when the result has redirectTo", async () => {
-    change.mockResolvedValue({ ok: true, message: "m", links: [], redirectTo: "/repos/o/r/reviews/3" });
+    change.mockResolvedValue({ ok: true, message: msg("pm.passthrough", { text: "m" }), links: [], redirectTo: "/repos/o/r/reviews/3" });
     await expect(changeLifecycleAction(null, form(fields))).rejects.toThrow("NEXT_REDIRECT:/repos/o/r/reviews/3");
   });
 
   it("does not redirect on failure", async () => {
-    change.mockResolvedValue({ ok: false, code: "invalid", message: "m", links: [] });
+    change.mockResolvedValue({ ok: false, code: "invalid", message: msg("pm.passthrough", { text: "m" }), links: [] });
     const r = await changeLifecycleAction(null, form(fields));
     expect(r.ok).toBe(false);
     expect(redirect).not.toHaveBeenCalled();

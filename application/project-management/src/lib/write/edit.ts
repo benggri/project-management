@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { LIFECYCLE_MESSAGES, isRetired, lifecycleChanges } from "@/lib/pm/lifecycle";
 import { can } from "@/lib/pm/permissions";
 import { parseDocument } from "@/lib/pm/okf";
@@ -46,10 +47,10 @@ export async function editDocument(
   const { ref, repo, viewer } = state;
   const kind = kindOfPath(input.path);
   const doc = state.docs.find((d) => d.path === input.path);
-  if (!kind || !doc) return invalid("문서를 찾을 수 없습니다");
+  if (!kind || !doc) return invalid(msg("write.docNotFound"));
   // 작성자 예외는 "검토 중인 자기 REQ"에만: 열린 변경 요청이 새로 추가한 문서일 때.
   // 변경 요청 없이 수정하면 기본 브랜치의 문서를 고친다. PR에만 있는 문서는 토큰을 받기 전에 거절한다.
-  if (!input.changeRequestId && doc.review?.isNew) return invalid("문서를 찾을 수 없습니다");
+  if (!input.changeRequestId && doc.review?.isNew) return invalid(msg("write.docNotFound"));
   // 대체·폐기·되살리기 변경 요청이 열려 있는 옛 문서를 일반 수정으로 바꾸면 병합 때 재검증이 사라진다.
   const lifecycle = [...lifecycleChanges(state.docs.filter((d) => !d.review?.isNew), openChangeRequestDocs(state))];
   const locker = lifecycle.find(([, change]) => change.oldPath === input.path);
@@ -73,10 +74,10 @@ export async function editDocument(
     } catch (e) {
       return toWriteError(e);
     }
-    if (!cr || cr.state !== "open") return invalid("열려 있는 변경 요청이 아닙니다");
+    if (!cr || cr.state !== "open") return invalid(msg("write.notOpenCr"));
     const crProblem = targetProblem(cr, repo.defaultBranch);
     if (crProblem) return invalid(crProblem);
-    if (!cr.changedPaths.includes(input.path)) return invalid("이 변경 요청에 포함된 문서가 아닙니다");
+    if (!cr.changedPaths.includes(input.path)) return invalid(msg("write.docNotInCr"));
   }
 
   const delegated = d.via === "service";
@@ -104,7 +105,7 @@ export async function editDocument(
       branch = repo.defaultBranch;
     }
     const file = await vcs.readFile(ref, branch, input.path);
-    if (!file) return invalid("문서를 찾을 수 없습니다");
+    if (!file) return invalid(msg("write.docNotFound"));
     const current = parseDocument({ path: input.path, content: file.content });
     if (current && isRetired(current)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
     // 새 브랜치를 만들기 전에 기준이 낡았는지 확인해 고아 브랜치를 남기지 않는다.
@@ -119,11 +120,11 @@ export async function editDocument(
 
     if (existingId) {
       await vcs.commitFiles(ref, branch, { message: trailer(t.t("content.docEditCommit", { id })), files });
-      return { ok: true, message: `${id} 문서를 저장했습니다`, links, redirectTo: reviewPath(ref, existingId) };
+      return { ok: true, message: msg("write.edit.saved", { id }), links, redirectTo: reviewPath(ref, existingId) };
     }
 
     const head = await vcs.getBranchHead(ref, repo.defaultBranch);
-    if (!head) return invalid("기본 브랜치를 찾을 수 없습니다");
+    if (!head) return invalid(msg("write.noDefaultBranch"));
     const label = kind === "REQ" ? "pm:request" : "pm:requirement";
     await vcs.ensureLabels(ref, [label]);
     branch = branchName(id);
@@ -141,14 +142,14 @@ export async function editDocument(
         .join("\n\n"),
       labels: [label],
     });
-    return { ok: true, message: `${id} 수정 요청을 만들었습니다`, links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
+    return { ok: true, message: msg("write.edit.requested", { id }), links: [{ label: "PR", url: pr.url }], redirectTo: reviewPath(ref, pr.id) };
   } catch (e) {
     if (e instanceof VcsChangeRequestPartialError) {
       console.error("editDocument partial failure", e);
       return {
         ok: false,
         code: "partial",
-        message: PARTIAL_MESSAGE("수정 요청"),
+        message: PARTIAL_MESSAGE(msg("write.what.editRequest")),
         links: [{ label: "PR", url: e.changeRequest.url }],
       };
     }

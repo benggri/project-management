@@ -1,3 +1,4 @@
+import { tr } from "../../helpers/i18n";
 import { describe, expect, it } from "vitest";
 import type { MemberEdit } from "@/lib/pm/members-write";
 import { VcsAuthError, VcsForbiddenError, VcsProtectedError } from "@/lib/vcs";
@@ -49,7 +50,7 @@ describe("editMembers", () => {
       baseBlobSha: await blob(f, pr.headBranch),
       edits: [{ op: "update", login: "bob", roles: ["manager"], layers: [] }],
     });
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: true,
       message: `열린 PR #${pr.id}에 커밋했습니다`,
     });
@@ -83,7 +84,7 @@ describe("editMembers", () => {
       baseBlobSha: await blob(f),
       edits: [{ op: "remove", login: "kim" }],
     });
-    expect(r).toMatchObject({
+    expect(tr(r)).toMatchObject({
       ok: false,
       code: "invalid",
       message: "owner가 한 명 이상 있어야 합니다",
@@ -132,7 +133,7 @@ describe("editMembers", () => {
         edits: [{ op: "add", login: "bob", roles: ["qa"], layers: [] }],
       },
     );
-    expect(r).toMatchObject({ ok: false, code: "invalid", message: MEMBERS_EDIT_REFUSED("flow 형식 x-pm-members는 편집할 수 없습니다") });
+    expect(tr(r)).toMatchObject({ ok: false, code: "invalid", message: tr(MEMBERS_EDIT_REFUSED("flow 형식 x-pm-members는 편집할 수 없습니다")) });
   });
 
   describe("server-side validation", () => {

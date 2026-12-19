@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/types";
 import { isRequirement } from "@/lib/pm/breakdown";
 import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
@@ -14,8 +15,8 @@ import { commitOrPropose, lockReason, readForWrite, viaSuffix, withNumberRetry }
 import { CHANGED_FIRST_MESSAGE } from "./doc-edit";
 import { INVALID_REQUEST_MESSAGE, NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
-const NO_REQUIREMENT = "연결 요구사항을 1개 이상 고르세요";
-const NOT_READY = "준비(ready) 상태로 바꾼 뒤 기록하세요";
+const NO_REQUIREMENT = msg("write.test.noRequirement");
+const NOT_READY = msg("write.test.notReady");
 
 export interface TestFormData {
   start: { path: string; id: string; title: string } | null;
@@ -81,7 +82,7 @@ export async function createTest(
       paths: [path],
       result: {
         ok: true,
-        message: `${id}을(를) 만들었습니다${viaSuffix(result)}`,
+        message: msg("write.createdVia", { id, via: viaSuffix(result) }),
         links: [{ label: id, url: docHref(state.ref.owner, state.ref.name, path) }, ...result.links],
       },
     };
@@ -94,15 +95,15 @@ export async function recordTestRun(
   input: { path: string; passed: boolean | null; memo: string; now?: Date },
 ): Promise<WriteResult> {
   const doc = state.docs.find((d) => d.path === input.path);
-  if (!doc || doc.type !== "test") return invalid("문서를 찾을 수 없습니다");
+  if (!doc || doc.type !== "test") return invalid(msg("write.docNotFound"));
   const d = can("test.write", permissionContext(state));
   if (!d.allowed) return forbidden(d.reason);
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);
-  if (input.passed === null) return invalid("결과를 고르세요");
+  if (input.passed === null) return invalid(msg("write.test.pickResult"));
 
   const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid("문서를 찾을 수 없습니다");
+  if (!base) return invalid(msg("write.docNotFound"));
   if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
   const parsed = parseDocument({ path: input.path, content: base.content });
   if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
@@ -116,7 +117,7 @@ export async function recordTestRun(
   const id = doc.id ?? doc.type;
   const result = input.passed ? RUN_HISTORY[state.locale].pass : RUN_HISTORY[state.locale].fail;
   const message = contentT(state).t("content.testRunCommit", { id, result });
-  const label = RUN_HISTORY.ko[input.passed ? "pass" : "fail"];
+  const label = msg(input.passed ? "write.test.pass" : "write.test.fail");
   try {
     const r = await commitOrPropose(vcs, state, {
       message,
@@ -132,8 +133,8 @@ export async function recordTestRun(
     if (!r.ok) {
       return r.code === "conflict" ? { ok: false, code: "conflict", message: CHANGED_FIRST_MESSAGE, links: [] } : r;
     }
-    const links = input.passed ? [] : [{ label: "BUG 만들기", url: bugFromTestHref(state.ref.owner, state.ref.name, input.path) }];
-    return { ok: true, message: `실행 결과를 기록했습니다(${label})${viaSuffix(r)}`, links: [...links, ...r.links] };
+    const links = input.passed ? [] : [{ label: msg("write.test.createBug"), url: bugFromTestHref(state.ref.owner, state.ref.name, input.path) }];
+    return { ok: true, message: msg("write.test.recorded", { result: label, via: viaSuffix(r) }), links: [...links, ...r.links] };
   } catch (e) {
     return toWriteError(e);
   }
