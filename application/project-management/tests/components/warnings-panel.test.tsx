@@ -10,8 +10,8 @@ describe("WarningsPanel", () => {
     const html = renderToStaticMarkup(
       await WarningsPanel({
         warnings: [
-          { path: "docs/a.md", message: msg("pm.board.sameStatus") },
-          { path: "docs/deleted.md", message: msg("pm.board.sameStatus") },
+          { path: "docs/a.md", message: msg("pm.board.noStatusColumn") },
+          { path: "docs/deleted.md", message: msg("pm.board.noMovableColumn") },
         ],
         truncated: false,
         repoPath: "o/r",
@@ -22,5 +22,7 @@ describe("WarningsPanel", () => {
     expect(html).toContain("docs/deleted.md");
     expect(html).not.toContain("/docs/deleted.md");
     expect(html).toContain("경고 2건");
+    expect(html).toContain("상태 없음 열로는 옮길 수 없습니다");
+    expect(html).toContain("이동할 수 있는 열이 없습니다");
   });
 });

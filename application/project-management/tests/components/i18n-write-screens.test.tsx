@@ -22,7 +22,10 @@ import { ReviewList } from "@/components/write/review-list";
 import { ReviewThread } from "@/components/write/review-thread";
 import { SplitForm } from "@/components/write/split-form";
 import { TestForm } from "@/components/write/test-form";
+import { LifecycleForm } from "@/components/write/lifecycle-form";
+import { msg } from "@/i18n/types";
 import type { BoardData } from "@/lib/write/board";
+import type { LifecycleFormData } from "@/lib/write/lifecycle";
 
 const HANGUL = /[\uac00-\ud7a3]/;
 const ALLOW = { allowed: true, via: "user" } as const;
@@ -33,9 +36,39 @@ const en = (node: React.ReactNode) => render("en", node);
 describe("forms render in english", () => {
   it("request registration and replacement-style fields", () => {
     const html = en(<RequestForm owner="o" repo="r" canProxy action={action} />);
-    expect(html).toContain("Title");
     expect(html).not.toMatch(HANGUL);
-    expect(render("ko", <RequestForm owner="o" repo="r" canProxy action={action} />)).toContain("제목");
+    for (const text of ["Title", "Body", "Write on behalf of someone", "Submit request"]) expect(html).toContain(text);
+    expect(html).toMatch(/<button[^>]*>Submit request<\/button>/);
+    const ko = render("ko", <RequestForm owner="o" repo="r" canProxy action={action} />);
+    for (const text of ["제목", "본문", "대리 작성", "요청 등록"]) expect(ko).toContain(text);
+  });
+
+  it("lifecycle form: replace, request replacement, retire and restore", () => {
+    const data: LifecycleFormData = {
+      path: "docs/TASK-001-a.md",
+      id: "TASK-001",
+      type: "task",
+      title: "T",
+      body: "B",
+      baseBlobSha: "sha",
+      reviewed: false,
+      retired: false,
+      supersededBy: null,
+      decision: ALLOW,
+      lock: null,
+      candidates: [{ path: "docs/TASK-002-b.md", id: "TASK-002", title: "Other" }],
+      referencing: [{ path: "docs/x.md", id: "X-1", title: "x", type: "fr" }],
+    };
+    const direct = en(<LifecycleForm owner="o" repo="r" data={data} action={action} />);
+    for (const text of ["Method", "Replace with a new document", "Replace with an existing document", "Retire", "Title", "Body", "Cancel", "Referencing documents", "1 document refers to this one."]) expect(direct).toContain(text);
+    expect(direct).toMatch(/<button[^>]*>Replace<\/button>/);
+    const reviewed = en(<LifecycleForm owner="o" repo="r" data={{ ...data, reviewed: true }} action={action} />);
+    expect(reviewed).toMatch(/<button[^>]*>Request replacement<\/button>/);
+    expect(reviewed).toContain("Takes effect when an owner approves");
+    const restore = en(<LifecycleForm owner="o" repo="r" data={{ ...data, retired: true, reviewed: true, supersededBy: null }} action={action} />);
+    expect(restore).toContain("This document is retired");
+    expect(restore).toMatch(/<button[^>]*>Request restore<\/button>/);
+    for (const html of [direct, reviewed, restore]) expect(html).not.toMatch(HANGUL);
   });
 
   it("bug, test, release forms use the entity names", () => {
@@ -67,12 +100,17 @@ describe("forms render in english", () => {
 });
 
 describe("board renders in english", () => {
-  const card = { path: "p", id: "TASK-1", title: "A", type: "task", status: "todo", rawStatus: "todo", assignee: "me", layer: "frontend", storyPath: null, storyLabel: null, review: { id: "7", url: "https://x" }, lock: null } as const;
+  const card = { path: "p", id: "TASK-1", title: "A", type: "task", status: "todo", rawStatus: "todo", assignee: "me", layer: "frontend", storyPath: null, storyLabel: null, review: { id: "7", url: "https://x" }, lock: null } satisfies BoardData["cards"][number];
   const data: BoardData = { cards: [card], viewer: "me", roles: ["developer"], canEdit: ALLOW, canAssign: ALLOW, candidates: { task: {}, bug: {}, ops: [] }, stories: [] };
 
   it("title, filters, card and pending line", () => {
-    const html = en(<WorkBoard owner="o" repo="r" data={data} action={vi.fn()} limit={{ max: 10, message: { key: "pm.board.none" } as never }} />);
+    const html = en(<WorkBoard owner="o" repo="r" data={data} action={vi.fn()} limit={{ max: 10, message: msg("pm.board.none") }} />);
     expect(html).toContain("Work board");
+    for (const text of ["Type", "Layer", "Assignee", "No assignee", "To do", "In progress", "Testing", "Done"]) expect(html).toContain(text);
+    expect(html).toContain("TASK-1 A, To do, assignee me");
+    expect(html).toContain("FE · @me");
+    expect(html).toContain("TASK-1 menu");
+    expect(html).toContain("TASK-1 details");
     expect(html).toContain("Ops task");
     expect(html).toContain("0 pending changes");
     expect(html).toContain("assignee me");

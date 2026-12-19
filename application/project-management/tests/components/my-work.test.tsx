@@ -9,7 +9,7 @@ import type { MyWorkList } from "@/lib/pm/my-work";
 
 const list: MyWorkList = {
   role: "developer",
-  title: msg("pm.board.sameStatus"),
+  title: msg("pm.board.unassigned"),
   items: [{ path: "docs/TASK-001-a.md", id: "TASK-001", title: "a", status: "todo", href: "doc" }],
   more: 3,
   moreHref: "board-me",
@@ -19,6 +19,7 @@ const list: MyWorkList = {
 describe("MyWork", () => {
   it("shows the more link as '{n}건 더 보기' pointing at the board", () => {
     const html = renderToStaticMarkup(<MyWork lists={[list]} repoPath="acme/work" />);
+    expect(html).toContain("담당자 없음");
     expect(html).toContain(">3건 더 보기<");
     expect(html).toContain('href="/repos/acme/work/board?assignee=me"');
   });
@@ -28,7 +29,7 @@ describe("MyWork", () => {
     const item = (id: string) => ({ path: `docs/${id}.md`, id, title: id, status: "testing", href: "doc" as const });
     const qa: MyWorkList = {
       role: "qa",
-      title: msg("pm.board.sameStatus"),
+      title: msg("pm.board.currentAssignee"),
       items: [item("TASK-001")],
       more: 2,
       moreHref: "expand",
@@ -38,6 +39,7 @@ describe("MyWork", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(<MyWork lists={[qa]} repoPath="acme/work" />));
+    expect(host.textContent).toContain("현재 담당자입니다");
     expect(host.querySelector("a[href*='board']")).toBeNull();
     expect(host.textContent).not.toContain("BUG-001");
     const button = [...host.querySelectorAll("button")].find((b) => b.textContent === "2건 더 보기")!;
