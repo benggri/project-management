@@ -7,22 +7,22 @@ import { loadRepoState } from "@/lib/write/context";
 import { loadReleaseForm } from "@/lib/write/releases";
 import { withVcs } from "@/lib/with-vcs";
 import { createReleaseAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function NewReleaseContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
-  const { owner, repo } = await params;
+  const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadReleaseForm(vcs, state) : null;
   });
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">새 RELEASE</h1>
+      <h1 className="mb-4 text-title font-semibold">{t("forms.release.heading")}</h1>
       {data?.decision.allowed ? (
         <ReleaseForm owner={owner} repo={repo} data={data} action={createReleaseAction} />
       ) : (
         <DisabledReason decision={data?.decision ?? { allowed: false, reason: msg("pm.permission.noWrite") }}>
-          <Button type="button">만들기</Button>
+          <Button type="button">{t("forms.create")}</Button>
         </DisabledReason>
       )}
     </>

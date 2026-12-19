@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { Button, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
@@ -15,7 +16,7 @@ export function DocEditForm({
   changeRequestId,
   initialTitle,
   initialBody,
-  openLabel = "수정",
+  openLabel,
   action,
 }: {
   owner: string;
@@ -28,6 +29,7 @@ export function DocEditForm({
   openLabel?: string;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const router = useRouter();
   const [result, formAction, pending] = useActionState(action, null);
   const [open, setOpen] = useState(false);
@@ -37,7 +39,7 @@ export function DocEditForm({
   if (!open) {
     return (
       <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setOpen(true)}>
-        {openLabel}
+        {openLabel ?? t("detail.edit.open")}
       </Button>
     );
   }
@@ -50,18 +52,18 @@ export function DocEditForm({
       {changeRequestId ? <input type="hidden" name="changeRequestId" value={changeRequestId} /> : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="edit-title" className="text-sm font-medium">
-          제목
+          {t("forms.title")}
         </label>
         <Input id="edit-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={initialBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={initialBody} label={t("forms.body")} />
       <WriteResultView result={result} onReload={() => router.refresh()} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          저장
+          {t("forms.save")}
         </Button>
         <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-          취소
+          {t("forms.cancel")}
         </Button>
       </div>
     </form>

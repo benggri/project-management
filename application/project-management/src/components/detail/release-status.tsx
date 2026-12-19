@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useT } from "@/i18n/client";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
@@ -8,8 +9,8 @@ import type { DocEditData } from "@/lib/write/doc-edit";
 import type { WriteResult } from "@/lib/write/result";
 
 const BUTTONS = [
-  { to: "released", from: "planned", label: "released로 바꾸기" },
-  { to: "planned", from: "released", label: "planned로 되돌리기" },
+  { to: "released", from: "planned", label: "detail.edit.toReleased" },
+  { to: "planned", from: "released", label: "detail.edit.toPlanned" },
 ] as const;
 
 export function ReleaseStatus({
@@ -25,6 +26,7 @@ export function ReleaseStatus({
   locked: boolean;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const status = data.status!;
   const [result, formAction, pending] = useActionState(action, null);
   // 현재 상태에서 갈 수 있는 쪽만 보인다. 상태 값이 없거나 알 수 없으면 둘 다 보인다.
@@ -35,7 +37,7 @@ export function ReleaseStatus({
         const decision = locked && data.lock ? { allowed: false as const, reason: data.lock } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const, via: "user" });
         const button = (
           <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
-            {b.label}
+            {t(b.label)}
           </Button>
         );
         return (

@@ -1,6 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
+import type { Translator } from "@/i18n/translate";
 import { msg } from "@/i18n/types";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
@@ -68,23 +70,27 @@ const initialRows = (data: MembersEditorData): GridRow[] =>
 
 const toggle = <T,>(list: T[], v: T, on: boolean) => (on ? [...list.filter((x) => x !== v), v] : list.filter((x) => x !== v));
 
-function rowBadge(r: GridRow): string | null {
-  if (r.deleted) return "삭제 예정";
-  if (r.origin === null) return "추가";
-  return toEdits([r]).length ? "변경" : null;
+function rowBadge(r: GridRow, t: Translator["t"]): string | null {
+  if (r.deleted) return t("forms.members.badgeDeleted");
+  if (r.origin === null) return t("forms.members.badgeAdded");
+  return toEdits([r]).length ? t("forms.members.badgeChanged") : null;
 }
 
-function makeColumns(layerChoices: string[], update: (login: string, fn: (r: GridRow) => GridRow | null) => void) {
+function makeColumns(
+  layerChoices: string[],
+  t: Translator["t"],
+  update: (login: string, fn: (r: GridRow) => GridRow | null) => void,
+) {
   const cols: DataGridColumnDef<GridRow>[] = [
     {
       id: "login",
       size: 220,
-      meta: { label: "멤버" },
-      header: "멤버",
+      meta: { label: t("forms.members.member") },
+      header: t("forms.members.member"),
       enableSorting: false,
       accessorFn: (r) => r.login,
       cell: ({ row: { original: r } }) => {
-        const badge = rowBadge(r);
+        const badge = rowBadge(r, t);
         return (
           <span className="flex flex-col gap-0.5">
             <span className="flex items-center gap-1.5">
@@ -92,7 +98,7 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
               {badge ? <Badge variant="secondary">{badge}</Badge> : null}
             </span>
             {r.unknownRoles.length ? (
-              <span className="text-xs text-muted-foreground">알 수 없는 역할: {r.unknownRoles.join(", ")}</span>
+              <span className="text-xs text-muted-foreground">{t("forms.members.unknownRoles", { roles: r.unknownRoles.join(", ") })}</span>
             ) : null}
           </span>
         );
@@ -101,8 +107,8 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
     {
       id: "state",
       size: 130,
-      meta: { label: "상태" },
-      header: "상태",
+      meta: { label: t("forms.members.state") },
+      header: t("forms.members.state"),
       enableSorting: false,
       accessorFn: (r) => r.state ?? "",
       cell: ({ row: { original: r } }) => {
@@ -123,7 +129,7 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
       accessorFn: (r: GridRow) => r.roles.includes(role),
       cell: ({ row: { original: r } }: { row: { original: GridRow } }) => (
         <Checkbox
-          aria-label={`${r.login}의 ${role} 역할`}
+          aria-label={t("forms.members.roleAria", { login: r.login, role })}
           checked={r.roles.includes(role)}
           disabled={r.deleted}
           onCheckedChange={(v) =>
@@ -135,13 +141,13 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
     ...layerChoices.map<DataGridColumnDef<GridRow>>((layer) => ({
       id: `layer-${layer}`,
       size: 100,
-      meta: { label: `레이어: ${layer}` },
-      header: `레이어: ${layer}`,
+      meta: { label: t("forms.members.layerColumn", { layer }) },
+      header: t("forms.members.layerColumn", { layer }),
       enableSorting: false,
       accessorFn: (r: GridRow) => r.layers.includes(layer),
       cell: ({ row: { original: r } }: { row: { original: GridRow } }) => (
         <Checkbox
-          aria-label={`${r.login}의 ${layer} 레이어`}
+          aria-label={t("forms.members.layerAria", { login: r.login, layer })}
           checked={r.layers.includes(layer)}
           disabled={r.deleted || !r.roles.includes("developer")}
           onCheckedChange={(v) => update(r.login, (x) => ({ ...x, layers: toggle(x.layers, layer, v === true) }))}
@@ -151,8 +157,8 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
     {
       id: "actions",
       size: 100,
-      meta: { label: "작업" },
-      header: "작업",
+      meta: { label: t("forms.members.actions") },
+      header: t("forms.members.actions"),
       enableSorting: false,
       accessorFn: () => "",
       cell: ({ row: { original: r } }) =>
@@ -161,20 +167,20 @@ function makeColumns(layerChoices: string[], update: (login: string, fn: (r: Gri
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`${r.login} 되돌리기`}
+            aria-label={t("forms.members.undoAria", { login: r.login })}
             onClick={() => update(r.login, (x) => ({ ...x, deleted: false }))}
           >
-            되돌리기
+            {t("forms.members.undo")}
           </Button>
         ) : (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`${r.login} 삭제`}
+            aria-label={t("forms.members.removeAria", { login: r.login })}
             onClick={() => update(r.login, (x) => (x.origin === null ? null : { ...x, deleted: true }))}
           >
-            삭제
+            {t("forms.remove")}
           </Button>
         ),
     },
@@ -193,6 +199,7 @@ export function MembersEditor({
   data: MembersEditorData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const router = useRouter();
   const [result, formAction, pending] = useActionState(action, null);
   const [rows, setRows] = useState<GridRow[]>(() => initialRows(data));
@@ -207,7 +214,7 @@ export function MembersEditor({
 
   const columns = useMemo(
     () =>
-      makeColumns(data.layerChoices, (login, fn) =>
+      makeColumns(data.layerChoices, t, (login, fn) =>
         setRows((prev) =>
           prev.flatMap((r) => {
             if (r.login !== login) return [r];
@@ -216,7 +223,7 @@ export function MembersEditor({
           }),
         ),
       ),
-    [data.layerChoices],
+    [data.layerChoices, t],
   );
 
   const edits = toEdits(rows);
@@ -241,7 +248,7 @@ export function MembersEditor({
       <input type="hidden" name="edits" value={JSON.stringify(edits)} />
       <DataGrid
         gridId="members-edit"
-        label="역할 편집"
+        label={t("forms.members.heading")}
         data={rows}
         columns={columns}
         getRowId={(r) => lower(r.login)}
@@ -250,11 +257,11 @@ export function MembersEditor({
       />
       <div className="flex flex-wrap items-center gap-2">
         <label id="members-add-label" className="text-sm font-medium">
-          명단에 없는 협업자 추가
+          {t("forms.members.addLabel")}
         </label>
         <Select items={items} value={pick} onValueChange={(v) => setPick(String(v ?? ""))} disabled={items.length === 0}>
           <SelectTrigger aria-labelledby="members-add-label" className="min-w-40">
-            <SelectValue placeholder="선택" />
+            <SelectValue placeholder={t("forms.members.pick")} />
           </SelectTrigger>
           <SelectContent>
             {items.map((i) => (
@@ -265,7 +272,7 @@ export function MembersEditor({
           </SelectContent>
         </Select>
         <Button type="button" variant="outline" disabled={!pick} onClick={addRow}>
-          추가
+          {t("forms.add")}
         </Button>
       </div>
       <WriteResultView
@@ -278,11 +285,11 @@ export function MembersEditor({
       <div className="flex flex-wrap items-start gap-2">
         <DisabledReason decision={edits.length ? { allowed: true, via: "user" } : { allowed: false, reason: msg("pm.members.noChange") }}>
           <Button type="submit" disabled={pending} aria-busy={pending}>
-            PR 만들기
+            {t("forms.createPr")}
           </Button>
         </DisabledReason>
         <Link href={base} className={buttonVariants({ variant: "outline" })}>
-          취소
+          {t("forms.cancel")}
         </Link>
       </div>
     </form>

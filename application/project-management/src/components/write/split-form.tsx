@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/types";
 import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export function SplitForm({
   reqId: string;
   action: (prev: SplitActionState | null, form: FormData) => Promise<SplitActionState>;
 }) {
+  const { t } = useT();
   const nextKey = useRef(1);
   const [rows, setRows] = useState<Row[]>([{ key: 0, kind: "FR", title: "", body: "" }]);
   // 성공한 항목은 목록에서 빼서 다시 제출해도 중복 생성되지 않게 한다.
@@ -56,6 +58,7 @@ export function SplitForm({
 
   const update = (key: number, patch: Partial<Row>) => setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const failed = state && "results" in state ? state.results.filter((r) => !r.result.ok) : [];
+  const checkOn = t("forms.split.checkOn", { link: "{link}" }).split("{link}");
   const allDone = state !== null && "results" in state && failed.length === 0;
 
   return (
@@ -67,17 +70,17 @@ export function SplitForm({
         <>
           {rows.map((row, i) => (
             <fieldset key={row.key} className="flex flex-col gap-3 rounded-md border p-3">
-              <legend className="px-1 text-sm font-medium">항목 {i + 1}</legend>
+              <legend className="px-1 text-sm font-medium">{t("forms.split.item", { n: String(i + 1) })}</legend>
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">유형</span>
+                  <span className="text-sm font-medium">{t("forms.split.type")}</span>
                   <Select
                     items={KIND_ITEMS}
                     name="kind"
                     value={row.kind}
                     onValueChange={(v) => update(row.key, { kind: v === "NFR" ? "NFR" : "FR" })}
                   >
-                    <SelectTrigger aria-label={`항목 ${i + 1} 유형`}>
+                    <SelectTrigger aria-label={t("forms.split.itemType", { n: String(i + 1) })}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -91,7 +94,7 @@ export function SplitForm({
                 </div>
                 <div className="flex min-w-48 flex-1 flex-col gap-1.5">
                   <label htmlFor={`split-title-${row.key}`} className="text-sm font-medium">
-                    제목
+                    {t("forms.title")}
                   </label>
                   <Input
                     id={`split-title-${row.key}`}
@@ -108,10 +111,10 @@ export function SplitForm({
                   disabled={rows.length === 1 || pending}
                   onClick={() => setRows((cur) => cur.filter((r) => r.key !== row.key))}
                 >
-                  <Trash2 aria-hidden /> 삭제
+                  <Trash2 aria-hidden /> {t("forms.remove")}
                 </Button>
               </div>
-              <MarkdownEditor name="body" value={row.body} onChange={(body) => update(row.key, { body })} label="본문" />
+              <MarkdownEditor name="body" value={row.body} onChange={(body) => update(row.key, { body })} label={t("forms.body")} />
             </fieldset>
           ))}
           <div className="flex gap-2">
@@ -121,14 +124,14 @@ export function SplitForm({
               disabled={rows.length >= MAX_ITEMS || pending}
               onClick={() => setRows((cur) => [...cur, { key: nextKey.current++, kind: "FR", title: "", body: "" }])}
             >
-              <Plus aria-hidden /> 항목 추가
+              <Plus aria-hidden /> {t("forms.split.addItem")}
             </Button>
           </div>
         </>
       )}
       {state && "error" in state ? <WriteResultView result={state.error} /> : null}
       {done.length > 0 || failed.length > 0 ? (
-        <ul aria-label="분리 결과" className="flex flex-col gap-2">
+        <ul aria-label={t("forms.split.results")} className="flex flex-col gap-2">
           {done.map((r) => (
             <li key={r.result.links[0]?.url ?? r.title}>
               <WriteResultView result={{ ...r.result, message: msg("write.titled", { title: r.title, message: r.result.message }) }} />
@@ -143,15 +146,16 @@ export function SplitForm({
       ) : null}
       {allDone ? (
         <p className="text-sm">
+          {checkOn[0]}
           <Link href={`/repos/${owner}/${repo}/reviews`} className="underline">
-            검토 목록
+            {t("forms.split.reviewList")}
           </Link>
-          에서 확인하세요.
+          {checkOn[1]}
         </p>
       ) : (
         <div>
           <Button type="submit" disabled={pending} aria-busy={pending}>
-            PR 만들기
+            {t("forms.createPr")}
           </Button>
         </div>
       )}

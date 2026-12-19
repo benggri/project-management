@@ -7,7 +7,7 @@ import { loadBugForm } from "@/lib/write/bugs";
 import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { createBugAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function NewBugContent({
   params,
@@ -16,7 +16,7 @@ async function NewBugContent({
   params: Promise<{ owner: string; repo: string }>;
   searchParams: Promise<{ test?: string | string[] }>;
 }) {
-  const [{ owner, repo }, { test }] = await Promise.all([params, searchParams]);
+  const [{ owner, repo }, { test }, { t }] = await Promise.all([params, searchParams, getT()]);
   const testPath = typeof test === "string" ? test : null;
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -24,12 +24,12 @@ async function NewBugContent({
   });
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">새 BUG</h1>
+      <h1 className="mb-4 text-title font-semibold">{t("forms.bug.heading")}</h1>
       {data?.decision.allowed ? (
         <BugForm owner={owner} repo={repo} data={data} action={createBugAction} />
       ) : (
         <DisabledReason decision={data?.decision ?? { allowed: false, reason: msg("pm.permission.noWrite") }}>
-          <Button type="button">만들기</Button>
+          <Button type="button">{t("forms.create")}</Button>
         </DisabledReason>
       )}
     </>

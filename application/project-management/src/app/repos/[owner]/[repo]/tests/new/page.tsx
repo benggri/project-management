@@ -7,7 +7,7 @@ import { loadRepoState } from "@/lib/write/context";
 import { loadTestForm } from "@/lib/write/tests";
 import { withVcs } from "@/lib/with-vcs";
 import { createTestAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function NewTestContent({
   params,
@@ -16,7 +16,7 @@ async function NewTestContent({
   params: Promise<{ owner: string; repo: string }>;
   searchParams: Promise<{ requirement?: string | string[] }>;
 }) {
-  const [{ owner, repo }, { requirement }] = await Promise.all([params, searchParams]);
+  const [{ owner, repo }, { requirement }, { t }] = await Promise.all([params, searchParams, getT()]);
   const start = typeof requirement === "string" ? requirement : null;
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -24,12 +24,12 @@ async function NewTestContent({
   });
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">새 TEST</h1>
+      <h1 className="mb-4 text-title font-semibold">{t("forms.test.heading")}</h1>
       {data?.decision.allowed ? (
         <TestForm owner={owner} repo={repo} data={data} action={createTestAction} />
       ) : (
         <DisabledReason decision={data?.decision ?? { allowed: false, reason: msg("pm.permission.noWrite") }}>
-          <Button type="button">만들기</Button>
+          <Button type="button">{t("forms.create")}</Button>
         </DisabledReason>
       )}
     </>

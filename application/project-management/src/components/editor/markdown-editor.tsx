@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId } from "react";
+import { useT } from "@/i18n/client";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/shared/ui";
 
@@ -19,6 +20,7 @@ export function MarkdownEditor({
   label: string;
   maxLength?: number;
 }) {
+  const { t } = useT();
   const id = useId();
   const dirty = value !== initialValue;
 
@@ -36,8 +38,8 @@ export function MarkdownEditor({
           {label}
         </label>
         <TabsList>
-          <TabsTrigger value="write">작성</TabsTrigger>
-          <TabsTrigger value="preview">미리보기</TabsTrigger>
+          <TabsTrigger value="write">{t("forms.editor.write")}</TabsTrigger>
+          <TabsTrigger value="preview">{t("forms.editor.preview")}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="write" keepMounted>
@@ -52,7 +54,7 @@ export function MarkdownEditor({
       </TabsContent>
       <TabsContent value="preview">
         <div className="min-h-64 rounded-md border p-3">
-          {value.trim() ? <MarkdownView source={value} /> : <p className="text-sm text-muted-foreground">미리볼 내용이 없습니다.</p>}
+          {value.trim() ? <MarkdownView source={value} /> : <p className="text-sm text-muted-foreground">{t("forms.editor.empty")}</p>}
         </div>
       </TabsContent>
     </Tabs>

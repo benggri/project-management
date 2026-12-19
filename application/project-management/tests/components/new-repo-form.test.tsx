@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NewRepoForm } from "@/components/write/new-repo-form";
 
-const action = async () => ({ ok: true as const, message: msg("pm.passthrough", { text: "" }), links: [] });
+const action = async () => ({ ok: true as const, message: msg("pm.board.sameStatus"), links: [] });
 const user = [{ login: "kim", kind: "user" as const, admin: true }];
 const url = "https://github.com/apps/x/installations/new";
 

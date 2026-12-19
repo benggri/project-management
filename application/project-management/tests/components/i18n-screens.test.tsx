@@ -100,7 +100,7 @@ describe("dashboard sections render in english", () => {
     expect(html).toContain("1 awaiting merge");
     expect(html).toContain("N/A");
     const warn = renderToStaticMarkup(
-      await WarningsPanel({ warnings: [{ path: "p", message: msg("pm.passthrough", { text: "m" }) }], truncated: true, repoPath: "o/r", knownPaths: new Set() }),
+      await WarningsPanel({ warnings: [{ path: "p", message: msg("pm.board.sameStatus") }], truncated: true, repoPath: "o/r", knownPaths: new Set() }),
     );
     expect(warn).toContain("1 warning");
     expect(warn).toContain("was too large");

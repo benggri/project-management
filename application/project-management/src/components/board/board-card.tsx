@@ -29,7 +29,12 @@ export interface MenuOption {
 }
 
 export const cardName = (card: BoardCard, t: Translator) =>
-  `${card.id} ${card.title}, ${t.msg(statusLabel(card.status)?.label ?? msg("status.none"))}, 담당 ${card.assignee ?? "없음"}`;
+  t.t("board.cardName", {
+    id: card.id,
+    title: card.title,
+    status: t.msg(statusLabel(card.status)?.label ?? msg("status.none")),
+    assignee: card.assignee ?? t.t("pm.board.none"),
+  });
 
 const layerLabel = (layer: string | null) => LAYER_OPTIONS.find((o) => o.value === layer)?.label ?? null;
 
@@ -109,14 +114,14 @@ export function BoardCardView({
           <span className="block font-mono text-[13px] font-medium tabular-nums">{card.id}</span>
           <span className="block break-words">{card.title}</span>
           <span className="block text-xs text-muted-foreground">
-            {[layer, card.assignee ? `@${card.assignee}` : "담당자 없음"].filter(Boolean).join(" · ")}
+            {[layer, card.assignee ? `@${card.assignee}` : t.t("pm.board.unassigned")].filter(Boolean).join(" · ")}
           </span>
         </button>
         {menu ? (
           blocked ? (
             <button
               type="button"
-              aria-label={`${card.id} 메뉴`}
+              aria-label={t.t("board.menu", { id: card.id })}
               aria-disabled="true"
               aria-describedby={reasonId}
               className="inline-flex size-7 items-center justify-center rounded-md opacity-50"
@@ -126,7 +131,7 @@ export function BoardCardView({
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
-                aria-label={`${card.id} 메뉴`}
+                aria-label={t.t("board.menu", { id: card.id })}
                 disabled={busy}
                 className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
               >
@@ -134,13 +139,13 @@ export function BoardCardView({
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-auto min-w-44">
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>상태 바꾸기</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>{t.t("board.changeStatus")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <MenuItems options={menu.status} onPick={(v) => v !== null && onStatus(v)} />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>담당자 바꾸기</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>{t.t("board.changeAssignee")}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <MenuItems options={menu.assign} onPick={onAssign} />
                   </DropdownMenuSubContent>
@@ -151,7 +156,7 @@ export function BoardCardView({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-1 text-xs">
-        {hasPending ? <span className="rounded-full bg-info px-2 py-0.5 font-medium text-info-foreground">저장 전</span> : null}
+        {hasPending ? <span className="rounded-full bg-info px-2 py-0.5 font-medium text-info-foreground">{t.t("board.unsaved")}</span> : null}
         {card.review ? (
           <a
             href={card.review.url}
@@ -159,11 +164,11 @@ export function BoardCardView({
             rel="noreferrer"
             className="rounded-full bg-warning px-2 py-0.5 font-medium text-warning-foreground underline"
           >
-            변경 검토 중 #{card.review.id} ↗
+            {t.t("board.reviewing", { id: String(card.review.id) })}
           </a>
         ) : null}
-        <Link href={href} prefetch={false} aria-label={`${card.id} 상세`} className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          상세
+        <Link href={href} prefetch={false} aria-label={t.t("board.detailsAria", { id: card.id })} className="ml-auto inline-flex min-h-7 items-center rounded-sm px-1.5 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {t.t("board.details")}
         </Link>
       </div>
       {blocked ? (

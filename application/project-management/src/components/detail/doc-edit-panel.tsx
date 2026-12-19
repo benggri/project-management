@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { Msg } from "@/i18n/types";
 import { useActionState, useState } from "react";
@@ -41,6 +42,7 @@ function StatusForm({
   locked: boolean;
   action: Action;
 }) {
+  const { t } = useT();
   const status = data.status!;
   const [result, formAction, pending] = useActionState(action, null);
   const [to, setTo] = useState(status.current ?? "");
@@ -52,7 +54,7 @@ function StatusForm({
       <input type="hidden" name="from" value={status.current ?? ""} />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="edit-status" className="text-sm font-medium">
-          상태
+          {t("detail.edit.status")}
         </label>
         <select
           id="edit-status"
@@ -64,7 +66,7 @@ function StatusForm({
         >
           {status.current === null ? (
             <option value="" disabled>
-              상태 없음
+              {t("status.none")}
             </option>
           ) : null}
           {status.options.map((o) => (
@@ -74,11 +76,11 @@ function StatusForm({
           ))}
         </select>
         <Button type="submit" size="sm" disabled={blocked || pending} aria-busy={pending}>
-          상태 저장
+          {t("detail.edit.saveStatus")}
         </Button>
       </div>
       {status.options.some((o) => !o.decision.allowed && o.value !== status.current) ? (
-        <ul aria-label="제한 사유" className="text-xs text-muted-foreground">
+        <ul aria-label={t("detail.edit.limits")} className="text-xs text-muted-foreground">
           {status.options
             .filter((o) => !o.decision.allowed && o.value !== status.current)
             .map((o) => (
@@ -106,6 +108,7 @@ function AssignmentForm({
   locked: boolean;
   action: Action;
 }) {
+  const { t } = useT();
   const a = data.assignment!;
   const [result, formAction, pending] = useActionState(action, null);
   const [layer, setLayer] = useState(a.layer ?? "");
@@ -116,7 +119,7 @@ function AssignmentForm({
   const disabled = locked || !a.decision.allowed;
   const submit = (
     <Button type="submit" size="sm" disabled={disabled || unchanged || pending} aria-busy={pending}>
-      담당 저장
+      {t("detail.edit.saveAssignment")}
     </Button>
   );
   const layers: readonly string[] = a.layer && !LAYERS.includes(a.layer as never) ? [...LAYERS, a.layer] : LAYERS;
@@ -130,7 +133,7 @@ function AssignmentForm({
         {a.layers ? (
           <>
             <label htmlFor="edit-layer" className="text-sm font-medium">
-              레이어
+              {t("forms.layer")}
             </label>
             <select
               id="edit-layer"
@@ -144,7 +147,7 @@ function AssignmentForm({
                 if (assignee && !(a.candidates[next] ?? []).includes(assignee)) setAssignee("");
               }}
             >
-              <option value="">레이어 없음</option>
+              <option value="">{t("forms.noLayer")}</option>
               {layers.map((l) => (
                 <option key={l} value={l}>
                   <MsgText msg={LAYER_LABEL[l] ?? l} />
@@ -154,7 +157,7 @@ function AssignmentForm({
           </>
         ) : null}
         <label htmlFor="edit-assignee" className="text-sm font-medium">
-          담당자
+          {t("forms.assignee")}
         </label>
         <select
           id="edit-assignee"
@@ -164,7 +167,7 @@ function AssignmentForm({
           disabled={disabled || pending}
           onChange={(e) => setAssignee(e.target.value)}
         >
-          <option value="">담당자 없음</option>
+          <option value="">{t("forms.noAssignee")}</option>
           {options.map((login) => (
             <option key={login} value={login}>
               {login}
@@ -193,6 +196,7 @@ export function DocEditPanel({
   assignmentAction: Action;
   editAction: Action;
 }) {
+  const { t } = useT();
   const locked = data.lock !== null;
   const statusOpen = data.type !== "release" && (data.status?.options.some((o) => o.decision.allowed) ?? false);
   const nothing = !locked && !statusOpen && !data.assignment?.decision.allowed && !data.edit.decision.allowed;
@@ -210,7 +214,7 @@ export function DocEditPanel({
   return (
     <section aria-labelledby="doc-edit-heading" className="flex flex-col gap-3 rounded-md border p-4">
       <h2 id="doc-edit-heading" className="text-section font-semibold">
-        편집
+        {t("detail.edit.heading")}
       </h2>
       {data.lock ? (
         <p className="text-sm text-muted-foreground">
@@ -225,14 +229,14 @@ export function DocEditPanel({
       {data.assignment ? <AssignmentForm owner={owner} repo={repo} data={data} locked={locked} action={assignmentAction} /> : null}
       {locked ? (
         <Button type="button" variant="outline" size="sm" disabled>
-          제목·본문 수정
+          {t("detail.edit.titleAndBody")}
         </Button>
       ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
         <DisabledReason
           decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
         >
           <Button type="button" variant="outline" size="sm">
-            제목·본문 수정
+            {t("detail.edit.titleAndBody")}
           </Button>
         </DisabledReason>
       ) : (
@@ -243,7 +247,7 @@ export function DocEditPanel({
           baseBlobSha={data.edit.baseBlobSha}
           initialTitle={data.edit.title}
           initialBody={data.edit.body}
-          openLabel="제목·본문 수정"
+          openLabel={t("detail.edit.titleAndBody")}
           action={editAction}
         />
       )}

@@ -9,7 +9,7 @@ import type { MyWorkList } from "@/lib/pm/my-work";
 
 const list: MyWorkList = {
   role: "developer",
-  title: msg("pm.passthrough", { text: "내 할당" }),
+  title: msg("pm.board.sameStatus"),
   items: [{ path: "docs/TASK-001-a.md", id: "TASK-001", title: "a", status: "todo", href: "doc" }],
   more: 3,
   moreHref: "board-me",
@@ -28,7 +28,7 @@ describe("MyWork", () => {
     const item = (id: string) => ({ path: `docs/${id}.md`, id, title: id, status: "testing", href: "doc" as const });
     const qa: MyWorkList = {
       role: "qa",
-      title: msg("pm.passthrough", { text: "테스트 대기" }),
+      title: msg("pm.board.sameStatus"),
       items: [item("TASK-001")],
       more: 2,
       moreHref: "expand",

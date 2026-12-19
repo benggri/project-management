@@ -102,7 +102,7 @@ test("task pointing at a superseded FR gets a warning", async ({ page }) => {
   await page.waitForURL(/\/reviews\/\d+$/);
   await switchTo(page, "alice");
   await openReview(page, "FR-002");
-  await page.getByRole("button", { name: "변경 수락" }).click();
+  await page.getByRole("button", { name: "대체 승인" }).click();
   await expect(page.getByText("병합됨")).toBeVisible();
   await page.goto(`/repos/${REPO}`);
   await expect(page.getByText("대체된 문서를 가리킴: FR-002 → FR-001")).toBeVisible();
@@ -123,7 +123,7 @@ test("manager's FR supersede shows in review list and merges into the trace", as
   await switchTo(page, "alice");
   await openReview(page, "FR-003");
   await expect(page.getByText("이 변경이 병합되면 FR-001이(가) FR-003(으)로 대체됩니다")).toBeVisible();
-  await page.getByRole("button", { name: "승인", exact: true }).click();
+  await page.getByRole("button", { name: "대체 승인", exact: true }).click();
   await expect(page.getByText("병합됨")).toBeVisible();
 
   await page.goto(`/repos/${REPO}`);

@@ -54,7 +54,7 @@ describe("createRepositoryAction", () => {
   });
 
   it("passes the matching CreatableOwner and the form values", async () => {
-    create.mockResolvedValue({ ok: false, code: "invalid", message: msg("pm.passthrough", { text: "m" }), links: [] });
+    create.mockResolvedValue({ ok: false, code: "invalid", message: msg("pm.board.sameStatus"), links: [] });
     await createRepositoryAction(null, form({ owner: "acme", name: "n", description: "d", visibility: "public" }));
     expect(create).toHaveBeenCalledWith(
       vcs,
@@ -64,7 +64,7 @@ describe("createRepositoryAction", () => {
   });
 
   it("defaults to private unless visibility is public", async () => {
-    create.mockResolvedValue({ ok: false, code: "invalid", message: msg("pm.passthrough", { text: "m" }), links: [] });
+    create.mockResolvedValue({ ok: false, code: "invalid", message: msg("pm.board.sameStatus"), links: [] });
     await createRepositoryAction(null, form({ owner: "alice", name: "n" }));
     expect(create).toHaveBeenCalledWith(vcs, expect.objectContaining({ owner: owners[0], private: true }), {
       installations: null,
@@ -73,14 +73,14 @@ describe("createRepositoryAction", () => {
   });
 
   it("redirects on success", async () => {
-    create.mockResolvedValue({ ok: true, message: msg("pm.passthrough", { text: "ok" }), links: [], redirectTo: "/repos/alice/n" });
+    create.mockResolvedValue({ ok: true, message: msg("pm.board.sameStatus"), links: [], redirectTo: "/repos/alice/n" });
     await expect(createRepositoryAction(null, form({ owner: "alice", name: "n" }))).rejects.toThrow(
       "NEXT_REDIRECT:/repos/alice/n",
     );
   });
 
   it("returns a partial result without redirecting", async () => {
-    const partial: WriteResult = { ok: false, code: "partial", message: msg("pm.passthrough", { text: "p" }), links: [] };
+    const partial: WriteResult = { ok: false, code: "partial", message: msg("pm.board.sameStatus"), links: [] };
     create.mockResolvedValue(partial);
     expect(await createRepositoryAction(null, form({ owner: "alice", name: "n" }))).toBe(partial);
     expect(redirect).not.toHaveBeenCalled();

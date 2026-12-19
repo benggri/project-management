@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
 import { LocalTime } from "@/components/dashboard/local-time";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { Button, Textarea } from "@/components/shared/ui";
@@ -39,6 +40,7 @@ export function ConversationThread({
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [body, setBody] = useState("");
   const [result, formAction, pending] = useActionState(async (prev: WriteResult | null, form: FormData) => {
     const r = await action(prev, form);
@@ -48,13 +50,13 @@ export function ConversationThread({
   return (
     <section aria-labelledby="conversation-heading" className="flex flex-col gap-3">
       <h2 id="conversation-heading" className="text-section font-semibold">
-        Issue 댓글
+        {t("detail.conversation.heading")}
       </h2>
-      {loadFailed ? <p className="text-sm text-destructive">댓글을 불러오지 못했습니다</p> : null}
+      {loadFailed ? <p className="text-sm text-destructive">{t("detail.conversation.loadFailed")}</p> : null}
       {entries.length === 0 ? (
-        loadFailed ? null : <p className="text-sm text-muted-foreground">아직 댓글이 없습니다</p>
+        loadFailed ? null : <p className="text-sm text-muted-foreground">{t("detail.conversation.empty")}</p>
       ) : (
-        <ul aria-label="Issue 댓글 목록" className="flex flex-col gap-2">
+        <ul aria-label={t("detail.conversation.list")} className="flex flex-col gap-2">
           {entries.map((e, i) => (
             <li key={entryKey(entries, i)} className="rounded-md border p-3 text-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
@@ -72,19 +74,19 @@ export function ConversationThread({
           <input type="hidden" name="repo" value={repo} />
           <input type="hidden" name="path" value={path} />
           <label htmlFor="conversation-body" className="text-sm font-medium">
-            의견
+            {t("detail.conversation.comment")}
           </label>
           <Textarea id="conversation-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
           <WriteResultView result={result} />
           <div>
             <Button type="submit" disabled={pending} aria-busy={pending}>
-              의견 남기기
+              {t("detail.conversation.submit")}
             </Button>
           </div>
         </form>
       ) : (
         <DisabledReason decision={decision}>
-          <Button type="button">의견 남기기</Button>
+          <Button type="button">{t("detail.conversation.submit")}</Button>
         </DisabledReason>
       )}
     </section>

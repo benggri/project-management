@@ -2,6 +2,8 @@
 
 import { LAYER_OPTIONS } from "@/components/board/layer-options";
 import { nativeSelectClass } from "@/components/shared/field-styles";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import type { BoardType } from "@/lib/pm/transitions";
 
 export interface BoardFilterValues {
@@ -11,10 +13,10 @@ export interface BoardFilterValues {
   assignee: string;
 }
 
-const TYPE_OPTIONS: { value: BoardType; label: string }[] = [
-  { value: "task", label: "Task" },
-  { value: "bug", label: "Bug" },
-  { value: "ops-task", label: "OPS" },
+const TYPE_OPTIONS: { value: BoardType; label: MessageKey }[] = [
+  { value: "task", label: "entity.task" },
+  { value: "bug", label: "entity.bug" },
+  { value: "ops-task", label: "entity.ops-task" },
 ];
 
 export function BoardFilters({
@@ -28,23 +30,24 @@ export function BoardFilters({
   assignees: string[];
   onChange: (key: keyof BoardFilterValues, value: string) => void;
 }) {
+  const { t } = useT();
   const field = "flex flex-col gap-1 text-sm";
   return (
     <div className="flex flex-wrap items-end gap-3">
       <label className={field}>
-        유형
+        {t("board.type")}
         <select className={nativeSelectClass} value={values.type} onChange={(e) => onChange("type", e.target.value)}>
           {TYPE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
         </select>
       </label>
       <label className={field}>
-        Story
+        {t("entity.story")}
         <select className={nativeSelectClass} value={values.story} onChange={(e) => onChange("story", e.target.value)}>
-          <option value="">전체</option>
+          <option value="">{t("board.all")}</option>
           {stories.map((s) => (
             <option key={s.path} value={s.path}>
               {s.label}
@@ -53,14 +56,14 @@ export function BoardFilters({
         </select>
       </label>
       <label className={field}>
-        레이어
+        {t("forms.layer")}
         <select
           className={nativeSelectClass}
           value={values.layer}
           disabled={values.type === "ops-task"}
           onChange={(e) => onChange("layer", e.target.value)}
         >
-          <option value="">전체</option>
+          <option value="">{t("board.all")}</option>
           {LAYER_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -69,11 +72,11 @@ export function BoardFilters({
         </select>
       </label>
       <label className={field}>
-        담당자
+        {t("forms.assignee")}
         <select className={nativeSelectClass} value={values.assignee} onChange={(e) => onChange("assignee", e.target.value)}>
-          <option value="all">전체</option>
-          <option value="me">나</option>
-          <option value="none">담당자 없음</option>
+          <option value="all">{t("board.all")}</option>
+          <option value="me">{t("board.me")}</option>
+          <option value="none">{t("forms.noAssignee")}</option>
           {assignees.map((a) => (
             <option key={a} value={a}>
               {a}

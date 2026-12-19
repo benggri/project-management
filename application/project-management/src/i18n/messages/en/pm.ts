@@ -1,7 +1,6 @@
 import type { Messages } from "../../types";
 
 export const pm: Messages["pm"] = {
-  passthrough: "{text}",
   board: {
     none: "none",
     missing: "{id} was not found and was removed from the pending changes",

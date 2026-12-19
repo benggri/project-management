@@ -115,7 +115,7 @@ describe("other dashboard pieces render in english", () => {
   it("my work", () => {
     const list = {
       role: "developer",
-      title: msg("pm.passthrough", { text: "Mine" }),
+      title: msg("pm.board.sameStatus"),
       items: [{ path: "docs/TASK-001.md", id: "TASK-001", title: "a", status: "todo", href: "doc" }],
       more: 1,
       moreHref: "board-me",
@@ -156,7 +156,7 @@ describe("charts, repo table and unsplit list in english", () => {
     expect(render("en", <RepoTable repos={[]} />)).not.toMatch(HANGUL);
     const unsplit = <UnsplitReqs items={[{ id: "FR-1", title: "t" }]} repoPath="o/r" split={allowed} />;
     expect(render("en", unsplit)).not.toMatch(HANGUL);
-    expect(render("en", <UnsplitReqs items={[{ id: "FR-1", title: "t" }]} repoPath="o/r" split={{ allowed: false, reason: msg("pm.passthrough", { text: "no" }) } as never} />)).not.toMatch(HANGUL);
+    expect(render("en", <UnsplitReqs items={[{ id: "FR-1", title: "t" }]} repoPath="o/r" split={{ allowed: false, reason: msg("pm.board.sameStatus") } as never} />)).not.toMatch(HANGUL);
     expect(render("en", <AttentionCards attention={{ pendingApproval: 1, failedTests: 2, warnings: 3 } as never} onApply={() => {}} />)).not.toMatch(HANGUL);
   });
 });

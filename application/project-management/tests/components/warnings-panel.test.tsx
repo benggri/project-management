@@ -10,8 +10,8 @@ describe("WarningsPanel", () => {
     const html = renderToStaticMarkup(
       await WarningsPanel({
         warnings: [
-          { path: "docs/a.md", message: msg("pm.passthrough", { text: "known" }) },
-          { path: "docs/deleted.md", message: msg("pm.passthrough", { text: "gone" }) },
+          { path: "docs/a.md", message: msg("pm.board.sameStatus") },
+          { path: "docs/deleted.md", message: msg("pm.board.sameStatus") },
         ],
         truncated: false,
         repoPath: "o/r",

@@ -40,7 +40,7 @@ describe("editMembersAction", () => {
   });
 
   it("passes valid edits and the base blob sha through", async () => {
-    edit.mockResolvedValue({ ok: true, message: msg("pm.passthrough", { text: "m" }), links: [] });
+    edit.mockResolvedValue({ ok: true, message: msg("pm.board.sameStatus"), links: [] });
     const edits = [
       { op: "update", login: "a", roles: ["developer"], layers: ["bff"] },
       { op: "remove", login: "b" },

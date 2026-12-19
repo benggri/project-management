@@ -9,10 +9,10 @@ import { SERVICE_NOTICE } from "@/lib/write/result";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { createRequestAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function NewRequestContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
-  const { owner, repo } = await params;
+  const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   const ctx = state ? permissionContext(state) : null;
   const decision = ctx
@@ -20,7 +20,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
     : ({ allowed: false, reason: msg("pm.permission.noWrite") } as const);
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">새 요청</h1>
+      <h1 className="mb-4 text-title font-semibold">{t("forms.request.heading")}</h1>
       {decision.allowed && ctx ? (
         <>
           {decision.via === "service" ? (
@@ -32,7 +32,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
         </>
       ) : (
         <DisabledReason decision={decision}>
-          <Button type="button">요청 등록</Button>
+          <Button type="button">{t("forms.request.submit")}</Button>
         </DisabledReason>
       )}
     </>

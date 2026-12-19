@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import {
   Button,
   Dialog,
@@ -18,6 +19,12 @@ import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import type { Decision } from "@/lib/pm/permissions";
 import type { WriteResult } from "@/lib/write/result";
+
+function positiveKey(lifecycle: "supersede" | "retire" | "restore" | undefined, isEdit: boolean, kind: string): MessageKey {
+  if (lifecycle) return `review.actions.approveLifecycle.${lifecycle}`;
+  if (isEdit) return "review.actions.acceptChange";
+  return kind === "REQ" ? "review.actions.accept" : "review.actions.approve";
+}
 
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 
@@ -65,14 +72,8 @@ export function ReviewActions({
 
   const positive = kind === "REQ" ? "accept" : "approve";
   const negative = kind === "REQ" ? "reject" : "request-changes";
-  const positiveLabel = lifecycle
-    ? `${t.t(`pm.lifecycle.verb.${lifecycle}`)} 승인`
-    : isEdit
-      ? "변경 수락"
-      : kind === "REQ"
-        ? "수락"
-        : "승인";
-  const negativeLabel = isEdit ? "변경 반려…" : "반려…";
+  const positiveLabel = t.t(positiveKey(lifecycle, isEdit, kind));
+  const negativeLabel = t.t(isEdit ? "review.actions.rejectChange" : "review.actions.reject");
   const hidden = (
     <>
       <input type="hidden" name="owner" value={owner} />
@@ -93,7 +94,7 @@ export function ReviewActions({
         </Button>
         {lifecycle ? (
           <Button type="button" variant="outline">
-            변경 요청 닫기
+            {t.t("review.actions.closeRequest")}
           </Button>
         ) : null}
       </DisabledReason>
@@ -117,12 +118,12 @@ export function ReviewActions({
               {hidden}
               <input type="hidden" name="verdict" value={negative} />
               <DialogHeader>
-                <DialogTitle>{isEdit ? "변경 반려" : "반려"}</DialogTitle>
-                <DialogDescription>반려 사유를 의견으로 남겨야 합니다.</DialogDescription>
+                <DialogTitle>{t.t(isEdit ? "review.actions.rejectChangeTitle" : "review.actions.rejectTitle")}</DialogTitle>
+                <DialogDescription>{t.t("review.actions.rejectHint")}</DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`${reasonId}-comment`} className="text-sm font-medium">
-                  의견
+                  {t.t("review.actions.comment")}
                 </label>
                 <Textarea
                   id={`${reasonId}-comment`}
@@ -133,9 +134,9 @@ export function ReviewActions({
               </div>
               <WriteResultView result={result} />
               <DialogFooter>
-                <DialogClose render={<Button type="button" variant="outline" />}>취소</DialogClose>
+                <DialogClose render={<Button type="button" variant="outline" />}>{t.t("forms.cancel")}</DialogClose>
                 <Button type="submit" variant="destructive" disabled={pending || comment.trim() === ""} aria-busy={pending}>
-                  반려
+                  {t.t("review.actions.rejectTitle")}
                 </Button>
               </DialogFooter>
             </form>
@@ -144,19 +145,19 @@ export function ReviewActions({
         {lifecycle ? (
           <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
             <DialogTrigger render={<Button type="button" variant="outline" disabled={pending} />}>
-              변경 요청 닫기
+              {t.t("review.actions.closeRequest")}
             </DialogTrigger>
             <DialogContent>
               <form action={formAction} className="flex flex-col gap-4">
                 {hidden}
                 <input type="hidden" name="verdict" value="close" />
                 <DialogHeader>
-                  <DialogTitle>변경 요청 닫기</DialogTitle>
-                  <DialogDescription>닫는 사유를 의견으로 남겨야 합니다.</DialogDescription>
+                  <DialogTitle>{t.t("review.actions.closeRequest")}</DialogTitle>
+                  <DialogDescription>{t.t("review.actions.closeHint")}</DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={`${reasonId}-close`} className="text-sm font-medium">
-                    의견
+                    {t.t("review.actions.comment")}
                   </label>
                   <Textarea
                     id={`${reasonId}-close`}
@@ -167,14 +168,14 @@ export function ReviewActions({
                 </div>
                 <WriteResultView result={result} />
                 <DialogFooter>
-                  <DialogClose render={<Button type="button" variant="outline" />}>취소</DialogClose>
+                  <DialogClose render={<Button type="button" variant="outline" />}>{t.t("forms.cancel")}</DialogClose>
                   <Button
                     type="submit"
                     variant="destructive"
                     disabled={pending || closeComment.trim() === ""}
                     aria-busy={pending}
                   >
-                    닫기
+                    {t.t("review.actions.close")}
                   </Button>
                 </DialogFooter>
               </form>

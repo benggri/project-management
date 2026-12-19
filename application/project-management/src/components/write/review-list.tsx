@@ -1,6 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
+import type { Translator } from "@/i18n/translate";
 import Link from "next/link";
 import { useState } from "react";
 import { ClipboardCheck } from "lucide-react";
@@ -12,12 +14,12 @@ import { StateMessage } from "@/components/shared/state-message";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { ReviewRow } from "@/lib/write/review-rows";
 
-const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
+const makeColumns = (base: string, t: Translator["t"]): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "document",
     size: 320,
-    meta: { label: "문서" },
-    header: "문서",
+    meta: { label: t("review.list.document") },
+    header: t("review.list.document"),
     accessorFn: (r) => r.docId,
     sortDescFirst: false,
     cell: ({ row: { original: r } }) => (
@@ -29,8 +31,8 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "kind",
     size: 90,
-    meta: { label: "유형" },
-    header: "유형",
+    meta: { label: t("review.list.kind") },
+    header: t("review.list.kind"),
     enableSorting: false,
     accessorFn: (r) => r.kind,
     cell: ({ row: { original: r } }) => r.kind,
@@ -38,8 +40,8 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "status",
     size: 200,
-    meta: { label: "상태" },
-    header: "상태",
+    meta: { label: t("review.list.status") },
+    header: t("review.list.status"),
     enableSorting: false,
     accessorFn: (r) => r.badge,
     cell: ({ row: { original: r } }) => {
@@ -54,8 +56,8 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "labels",
     size: 160,
-    meta: { label: "라벨" },
-    header: "라벨",
+    meta: { label: t("review.list.labels") },
+    header: t("review.list.labels"),
     enableSorting: false,
     accessorFn: (r) => r.labels.join(", "),
     cell: ({ row: { original: r } }) => r.labels.join(", ") || "-",
@@ -63,8 +65,8 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "author",
     size: 140,
-    meta: { label: "작성자" },
-    header: "작성자",
+    meta: { label: t("review.list.author") },
+    header: t("review.list.author"),
     enableSorting: false,
     accessorFn: (r) => r.author,
     cell: ({ row: { original: r } }) => r.author,
@@ -72,8 +74,8 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
   {
     id: "updated",
     size: 140,
-    meta: { label: "마지막 갱신" },
-    header: "마지막 갱신",
+    meta: { label: t("review.list.updated") },
+    header: t("review.list.updated"),
     enableSorting: false,
     accessorFn: (r) => r.updatedAt,
     cell: ({ row: { original: r } }) => <LocalTime iso={r.updatedAt} />,
@@ -81,16 +83,17 @@ const makeColumns = (base: string): DataGridColumnDef<ReviewRow>[] => [
 ];
 
 export function ReviewList({ owner, repo, rows }: { owner: string; repo: string; rows: ReviewRow[] }) {
+  const { t } = useT();
   const [sorting, setSorting] = useState<SortingState>([{ id: "document", desc: false }]);
   if (rows.length === 0) {
-    return <StateMessage as="h2" icon={ClipboardCheck} title="검토 중인 문서가 없습니다" description="새 요청이 등록되면 여기에 표시됩니다." />;
+    return <StateMessage as="h2" icon={ClipboardCheck} title={t("review.list.emptyTitle")} description={t("review.list.emptyDescription")} />;
   }
   return (
     <DataGrid
       gridId="reviews"
-      label="검토 목록"
+      label={t("review.list.label")}
       data={rows}
-      columns={makeColumns(`/repos/${owner}/${repo}`)}
+      columns={makeColumns(`/repos/${owner}/${repo}`, t)}
       getRowId={(r) => r.changeRequestId}
       sorting={sorting}
       onSortingChange={setSorting}

@@ -1,7 +1,6 @@
 export const pm = {
   // 아직 Msg가 아닌 문자열(lib/write의 잠금 사유 등)을 그대로 싣는 임시 통로.
   // 소스에서는 더 쓰지 않는다. 테스트 픽스처 전용.
-  passthrough: "{text}",
   board: {
     none: "없음",
     missing: "{id}을(를) 찾을 수 없어 대기에서 뺐습니다",

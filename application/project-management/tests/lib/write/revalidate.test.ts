@@ -17,8 +17,8 @@ describe("revalidateRepoLayout", () => {
 describe("wroteSomething", () => {
   it("is true for ok results and for failures that may follow a write, false for pre-write refusals", () => {
     const fail = (code: "protected" | "partial" | "merge-conflict" | "invalid" | "forbidden" | "conflict") =>
-      ({ ok: false, code, message: msg("pm.passthrough", { text: "m" }), links: [] }) satisfies WriteResult;
-    expect(wroteSomething({ ok: true, message: msg("pm.passthrough", { text: "m" }), links: [] })).toBe(true);
+      ({ ok: false, code, message: msg("pm.board.sameStatus"), links: [] }) satisfies WriteResult;
+    expect(wroteSomething({ ok: true, message: msg("pm.board.sameStatus"), links: [] })).toBe(true);
     expect(wroteSomething(fail("protected"))).toBe(true);
     expect(wroteSomething(fail("partial"))).toBe(true);
     expect(wroteSomething(fail("merge-conflict"))).toBe(true);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button, Input } from "@/components/shared/ui";
@@ -27,6 +28,7 @@ export function BugForm({
   data: BugFormData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState("");
@@ -42,16 +44,16 @@ export function BugForm({
       {data.test ? <input type="hidden" name="test" value={data.test.path} /> : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="bug-title" className="text-sm font-medium">
-          제목
+          {t("forms.title")}
         </label>
         <Input id="bug-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="bug-story" className="text-sm font-medium">
-          Story
+          {t("entity.story")}
         </label>
         <select id="bug-story" name="story" required className={nativeSelectClass} value={story} onChange={(e) => setStory(e.target.value)}>
-          <option value="">Story 선택</option>
+          <option value="">{t("forms.bug.pickStory")}</option>
           {data.stories.map((s) => (
             <option key={s.path} value={s.path}>
               {s.label}
@@ -62,7 +64,7 @@ export function BugForm({
       <div className="flex flex-wrap gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="bug-layer" className="text-sm font-medium">
-            레이어
+            {t("forms.layer")}
           </label>
           <select
             id="bug-layer"
@@ -74,7 +76,7 @@ export function BugForm({
               if (assignee && !(data.candidates[e.target.value] ?? data.candidates[""] ?? []).includes(assignee)) setAssignee("");
             }}
           >
-            <option value="">레이어 없음</option>
+            <option value="">{t("forms.noLayer")}</option>
             {LAYER_OPTIONS.map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
@@ -84,10 +86,10 @@ export function BugForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="bug-assignee" className="text-sm font-medium">
-            담당자
+            {t("forms.assignee")}
           </label>
           <select id="bug-assignee" name="assignee" className={nativeSelectClass} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-            <option value="">담당자 없음</option>
+            <option value="">{t("forms.noAssignee")}</option>
             {candidates.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -96,11 +98,11 @@ export function BugForm({
           </select>
         </div>
       </div>
-      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.defaultBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.defaultBody} label={t("forms.body")} />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          만들기
+          {t("forms.create")}
         </Button>
       </div>
     </form>

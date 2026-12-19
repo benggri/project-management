@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
+import type { MessageKey } from "@/i18n/types";
 import type { ComponentProps, ReactNode } from "react";
 import { stringify } from "yaml";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
@@ -9,15 +13,9 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";
 
-const FIELD_LABEL: Record<string, string> = {
-  "x-pm-requirement": "상위 REQ",
-  "x-pm-requirements": "요구사항",
-  "x-pm-tests": "테스트",
-  "x-pm-tasks": "작업",
-};
+const FIELD_KEYS = ["x-pm-requirement", "x-pm-requirements", "x-pm-tests", "x-pm-tasks"];
 
 const text = (v: unknown) => (typeof v === "string" ? v : null);
-const fieldLabel = (f: string) => `${FIELD_LABEL[f] ?? f} (${f})`;
 
 function docLabel(doc: DocDetail["doc"]): string {
   if (!doc.id) return doc.title ?? doc.path;
@@ -46,7 +44,7 @@ function RefItem({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-section font-semibold">{title}</h2>
@@ -68,6 +66,8 @@ export function DocDetailView({
   pending?: ComponentProps<typeof LifecycleBanner>["pending"];
   reviewHref?: string | null;
 }) {
+  const { t } = useT();
+  const fieldLabel = (f: string) => `${FIELD_KEYS.includes(f) ? t(`detail.field.${f}` as MessageKey) : f} (${f})`;
   const { doc, ancestors, computedStatus, outgoing, incoming, children, external, warnings } = detail;
   const shownStatus = computedStatus ?? doc.status;
   const badge = statusLabel(shownStatus);
@@ -80,7 +80,7 @@ export function DocDetailView({
     <article className="flex max-w-3xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         {ancestors.length > 0 ? (
-          <nav aria-label="계층 경로" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+          <nav aria-label={t("detail.breadcrumb")} className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
             {ancestors.map((a) => (
               <span key={a.path} className="flex items-center gap-1">
                 <RefLink repoPath={repoPath} doc={a} />
@@ -103,18 +103,18 @@ export function DocDetailView({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <dl className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div className="flex gap-1">
-              <dt className="text-muted-foreground">유형</dt>
+              <dt className="text-muted-foreground">{t("detail.type")}</dt>
               <dd>{doc.type}</dd>
             </div>
             {assignee ? (
               <div className="flex gap-1">
-                <dt className="text-muted-foreground">담당자</dt>
+                <dt className="text-muted-foreground">{t("forms.assignee")}</dt>
                 <dd>{assignee}</dd>
               </div>
             ) : null}
             {layer ? (
               <div className="flex gap-1">
-                <dt className="text-muted-foreground">레이어</dt>
+                <dt className="text-muted-foreground">{t("forms.layer")}</dt>
                 <dd>
                   <MsgText msg={LAYER_LABEL[layer] ?? layer} />
                 </dd>
@@ -126,12 +126,12 @@ export function DocDetailView({
               <StatusBadge tone={(badge ?? STATUS_LABEL.none).tone} icon={(badge ?? STATUS_LABEL.none).icon}>
                 <MsgText msg={badge?.label ?? shownStatus} />
               </StatusBadge>
-              {computedStatus ? <span className="text-muted-foreground">계산됨</span> : null}
+              {computedStatus ? <span className="text-muted-foreground">{t("detail.computed")}</span> : null}
             </span>
           ) : null}
           {doc.review ? (
             <a href={doc.review.url} target="_blank" rel="noreferrer" className="underline">
-              변경 검토 중 PR #{doc.review.changeRequestId} ↗
+              {t("detail.reviewing", { id: doc.review.changeRequestId })}
             </a>
           ) : null}
         </div>
@@ -158,12 +158,12 @@ export function DocDetailView({
         </table>
       </Section>
 
-      <Section title="연결 문서">
+      <Section title={t("detail.linked")}>
         {hasLinks ? (
           <div className="flex flex-col gap-3 text-sm">
             {outgoing.length > 0 ? (
               <div>
-                <h3 className="font-medium">이 문서가 가리키는 문서</h3>
+                <h3 className="font-medium">{t("detail.outgoing")}</h3>
                 {outgoing.map((o) => (
                   <div key={o.field} className="mt-1">
                     <p className="text-muted-foreground">{fieldLabel(o.field)}</p>
@@ -173,7 +173,7 @@ export function DocDetailView({
                           <RefItem key={`${idx}:${l.raw}`} repoPath={repoPath} doc={l.target} />
                         ) : (
                           <li key={`${idx}:${l.raw}`}>
-                            <code>{l.raw}</code> <span className="text-muted-foreground">(끊어진 링크)</span>
+                            <code>{l.raw}</code> <span className="text-muted-foreground">{t("detail.broken")}</span>
                           </li>
                         ),
                       )}
@@ -184,7 +184,7 @@ export function DocDetailView({
             ) : null}
             {incoming.length > 0 ? (
               <div>
-                <h3 className="font-medium">이 문서를 가리키는 문서</h3>
+                <h3 className="font-medium">{t("detail.incoming")}</h3>
                 {incoming.map((i) => (
                   <div key={i.field} className="mt-1">
                     <p className="text-muted-foreground">{fieldLabel(i.field)}</p>
@@ -199,7 +199,7 @@ export function DocDetailView({
             ) : null}
             {lifecycle.replaces.length > 0 ? (
               <div>
-                <h3 className="font-medium">대체한 문서</h3>
+                <h3 className="font-medium">{t("detail.replaces")}</h3>
                 <ul className="list-disc pl-5">
                   {lifecycle.replaces.map((r) => (
                     <RefItem key={r.path} repoPath={repoPath} doc={r} />
@@ -209,7 +209,7 @@ export function DocDetailView({
             ) : null}
             {children.length > 0 ? (
               <div>
-                <h3 className="font-medium">하위 문서</h3>
+                <h3 className="font-medium">{t("detail.children")}</h3>
                 <ul className="list-disc pl-5">
                   {children.map((c) => (
                     <RefItem key={c.path} repoPath={repoPath} doc={c} />
@@ -219,11 +219,11 @@ export function DocDetailView({
             ) : null}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">연결된 문서가 없습니다.</p>
+          <p className="text-sm text-muted-foreground">{t("detail.noLinks")}</p>
         )}
       </Section>
 
-      <Section title="Issue·PR">
+      <Section title={t("detail.issuePr")}>
         {external.length > 0 || doc.review ? (
           <ul className="flex flex-col gap-1 text-sm">
             {external.map((e) => (
@@ -243,11 +243,11 @@ export function DocDetailView({
             ) : null}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">연결된 Issue·PR이 없습니다.</p>
+          <p className="text-sm text-muted-foreground">{t("detail.noIssuePr")}</p>
         )}
       </Section>
 
-      <Section title="형식 경고">
+      <Section title={t("detail.warnings")}>
         {warnings.length > 0 ? (
           <ul className="flex flex-col gap-1 text-sm">
             {warnings.map((w, i) => (
@@ -257,7 +257,7 @@ export function DocDetailView({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">경고 없음</p>
+          <p className="text-sm text-muted-foreground">{t("detail.noWarnings")}</p>
         )}
       </Section>
     </article>

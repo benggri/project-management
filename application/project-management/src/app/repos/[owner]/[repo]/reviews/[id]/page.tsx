@@ -28,14 +28,14 @@ import {
 import { MULTI_DOC_MESSAGE, SERVICE_NOTICE } from "@/lib/write/result";
 import { withVcs } from "@/lib/with-vcs";
 import { commentAction, decideAction, editAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 const NO_DOC_MESSAGE = msg("write.noDocForDecision");
 const text = (v: unknown) => (typeof v === "string" ? v : null);
-const FINAL_STATUS: Record<string, string> = { accepted: "수락", rejected: "반려" };
+const FINAL_STATUS: Record<string, "accept" | "reject"> = { accepted: "accept", rejected: "reject" };
 
 async function ReviewContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
-  const { owner, repo, id } = await params;
+  const [{ owner, repo, id }, { t }] = await Promise.all([params, getT()]);
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
     if (!state) return null;
@@ -97,7 +97,8 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
     ? can(kind === "REQ" ? "request.edit" : "requirement.edit", permissionContext(state, docAuthor, pageAuthor))
     : null;
   const serviceAuthor = serviceAuthorOf(cr);
-  const finalStatus = parsed?.status ? FINAL_STATUS[parsed.status] : undefined;
+  const mergedHint = t("review.checkOnDashboard", { link: "{link}" }).split("{link}");
+  const finalVerdict = parsed?.status ? FINAL_STATUS[parsed.status] : undefined;
 
   return (
     <article className="flex max-w-3xl flex-col gap-4">
@@ -112,9 +113,13 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
             </StatusBadge>
           ) : null}
           {cr.state === "merged" ? (
-            <StatusBadge tone="success" icon={GitMerge}>병합됨{finalStatus ? ` · ${finalStatus}` : ""}</StatusBadge>
+            <StatusBadge tone="success" icon={GitMerge}>
+              {finalVerdict
+                ? t("review.mergedWithStatus", { status: t(`write.verdict.${finalVerdict}`) })
+                : t("review.merged")}
+            </StatusBadge>
           ) : null}
-          {cr.state === "closed" ? <StatusBadge tone="neutral" icon={CircleX}>닫힘</StatusBadge> : null}
+          {cr.state === "closed" ? <StatusBadge tone="neutral" icon={CircleX}>{t("status.closed")}</StatusBadge> : null}
           <a href={cr.url} target="_blank" rel="noreferrer" className="underline">
             PR ↗
           </a>
@@ -123,21 +128,22 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
               Issue ↗
             </a>
           ) : null}
-          <span>작성 {author}</span>
-          {requestedBy ? <span>요청자 {requestedBy}</span> : null}
+          <span>{t("review.author", { author })}</span>
+          {requestedBy ? <span>{t("review.requestedBy", { login: requestedBy })}</span> : null}
           <span>
-            생성 <LocalTime iso={cr.createdAt} />
+            {t("review.created")} <LocalTime iso={cr.createdAt} />
           </span>
         </div>
         {serviceAuthor ? (
-          <p className="text-sm text-muted-foreground">{`${serviceAuthor}이(가) GitHub App으로 대신 만든 변경 요청입니다`}</p>
+          <p className="text-sm text-muted-foreground">{t("review.serviceAuthor", { author: serviceAuthor })}</p>
         ) : null}
         {cr.state === "merged" ? (
           <p className="text-sm">
+            {mergedHint[0]}
             <Link href={dashboard} className="underline">
-              대시보드
+              {t("shell.nav.dashboard")}
             </Link>
-            에서 확인하세요.
+            {mergedHint[1]}
           </p>
         ) : null}
       </header>
@@ -165,7 +171,7 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         </div>
       ) : null}
 
-      {parsed ? <MarkdownView source={parsed.body} /> : <p className="text-sm text-muted-foreground">문서를 표시할 수 없습니다.</p>}
+      {parsed ? <MarkdownView source={parsed.body} /> : <p className="text-sm text-muted-foreground">{t("review.cannotShow")}</p>}
 
       {editable && path && file && parsed && editDecision ? (
         editDecision.allowed ? (
@@ -190,14 +196,14 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
         ) : (
           <DisabledReason decision={editDecision}>
             <Button type="button" variant="outline" className="self-start">
-              수정
+              {t("review.edit")}
             </Button>
           </DisabledReason>
         )
       ) : null}
 
       {kind === "REQ" && parsed?.status === "accepted" && parsed.id ? (
-        <SplitLink href={`${dashboard}/requirements/${encodeURIComponent(parsed.id)}/split`} decision={can("requirement.split", ctx)} />
+        <SplitLink href={`${dashboard}/requirements/${encodeURIComponent(parsed.id)}/split`} decision={can("requirement.split", ctx)} label={t("review.split")} />
       ) : null}
 
       {cr.state === "open" && problem ? (
@@ -239,16 +245,16 @@ async function ReviewContent({ params }: { params: Promise<{ owner: string; repo
   );
 }
 
-function SplitLink({ href, decision }: { href: string; decision: Decision }) {
+function SplitLink({ href, decision, label }: Readonly<{ href: string; decision: Decision; label: string }>) {
   return (
     <DisabledReason decision={decision}>
       {decision.allowed ? (
         <Button render={<Link href={href} />} nativeButton={false} variant="outline" className="self-start">
-          FR/NFR 분리
+          {label}
         </Button>
       ) : (
         <Button type="button" variant="outline" className="self-start">
-          FR/NFR 분리
+          {label}
         </Button>
       )}
     </DisabledReason>

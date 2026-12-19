@@ -8,20 +8,22 @@ import { nativeSelectClass } from "@/components/shared/field-styles";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import { docHref } from "@/lib/pm/detail";
+import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
+import type { MessageKey } from "@/i18n/types";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
 import type { LifecycleFormData, LifecycleMethod } from "@/lib/write/lifecycle";
 
-const METHODS: { value: Exclude<LifecycleMethod, "restore">; label: string }[] = [
-  { value: "new", label: "새 문서로 대체" },
-  { value: "existing", label: "기존 문서로 대체" },
-  { value: "retire", label: "폐기" },
+const METHODS: { value: Exclude<LifecycleMethod, "restore">; label: MessageKey }[] = [
+  { value: "new", label: "forms.lifecycle.methodNew" },
+  { value: "existing", label: "forms.lifecycle.methodExisting" },
+  { value: "retire", label: "forms.lifecycle.methodRetire" },
 ];
-const SUBMIT: Record<LifecycleMethod, [string, string]> = {
-  new: ["대체하기", "대체 요청"],
-  existing: ["대체하기", "대체 요청"],
-  retire: ["폐기하기", "폐기 요청"],
-  restore: ["되살리기", "되살리기 요청"],
+const SUBMIT: Record<LifecycleMethod, [MessageKey, MessageKey]> = {
+  new: ["forms.lifecycle.replace", "forms.lifecycle.replaceRequest"],
+  existing: ["forms.lifecycle.replace", "forms.lifecycle.replaceRequest"],
+  retire: ["forms.lifecycle.retire", "forms.lifecycle.retireRequest"],
+  restore: ["forms.lifecycle.restore", "forms.lifecycle.restoreRequest"],
 };
 const idClass = "font-mono text-[13px] font-medium tabular-nums";
 const focusRing = "focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background";
@@ -38,6 +40,7 @@ export function LifecycleForm({
   data: LifecycleFormData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   const [method, setMethod] = useState<LifecycleMethod>(data.retired ? "restore" : "new");
   // 액션 후 React가 비제어 필드를 초기화하므로, 실패해도 입력이 남도록 제어 값으로 둔다.
@@ -58,7 +61,7 @@ export function LifecycleForm({
       aria-disabled={pending}
       className={`${buttonVariants({ variant: "outline" })} ${focusRing}`}
     >
-      취소
+      {t("forms.cancel")}
     </Link>
   );
 
@@ -76,7 +79,7 @@ export function LifecycleForm({
 
   const noCandidates = data.candidates.length === 0;
   const target = data.candidates.some((c) => c.path === pickedTarget) ? pickedTarget : "";
-  const submitLabel = SUBMIT[method][data.reviewed ? 1 : 0];
+  const submitLabel = t(SUBMIT[method][data.reviewed ? 1 : 0]);
   const blocked = pending || (method === "existing" && (noCandidates || target === ""));
   const submit = (
     <div className="flex flex-wrap items-center gap-3">
@@ -87,7 +90,7 @@ export function LifecycleForm({
       </DisabledReason>
       {cancel}
       {data.reviewed && data.decision.allowed ? (
-        <span className="text-sm text-muted-foreground">owner가 승인하면 반영됩니다</span>
+        <span className="text-sm text-muted-foreground">{t("forms.lifecycle.ownerApproves")}</span>
       ) : null}
     </div>
   );
@@ -110,15 +113,15 @@ export function LifecycleForm({
         <div className={`${cardClass} flex flex-col gap-1 text-sm`}>
           {data.supersededBy ? (
             <p>
-              대체 문서:{" "}
+              {t("forms.lifecycle.supersededBy")}{" "}
               <Link href={docHref(owner, repo, data.supersededBy.path)} className="underline">
                 <span className={idClass}>{data.supersededBy.id}</span> {data.supersededBy.title}
               </Link>
             </p>
           ) : (
-            <p>폐기된 문서입니다</p>
+            <p>{t("forms.lifecycle.retired")}</p>
           )}
-          {data.supersededBy ? <p className="text-muted-foreground">대체 문서는 그대로 남습니다</p> : null}
+          {data.supersededBy ? <p className="text-muted-foreground">{t("forms.lifecycle.replacementStays")}</p> : null}
         </div>
         <WriteResultView result={result} />
         {submit}
@@ -132,7 +135,7 @@ export function LifecycleForm({
       {heading}
       <fieldset disabled={!data.decision.allowed} className="flex min-w-0 flex-col gap-4">
         <fieldset className="flex flex-wrap gap-4">
-          <legend className="mb-2 text-sm font-medium">방법</legend>
+          <legend className="mb-2 text-sm font-medium">{t("forms.lifecycle.method")}</legend>
           {METHODS.map((m) => (
             <label key={m.value} className="flex items-center gap-2 text-sm">
               <input
@@ -144,7 +147,7 @@ export function LifecycleForm({
                 onChange={() => setMethod(m.value)}
                 className="focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background"
               />
-              {m.label}
+              {t(m.label)}
             </label>
           ))}
         </fieldset>
@@ -152,7 +155,7 @@ export function LifecycleForm({
           <>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="lifecycle-title" className="text-sm font-medium">
-                제목
+                {t("forms.title")}
               </label>
               <Input
                 id="lifecycle-title"
@@ -163,13 +166,13 @@ export function LifecycleForm({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
-            <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.body} label="본문" />
+            <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.body} label={t("forms.body")} />
           </>
         ) : null}
         {method === "existing" ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="lifecycle-target" className="text-sm font-medium">
-              대체할 문서
+              {t("forms.lifecycle.target")}
             </label>
             <select
               id="lifecycle-target"
@@ -180,7 +183,7 @@ export function LifecycleForm({
               onChange={(e) => setTarget(e.target.value)}
               className={nativeSelectClass}
             >
-              <option value="">선택하세요</option>
+              <option value="">{t("forms.choose")}</option>
               {data.candidates.map((c) => (
                 <option key={c.path} value={c.path}>
                   {c.id} {c.title}
@@ -188,22 +191,22 @@ export function LifecycleForm({
               ))}
             </select>
             {noCandidates ? (
-              <p className="text-sm text-muted-foreground">고를 수 있는 같은 유형 문서가 없습니다</p>
+              <p className="text-sm text-muted-foreground">{t("forms.lifecycle.noCandidates")}</p>
             ) : null}
           </div>
         ) : null}
         {method === "retire" ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="lifecycle-reason" className="text-sm font-medium">
-              이유(선택)
+              {t("forms.lifecycle.reason")}
             </label>
             <Input id="lifecycle-reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         ) : null}
         {data.referencing.length > 0 ? (
-          <section aria-label="참조 문서" className={`${cardClass} flex flex-col gap-2`}>
+          <section aria-label={t("forms.lifecycle.referencing")} className={`${cardClass} flex flex-col gap-2`}>
             <p className="text-sm">
-              이 문서를 가리키는 문서 {data.referencing.length}건 — 대체 후 링크를 직접 고치세요
+              {t("forms.lifecycle.referencingNote", { count: data.referencing.length })}
             </p>
             <ul className="flex flex-col gap-1 text-sm">
               {data.referencing.map((r) => (

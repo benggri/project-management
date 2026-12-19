@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { Button, Checkbox, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
@@ -18,6 +19,7 @@ export function TestForm({
   data: TestFormData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState("");
@@ -32,12 +34,12 @@ export function TestForm({
       ))}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="test-title" className="text-sm font-medium">
-          제목
+          {t("forms.title")}
         </label>
         <Input id="test-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">연결 요구사항</legend>
+        <legend className="mb-1.5 text-sm font-medium">{t("forms.linkedRequirements")}</legend>
         {data.requirements.map((r) => (
           <label key={r.path} className="flex items-center gap-2 text-sm">
             <Checkbox
@@ -48,11 +50,11 @@ export function TestForm({
           </label>
         ))}
       </fieldset>
-      <MarkdownEditor name="body" value={body} onChange={setBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} label={t("forms.body")} />
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          만들기
+          {t("forms.create")}
         </Button>
       </div>
     </form>

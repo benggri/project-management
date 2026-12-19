@@ -88,7 +88,7 @@ export async function createChangeRequest(
       });
     } catch (e) {
       if (e instanceof VcsAuthError) throw e;
-      throw new VcsChangeRequestPartialError("라벨 부착 실패", await toChangeRequest(token, repo, { ...created.data, labels: [] }, appSlug));
+      throw new VcsChangeRequestPartialError("Failed to attach labels", await toChangeRequest(token, repo, { ...created.data, labels: [] }, appSlug));
     }
   }
   return toChangeRequest(token, repo, withLabels, appSlug);

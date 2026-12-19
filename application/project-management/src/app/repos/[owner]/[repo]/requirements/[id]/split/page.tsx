@@ -9,10 +9,10 @@ import { can } from "@/lib/pm/permissions";
 import { loadRepoState, permissionContext } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { splitAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function SplitContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
-  const { owner, repo, id } = await params;
+  const [{ owner, repo, id }, { t }] = await Promise.all([params, getT()]);
   const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   const req = state?.docs.find((d) => d.type === "requirement" && d.id === id);
   if (!state || !req) notFound();
@@ -21,22 +21,20 @@ async function SplitContent({ params }: { params: Promise<{ owner: string; repo:
 
   return (
     <>
-      <h1 className="mb-4 text-title font-semibold">
-        {req.id} FR/NFR 분리
-      </h1>
+      <h1 className="mb-4 text-title font-semibold">{t("forms.split.heading", { id: String(req.id) })}</h1>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-label="원본 요구사항" className="flex flex-col gap-2">
+        <section aria-label={t("forms.split.source")} className="flex flex-col gap-2">
           <h2 className="text-section font-semibold">{req.title}</h2>
           <MarkdownView source={req.body} />
         </section>
-        <section aria-label="분리 항목" className="flex flex-col gap-3">
+        <section aria-label={t("forms.split.items")} className="flex flex-col gap-3">
           {!accepted ? (
-            <p className="text-sm text-muted-foreground">수락된 요구사항만 분리할 수 있습니다</p>
+            <p className="text-sm text-muted-foreground">{t("write.split.notAccepted")}</p>
           ) : decision.allowed ? (
             <SplitForm owner={owner} repo={repo} reqId={id} action={splitAction} />
           ) : (
             <DisabledReason decision={decision}>
-              <Button type="button">PR 만들기</Button>
+              <Button type="button">{t("forms.createPr")}</Button>
             </DisabledReason>
           )}
         </section>

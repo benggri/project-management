@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/types";
 import { LocalTime } from "@/components/dashboard/local-time";
 import { Button, Textarea } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -15,9 +17,9 @@ export interface ThreadEntry {
   verdict: "approve" | "request-changes" | "comment";
 }
 
-const VERDICT_LABEL: Record<ThreadEntry["verdict"], string | null> = {
-  approve: "승인",
-  "request-changes": "수정 요청",
+const VERDICT_LABEL: Record<ThreadEntry["verdict"], MessageKey | null> = {
+  approve: "review.thread.approve",
+  "request-changes": "review.thread.requestChanges",
   comment: null,
 };
 
@@ -44,6 +46,7 @@ export function ReviewThread({
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [body, setBody] = useState("");
   const [result, formAction, pending] = useActionState(async (prev: WriteResult | null, form: FormData) => {
     const r = await action(prev, form);
@@ -53,17 +56,17 @@ export function ReviewThread({
   return (
     <section aria-labelledby="thread-heading" className="flex flex-col gap-3">
       <h2 id="thread-heading" className="text-section font-semibold">
-        의견
+        {t("review.thread.heading")}
       </h2>
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">아직 의견이 없습니다</p>
+        <p className="text-sm text-muted-foreground">{t("review.thread.empty")}</p>
       ) : (
-        <ul aria-label="의견 목록" className="flex flex-col gap-2">
+        <ul aria-label={t("review.thread.list")} className="flex flex-col gap-2">
           {entries.map((e, i) => (
             <li key={entryKey(entries, i)} className="rounded-md border p-3 text-sm">
               <div className="mb-1 flex items-center gap-2 text-muted-foreground">
                 <span className="font-medium text-foreground">{e.author}</span>
-                {VERDICT_LABEL[e.verdict] ? <span>{VERDICT_LABEL[e.verdict]}</span> : null}
+                {VERDICT_LABEL[e.verdict] ? <span>{t(VERDICT_LABEL[e.verdict] as MessageKey)}</span> : null}
                 <LocalTime iso={e.at} />
               </div>
               <p className="whitespace-pre-wrap">{e.body}</p>
@@ -78,19 +81,19 @@ export function ReviewThread({
             <input type="hidden" name="repo" value={repo} />
             <input type="hidden" name="changeRequestId" value={changeRequestId} />
             <label htmlFor="thread-body" className="text-sm font-medium">
-              의견
+              {t("review.thread.heading")}
             </label>
             <Textarea id="thread-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
             <WriteResultView result={result} />
             <div>
               <Button type="submit" disabled={pending || body.trim() === ""} aria-busy={pending}>
-                의견 남기기
+                {t("review.thread.submit")}
               </Button>
             </div>
           </form>
         ) : (
           <DisabledReason decision={decision}>
-            <Button type="button">의견 남기기</Button>
+            <Button type="button">{t("review.thread.submit")}</Button>
           </DisabledReason>
         )
       ) : null}

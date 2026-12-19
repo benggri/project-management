@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { Button, Checkbox, Input } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
@@ -17,6 +18,7 @@ export function RequestForm({
   canProxy: boolean;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 }) {
+  const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   const [proxy, setProxy] = useState(false);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.
@@ -29,21 +31,21 @@ export function RequestForm({
       <input type="hidden" name="repo" value={repo} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="request-title" className="text-sm font-medium">
-          제목
+          {t("forms.title")}
         </label>
         <Input id="request-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <MarkdownEditor name="body" value={body} onChange={setBody} label="본문" />
+      <MarkdownEditor name="body" value={body} onChange={setBody} label={t("forms.body")} />
       {canProxy ? (
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={proxy} onCheckedChange={(v) => setProxy(v === true)} name="proxy" />
-            대리 작성
+            {t("forms.request.proxy")}
           </label>
           {proxy ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor="request-requester" className="text-sm font-medium">
-                요청자
+                {t("forms.request.requester")}
               </label>
               <Input id="request-requester" name="requestedBy" required value={requestedBy} onChange={(e) => setRequestedBy(e.target.value)} />
             </div>
@@ -53,7 +55,7 @@ export function RequestForm({
       <WriteResultView result={result} />
       <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
-          요청 등록
+          {t("forms.request.submit")}
         </Button>
       </div>
     </form>

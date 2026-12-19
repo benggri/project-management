@@ -80,7 +80,7 @@ function Column({
           </p>
         ) : null}
       </header>
-      <div role="list" aria-label={`${name} ${count}건`} className="flex flex-1 flex-col gap-2">
+      <div role="list" aria-label={t.t("board.columnCount", { name, count })} className="flex flex-1 flex-col gap-2">
         {children}
       </div>
     </section>
@@ -231,7 +231,7 @@ export function WorkBoard({
   const moveStatus = (base: BoardCard, to: string, focus = false) => {
     if (!decide(base, to).allowed) return;
     patch(base, { status: to });
-    setAnnouncement(`${base.id} → ${t.msg(label(to))}. 저장 전입니다.`);
+    setAnnouncement(t.t("board.moved", { id: base.id, status: t.msg(label(to)) }));
     if (focus) focusAfterRender.current = base.id;
   };
 
@@ -303,14 +303,14 @@ export function WorkBoard({
 
   return (
     <div className="flex flex-col gap-4" aria-busy={saving}>
-      <h1 className="text-title font-semibold">작업 보드</h1>
+      <h1 className="text-title font-semibold">{t.t("board.title")}</h1>
       <BoardFilters values={filters} stories={data.stories} assignees={assignees} onChange={setFilter} />
 
       <form action={formAction} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="owner" value={owner} />
         <input type="hidden" name="repo" value={repo} />
         <input type="hidden" name="changes" value={JSON.stringify(pending)} />
-        <p className="text-sm font-medium">변경 대기 {pending.length}건</p>
+        <p className="text-sm font-medium">{t.t("board.pending", { count: pending.length })}</p>
         {readOnly ? (
           <p className="text-sm text-muted-foreground">
             <MsgText msg={canEdit.reason} />
@@ -318,10 +318,10 @@ export function WorkBoard({
         ) : (
           <>
             <Button type="button" variant="outline" disabled={saving || pending.length === 0} onClick={cancel}>
-              취소
+              {t.t("board.cancel")}
             </Button>
             <Button type="submit" disabled={saving || pending.length === 0}>
-              저장
+              {t.t("board.save")}
             </Button>
           </>
         )}
@@ -381,7 +381,7 @@ export function WorkBoard({
         sensors={sensors}
         collisionDetection={pointerWithin}
         accessibility={{
-          screenReaderInstructions: { draggable: "왼쪽·오른쪽 화살표 키로 카드를 옆 열로 옮깁니다." },
+          screenReaderInstructions: { draggable: t.t("board.dragInstructions") },
           announcements: {
             onDragStart: () => undefined,
             onDragOver: () => undefined,

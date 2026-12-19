@@ -46,7 +46,7 @@ describe("board domain", () => {
   });
 
   it("reapplyPending keeps matching and drops moved", () => {
-    const cards = buildBoardCards(graph(), { review: () => null, lock: (p) => (p.includes("OPS") ? msg("pm.passthrough", { text: "PR #9 잠금" }) : null) });
+    const cards = buildBoardCards(graph(), { review: () => null, lock: (p) => (p.includes("OPS") ? msg("pm.board.sameStatus") : null) });
     const pending: BoardChange[] = [
       { path: T1, status: { from: "in-progress", to: "review" } },
       { path: `${STORY}/task/TASK-002-b.md`, status: { from: "todo", to: "in-progress" } },
@@ -59,7 +59,7 @@ describe("board domain", () => {
     expect(tr(dropped.map((d) => d.message))).toEqual([
       "다른 사람이 먼저 바꿨습니다: TASK-002 todo → weird",
       "TASK-009을(를) 찾을 수 없어 대기에서 뺐습니다",
-      "PR #9 잠금",
+      "같은 상태입니다",
       "다른 사람이 먼저 바꿨습니다: TASK-001 담당 erin → dave",
     ]);
   });
@@ -74,7 +74,7 @@ describe("board domain", () => {
 describe("nextAllowedColumn", () => {
   const columns = [null, "todo", "in-progress", "review", "testing", "done"];
   const card = { ...buildBoardCards(graph(), opts).find((c) => c.id === "TASK-001")!, status: "in-progress" };
-  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const, via: "user" as const } : { allowed: false as const, reason: msg("pm.passthrough", { text: "x" }) });
+  const allow = (ok: string[]) => (to: string) => (ok.includes(to) ? { allowed: true as const, via: "user" as const } : { allowed: false as const, reason: msg("pm.board.sameStatus") });
 
   it("skips disallowed columns", () => {
     expect(nextAllowedColumn(columns, card, 1, allow(["testing", "done"]))).toBe("testing");

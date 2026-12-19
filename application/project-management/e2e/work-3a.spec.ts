@@ -66,9 +66,9 @@ test("bob breaks down FR-001 into new story with task and ops", async ({ page })
   await page.waitForURL("**/requirements/FR-001/breakdown");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("분해: FR-001");
 
-  await page.getByRole("combobox", { name: "Epic 선택" }).selectOption({ label: "EPIC-001 인증" });
-  await page.getByRole("radio", { name: "Story 새로" }).check();
-  await page.getByRole("textbox", { name: "Story 제목" }).fill("네이버 준비");
+  await page.getByRole("combobox", { name: "에픽 선택" }).selectOption({ label: "EPIC-001 인증" });
+  await page.getByRole("radio", { name: "스토리 새로" }).check();
+  await page.getByRole("textbox", { name: "스토리 제목" }).fill("네이버 준비");
 
   await page.getByRole("button", { name: "작업 추가" }).click();
   await page.getByRole("textbox", { name: "작업 1 제목" }).fill("토큰 갱신");
@@ -82,7 +82,7 @@ test("bob breaks down FR-001 into new story with task and ops", async ({ page })
   await page.getByRole("combobox", { name: "작업 1 담당자" }).selectOption({ label: "dave" });
 
   await page.getByRole("button", { name: "작업 추가" }).click();
-  await page.getByRole("combobox", { name: "작업 2 유형" }).selectOption({ label: "OPS" });
+  await page.getByRole("combobox", { name: "작업 2 유형" }).selectOption({ label: "운영 작업" });
   await expect(page.getByRole("combobox", { name: "작업 2 레이어" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "작업 2 제목" }).fill("개발자 센터 등록");
   await page.getByRole("combobox", { name: "작업 2 담당자" }).selectOption({ label: "bob" });
@@ -133,7 +133,7 @@ test("breakdown validation keeps input", async ({ page }) => {
   await page.getByRole("button", { name: "작업 추가" }).click();
   await page.getByRole("textbox", { name: "작업 1 제목" }).fill("남아야 하는 제목");
   await page.getByRole("button", { name: "만들기" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "작업은 Story" })).toContainText("작업은 Story가 있어야 합니다");
+  await expect(page.getByRole("alert").filter({ hasText: "작업은 스토리" })).toContainText("작업은 스토리가 있어야 합니다");
   await expect(page.getByRole("textbox", { name: "작업 1 제목" })).toHaveValue("남아야 하는 제목");
 });
 
@@ -278,7 +278,7 @@ test("manager reassigns and moves unassigned task", async ({ page }) => {
   await expect(page.getByText("변경 대기 1건")).toBeVisible();
   await expect(card(page, "TASK-004")).toHaveAccessibleName(/진행 중, 담당 dave/);
 
-  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "OPS" });
+  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "운영 작업" });
   await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "전체" });
   await drag(page, "OPS-001", "완료");
   await expect(page.getByText("변경 대기 2건")).toBeVisible();
@@ -356,7 +356,7 @@ test("filters changed back to back are all kept and OPS drops the layer", async 
   await page.getByRole("combobox", { name: "담당자" }).selectOption({ label: "dave" });
   await expect(page).toHaveURL(/layer=backend/);
   await expect(page).toHaveURL(/assignee=dave/);
-  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "OPS" });
+  await page.getByRole("combobox", { name: "유형", exact: true }).selectOption({ label: "운영 작업" });
   await expect(page).toHaveURL(/type=ops-task/);
   await expect(page).not.toHaveURL(/layer=/);
   await expect(page.getByRole("combobox", { name: "레이어" })).toBeDisabled();

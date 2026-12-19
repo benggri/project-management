@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import { MsgText } from "@/i18n/msg-text";
+import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/types";
 import type { ReactNode } from "react";
 import type { DocDetail } from "@/lib/pm/detail";
@@ -22,33 +24,33 @@ export function LifecycleBanner({
   repoPath: string;
   reviewHref: string | null;
 }): ReactNode {
+  const { t } = useT();
   const { retired, supersededBy, latest } = lifecycle;
   if (!retired && !pending) return null;
   const pendingText = pending
-    ? (
-        <>
-          <MsgText msg={msg(`pm.lifecycle.verb.${pending.verb}`)} /> {pending.direct ? "반영 대기" : "검토 중"} (PR #
-          {pending.changeRequestId})
-        </>
-      )
+    ? t("detail.banner.pending", {
+        verb: msg(`pm.lifecycle.verb.${pending.verb}`),
+        state: msg(pending.direct ? "detail.banner.direct" : "detail.banner.inReview"),
+        id: pending.changeRequestId,
+      })
     : null;
   return (
     <div className="flex flex-col gap-1 rounded-xl border bg-muted/40 p-4 text-sm">
       {retired ? (
         supersededBy ? (
           <p>
-            대체됨 →{" "}
+            {t("detail.banner.supersededBy")}{" "}
             <Link href={docHrefIn(repoPath, supersededBy.path)} className={LINK}>
               <span className={ID}>{supersededBy.id ?? supersededBy.path}</span> {supersededBy.title}
             </Link>
           </p>
         ) : (
-          <p>폐기됨</p>
+          <p>{t("detail.banner.retired")}</p>
         )
       ) : null}
       {retired && latest && latest.path !== supersededBy?.path ? (
         <p>
-          최신:{" "}
+          {t("detail.banner.latest")}{" "}
           <Link href={docHrefIn(repoPath, latest.path)} className={`${LINK} ${ID}`}>
             {latest.id ?? latest.path}
           </Link>

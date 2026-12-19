@@ -315,7 +315,7 @@ test("21 대량 저장소는 가상화되어 키보드로 마지막 행에 도�
   await page.keyboard.press("End");
   await expect(workTable.getByRole("row", { name: /^TASK-5000/ })).toBeVisible();
   await work.getByLabel("작업 검색").fill("TASK-4999");
-  await expect(work.getByText("5060건 중 1건")).toBeVisible();
+  await expect(work.getByText("5,060건 중 1건")).toBeVisible();
   await expect(workTable.getByRole("row", { name: /^TASK-4999/ })).toBeVisible();
   await work.getByLabel("작업 검색").fill("");
   await shot(page, "21-large-virtualized", trace);

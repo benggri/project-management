@@ -5,7 +5,7 @@ import type { Decision } from "@/lib/pm/permissions";
 
 const NOTICE = "저장소 쓰기 권한이 없어 GitHub App이 대신 PR을 만듭니다. 작성자로 회원님이 기록됩니다.";
 let decision: Decision = { allowed: true, via: "service" };
-vi.mock("@/i18n/server", () => ({ getLocale: async () => "ko" }));
+vi.mock("@/i18n/server", async () => ({ getLocale: async () => "ko", getT: async () => (await import("@/tests/helpers/i18n")).ko }));
 vi.mock("@/lib/with-vcs", () => ({ withVcs: async (fn: (v: unknown) => unknown) => fn({}) }));
 vi.mock("@/lib/pm/permissions", async (orig) => ({
   ...(await orig<typeof import("@/lib/pm/permissions")>()),

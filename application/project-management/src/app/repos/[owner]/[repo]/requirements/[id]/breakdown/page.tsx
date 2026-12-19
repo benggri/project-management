@@ -7,10 +7,10 @@ import { loadBreakdown } from "@/lib/write/breakdown";
 import { loadRepoState } from "@/lib/write/context";
 import { withVcs } from "@/lib/with-vcs";
 import { breakdownAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function BreakdownContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
-  const { owner, repo, id } = await params;
+  const [{ owner, repo, id }, { t }] = await Promise.all([params, getT()]);
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
     return state ? loadBreakdown(vcs, state, id) : null;
@@ -20,13 +20,13 @@ async function BreakdownContent({ params }: { params: Promise<{ owner: string; r
   return (
     <>
       <h1 className="mb-4 text-title font-semibold">
-        분해: {data.start.id} {data.start.title}
+        {t("forms.breakdown.heading", { id: data.start.id, title: data.start.title })}
       </h1>
       {data.decision.allowed ? (
         <BreakdownForm owner={owner} repo={repo} data={data} action={breakdownAction} />
       ) : (
         <DisabledReason decision={data.decision}>
-          <Button type="button">만들기</Button>
+          <Button type="button">{t("forms.create")}</Button>
         </DisabledReason>
       )}
     </>

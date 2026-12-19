@@ -22,10 +22,10 @@ import { loadConversation } from "@/lib/write/conversation";
 import { issueIdOf, loadRepoState, openChangeRequestDocs, permissionContext, reviewPath } from "@/lib/write/context";
 import { LIFECYCLE_SEGMENT, LifecycleContent } from "./lifecycle-content";
 import { changeStatusAction, commentConversationAction, editWorkDocumentAction, recordTestRunAction, updateAssignmentAction } from "./actions";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 
 async function DocContent({ params }: { params: Promise<{ owner: string; repo: string; path: string[] }> }) {
-  const { owner, repo, path: segments } = await params;
+  const [{ owner, repo, path: segments }, { t }] = await Promise.all([params, getT()]);
   if (segments.length > 1 && segments[segments.length - 1] === LIFECYCLE_SEGMENT) {
     return <LifecycleContent owner={owner} repo={repo} segments={segments.slice(0, -1)} />;
   }
@@ -43,13 +43,13 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
     decision.allowed ? (
       <div>
         <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(doc.id!)}/breakdown`} className={buttonVariants({ variant: "outline" })}>
-          분해
+          {t("detail.actions.breakdown")}
         </Link>
       </div>
     ) : (
       <DisabledReason decision={decision}>
         <Button type="button" variant="outline">
-          분해
+          {t("detail.actions.breakdown")}
         </Button>
       </DisabledReason>
     )
@@ -61,20 +61,20 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       testWrite.allowed ? (
         <div>
           <Link href={`/repos/${repoPath}/tests/new?requirement=${encodeURIComponent(doc.path)}`} className={buttonVariants({ variant: "outline" })}>
-            TEST 작성
+            {t("detail.actions.writeTest")}
           </Link>
         </div>
       ) : (
         <DisabledReason decision={testWrite}>
           <Button type="button" variant="outline">
-            TEST 작성
+            {t("detail.actions.writeTest")}
           </Button>
         </DisabledReason>
       )
     ) : undefined;
   const retired = detail.lifecycle.retired;
   const lifecycle = lifecycleDecision(ctx, doc.type);
-  const lifecycleLabel = retired ? "되살리기" : "대체·폐기";
+  const lifecycleLabel = retired ? t("detail.actions.restore") : t("detail.actions.lifecycle");
   const lifecycleEntry =
     ctx.membersKnown && !doc.review?.isNew && LIFECYCLE_TYPES.includes(doc.type) ? (
       lifecycle.allowed ? (
@@ -125,7 +125,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
     const bug = can("bug.create", ctx);
     const bugLink = (
       <Link href={bugFromTestHref(owner, repo, doc.path)} className={buttonVariants({ variant: "outline" })}>
-        버그 만들기
+        {t("write.test.createBug")}
       </Link>
     );
     testRecord = (
@@ -136,7 +136,7 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
         ) : (
           <DisabledReason decision={bug}>
             <Button type="button" variant="outline">
-              버그 만들기
+              {t("write.test.createBug")}
             </Button>
           </DisabledReason>
         )}
@@ -150,12 +150,12 @@ async function DocContent({ params }: { params: Promise<{ owner: string; repo: s
       conversation = (
         <section aria-labelledby="conversation-heading" className="flex flex-col gap-2">
           <h2 id="conversation-heading" className="text-section font-semibold">
-            Issue 댓글
+            {t("detail.conversation.heading")}
           </h2>
           <p className="flex gap-2 text-sm">
-            <span>검토 화면에서 의견을 남기세요</span>
+            <span>{t("detail.conversation.leaveInReview")}</span>
             <Link href={reviewPath(state.ref, doc.review.changeRequestId)} className="underline">
-              검토 화면
+              {t("detail.conversation.reviewScreen")}
             </Link>
           </p>
         </section>

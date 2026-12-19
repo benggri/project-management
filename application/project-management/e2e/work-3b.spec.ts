@@ -118,8 +118,8 @@ const TEST_001 = "/repos/acme/work/docs/test/TEST-001-kakao-login.md";
 test("qa creates test, readies it, records failure then pass", async ({ page }) => {
   await loginAs(page, "frank");
   await page.goto(FR_001);
-  await page.getByRole("link", { name: "TEST 작성" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "새 TEST" })).toBeVisible();
+  await page.getByRole("link", { name: "테스트 작성" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "새 테스트" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "FR-001 카카오 로그인" })).toBeChecked();
   await page.getByLabel("제목").fill("카카오 로그인 실패 처리");
   await shot(page, "60-test-new");
@@ -154,7 +154,7 @@ test("qa creates test, readies it, records failure then pass", async ({ page }) 
 test("failed TEST submit keeps the body", async ({ page }) => {
   await loginAs(page, "frank");
   await page.goto(FR_001);
-  await page.getByRole("link", { name: "TEST 작성" }).click();
+  await page.getByRole("link", { name: "테스트 작성" }).click();
   await page.getByLabel("제목").fill("본문 유지 확인");
   await page.getByRole("textbox", { name: "본문" }).fill("남아 있어야 하는 본문");
   await page.getByRole("checkbox", { name: "FR-001 카카오 로그인" }).uncheck();
@@ -180,8 +180,8 @@ test("qa files bug from failed test", async ({ page }) => {
   await loginAs(page, "frank");
   await page.goto(TEST_001);
   await page.getByRole("link", { name: "버그 만들기" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "새 BUG" })).toBeVisible();
-  await expect(page.getByLabel("Story")).toHaveValue(/STORY-001-kakao\/story\.md$/);
+  await expect(page.getByRole("heading", { level: 1, name: "새 버그" })).toBeVisible();
+  await expect(page.getByLabel("스토리")).toHaveValue(/STORY-001-kakao\/story\.md$/);
   await expect(page.getByRole("textbox", { name: "본문" })).toHaveValue(/관련 TEST: TEST-001/);
   await shot(page, "63-bug-new");
   await page.getByLabel("제목").fill("토큰 갱신 실패");
@@ -201,7 +201,7 @@ test("manager creates release and marks released after tag", async ({ page }) =>
   await loginAs(page, "bob");
   await page.goto("/repos/acme/work");
   await page.getByRole("link", { name: "새 릴리스" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "새 RELEASE" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "새 릴리스" })).toBeVisible();
   await page.getByLabel("날짜").fill("2026-12-20");
   await page.getByLabel("제목").fill("1.1.0");
   await page.getByLabel("태그").fill("v1.1.0");
@@ -238,7 +238,7 @@ test("same date release is refused", async ({ page }) => {
   await page.getByLabel("태그").fill("v9");
   await page.getByRole("checkbox", { name: /^FR-001/ }).check();
   await page.getByRole("button", { name: "만들기" }).click();
-  await expect(page.getByText("같은 날짜의 RELEASE가 이미 있습니다")).toBeVisible();
+  await expect(page.getByText("같은 날짜의 릴리스가 이미 있습니다")).toBeVisible();
 });
 
 test("developer sees disabled new release", async ({ page }) => {
