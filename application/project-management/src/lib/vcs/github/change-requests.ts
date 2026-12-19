@@ -41,6 +41,17 @@ interface GhIssue {
   state: string;
 }
 
+function crState(p: GhPull): ChangeRequest["state"] {
+  if (p.merged_at) return "merged";
+  return p.state === "open" ? "open" : "closed";
+}
+
+function mergeMethodFor(flags: { allow_squash_merge?: boolean; allow_merge_commit?: boolean; allow_rebase_merge?: boolean }) {
+  if (flags.allow_squash_merge !== false) return "squash";
+  if (flags.allow_merge_commit) return "merge";
+  return flags.allow_rebase_merge ? "rebase" : "squash";
+}
+
 async function toChangeRequest(token: string, repo: RepoRef, p: GhPull, appSlug?: string): Promise<ChangeRequest> {
   const files = await githubFetch<{ filename: string; status?: string }[]>(
     token,
@@ -51,7 +62,7 @@ async function toChangeRequest(token: string, repo: RepoRef, p: GhPull, appSlug?
     url: p.html_url,
     title: p.title,
     body: p.body ?? "",
-    state: p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
+    state: crState(p),
     baseBranch: p.base.ref,
     headBranch: p.head.ref,
     headSha: p.head.sha,
@@ -186,14 +197,7 @@ export async function mergeChangeRequest(
     allow_rebase_merge?: boolean;
   }>(token, base);
   const flags = info.data ?? {};
-  const method =
-    flags.allow_squash_merge === true || flags.allow_squash_merge === undefined
-      ? "squash"
-      : flags.allow_merge_commit
-        ? "merge"
-        : flags.allow_rebase_merge
-          ? "rebase"
-          : "squash";
+  const method = mergeMethodFor(flags);
 
   const res = await githubFetch(token, `${base}/pulls/${seg(id)}/merge`, {
     method: "PUT",

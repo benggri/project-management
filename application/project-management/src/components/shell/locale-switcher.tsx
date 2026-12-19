@@ -9,7 +9,7 @@ import { LOCALES } from "@/i18n/locale";
 import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { cn } from "@/lib/utils";
 
-export function LocaleSwitcher({ className }: { className?: string }) {
+export function LocaleSwitcher({ className }: Readonly<{ className?: string }>) {
   const locale = useLocale();
   const { t } = useT();
   const router = useRouter();

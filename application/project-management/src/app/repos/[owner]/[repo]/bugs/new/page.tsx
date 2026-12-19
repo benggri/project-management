@@ -14,10 +14,10 @@ import { getLocale, getT } from "@/i18n/server";
 async function NewBugContent({
   params,
   searchParams,
-}: {
+}: Readonly<{
   params: Promise<{ owner: string; repo: string }>;
   searchParams: Promise<{ test?: string | string[] }>;
-}) {
+}>) {
   const [{ owner, repo }, { test }, { t }] = await Promise.all([params, searchParams, getT()]);
   const testPath = typeof test === "string" ? test : null;
   const data = await withVcs(async (vcs) => {
@@ -44,7 +44,7 @@ async function NewBugContent({
   );
 }
 
-export default function NewBugPage({ params, searchParams }: PageProps<"/repos/[owner]/[repo]/bugs/new">) {
+export default function NewBugPage({ params, searchParams }: Readonly<PageProps<"/repos/[owner]/[repo]/bugs/new">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
       <NewBugContent params={params} searchParams={searchParams} />

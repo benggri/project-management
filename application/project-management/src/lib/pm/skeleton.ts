@@ -32,7 +32,7 @@ export function skeletonStatus(rawPaths: string[], mainDocs: ParsedDoc[]): Skele
   let membersBroken = false;
   if (hasMembersRaw) {
     const doc = mainDocs.find((d) => d.path === MEMBERS_PATH);
-    membersBroken = !doc || doc.type !== "members" || parseMembers(doc).warnings.length > 0;
+    membersBroken = doc?.type !== "members" || parseMembers(doc).warnings.length > 0;
   }
   return { missingIndex, missingMembers, membersBroken, offer: (missingIndex || missingMembers) && !membersBroken };
 }

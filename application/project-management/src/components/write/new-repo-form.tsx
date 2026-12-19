@@ -18,12 +18,12 @@ export function NewRepoForm({
   owners,
   action,
   installUrl = null,
-}: {
+}: Readonly<{
   owners: CreatableOwner[];
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
   // App 모드에서 설치 없는 계정을 후보에서 뺐을 때만 값이 있다.
   installUrl?: string | null;
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.

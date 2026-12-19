@@ -53,14 +53,8 @@ const EXTERNAL_FIELDS = ["x-pm-issue", "x-pm-change-request"];
 const refOf = (d: ParsedDoc): DocRef => ({ path: d.path, id: d.id, title: d.title ?? d.id ?? d.path, type: d.type });
 const byId = (a: ParsedDoc, b: ParsedDoc) => compareIds(a.id ?? a.path, b.id ?? b.path);
 
-export function buildDocDetail(g: DocGraph, path: string): DocDetail | null {
-  const doc = g.byPath.get(path);
-  if (!doc) return null;
-
-  const ancestors: ParsedDoc[] = [];
-  for (let p = g.parentOf(path); p; p = g.parentOf(p.path)) ancestors.unshift(p);
-
-  const outgoing = (LINK_FIELDS[doc.type] ?? []).flatMap((field) => {
+function outgoingLinks(g: DocGraph, doc: ParsedDoc): DocDetail["outgoing"] {
+  return (LINK_FIELDS[doc.type] ?? []).flatMap((field) => {
     const links = linkValues(doc, field)
       .filter((raw) => !isExternal(raw))
       .map((raw) => {
@@ -70,15 +64,28 @@ export function buildDocDetail(g: DocGraph, path: string): DocDetail | null {
       });
     return links.length > 0 ? [{ field, links }] : [];
   });
+}
 
+function incomingLinks(g: DocGraph, doc: ParsedDoc): DocDetail["incoming"] {
   const incomingMap = new Map<string, ParsedDoc[]>();
   for (const d of g.docs) {
-    if (d.path === path) continue;
+    if (d.path === doc.path) continue;
     for (const field of LINK_FIELDS[d.type] ?? []) {
-      if (resolvedLinks(g, d, field).includes(path)) incomingMap.set(field, [...(incomingMap.get(field) ?? []), d]);
+      if (resolvedLinks(g, d, field).includes(doc.path)) incomingMap.set(field, [...(incomingMap.get(field) ?? []), d]);
     }
   }
-  const incoming = [...incomingMap].map(([field, sources]) => ({ field, sources: sources.sort(byId).map(refOf) }));
+  return [...incomingMap].map(([field, sources]) => ({ field, sources: [...sources].sort(byId).map(refOf) }));
+}
+
+export function buildDocDetail(g: DocGraph, path: string): DocDetail | null {
+  const doc = g.byPath.get(path);
+  if (!doc) return null;
+
+  const ancestors: ParsedDoc[] = [];
+  for (let p = g.parentOf(path); p; p = g.parentOf(p.path)) ancestors.unshift(p);
+
+  const outgoing = outgoingLinks(g, doc);
+  const incoming = incomingLinks(g, doc);
 
   const children = g.docs
     .filter((d) => g.parentOf(d.path)?.path === path)

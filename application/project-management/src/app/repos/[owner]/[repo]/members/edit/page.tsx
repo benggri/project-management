@@ -16,7 +16,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { editMembersAction } from "./actions";
 import { getLocale, getT } from "@/i18n/server";
 
-async function MembersEditContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function MembersEditContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const loaded = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -54,7 +54,7 @@ async function MembersEditContent({ params }: { params: Promise<{ owner: string;
   );
 }
 
-export default function MembersEditPage({ params }: PageProps<"/repos/[owner]/[repo]/members/edit">) {
+export default function MembersEditPage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/members/edit">>) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center gap-2">

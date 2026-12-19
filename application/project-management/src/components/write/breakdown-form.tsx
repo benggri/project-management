@@ -30,12 +30,12 @@ export function BreakdownForm({
   repo,
   data,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: BreakdownData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const nextKey = useRef(0);
   const [requirements, setRequirements] = useState<string[]>([data.start.path]);

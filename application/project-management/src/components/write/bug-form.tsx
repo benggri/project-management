@@ -22,12 +22,12 @@ export function BugForm({
   repo,
   data,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: BugFormData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   // 액션 완료 후 React가 비제어 필드를 초기화하므로, 실패 시 입력이 남도록 제어 값으로 둔다.

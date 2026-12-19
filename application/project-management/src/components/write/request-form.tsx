@@ -12,12 +12,12 @@ export function RequestForm({
   repo,
   canProxy,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   canProxy: boolean;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   const [proxy, setProxy] = useState(false);

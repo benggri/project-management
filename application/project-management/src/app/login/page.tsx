@@ -20,7 +20,7 @@ const ERRORS = {
   auth: "shell.login.errors.auth",
 } as const;
 
-async function ErrorAlert({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+async function ErrorAlert({ searchParams }: Readonly<Pick<PageProps<"/login">, "searchParams">>) {
   const [{ error }, { t }] = await Promise.all([searchParams, getT()]);
   const key = typeof error === "string" && Object.hasOwn(ERRORS, error) ? ERRORS[error as keyof typeof ERRORS] : undefined;
   if (!key) return null;
@@ -31,7 +31,7 @@ async function ErrorAlert({ searchParams }: Pick<PageProps<"/login">, "searchPar
   );
 }
 
-export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+export default async function LoginPage({ searchParams }: Readonly<PageProps<"/login">>) {
   const { t } = await getT();
   return (
     <main id="main" className="relative flex flex-1 items-center justify-center p-8">

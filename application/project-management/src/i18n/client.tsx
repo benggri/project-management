@@ -13,7 +13,7 @@ function HtmlLang({ locale }: { locale: Locale }) {
   return null;
 }
 
-export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
+export function I18nProvider({ locale, children }: Readonly<{ locale: Locale; children: ReactNode }>) {
   return (
     <LocaleContext.Provider value={locale}>
       <HtmlLang locale={locale} />

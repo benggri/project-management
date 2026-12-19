@@ -11,6 +11,17 @@ import { getLocale } from "@/i18n/server";
 
 const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
+function parseEdit(item: unknown): MemberEdit | null {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+  const { op, login, roles, layers } = item as Record<string, unknown>;
+  if (typeof login !== "string" || !login) return null;
+  if (op === "remove") return { op, login };
+  if (op !== "add" && op !== "update") return null;
+  if (!isStringList(roles) || !roles.every((r) => (ROLES as readonly string[]).includes(r))) return null;
+  if (!isStringList(layers)) return null;
+  return { op, login, roles: roles as Role[], layers };
+}
+
 function parseEdits(raw: string): MemberEdit[] | null {
   let json: unknown;
   try {
@@ -21,18 +32,9 @@ function parseEdits(raw: string): MemberEdit[] | null {
   if (!Array.isArray(json)) return null;
   const edits: MemberEdit[] = [];
   for (const item of json) {
-    if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
-    const { op, login, roles, layers } = item as Record<string, unknown>;
-    if (typeof login !== "string" || !login) return null;
-    if (op === "remove") {
-      edits.push({ op, login });
-    } else if (op === "add" || op === "update") {
-      if (!isStringList(roles) || !roles.every((r) => (ROLES as readonly string[]).includes(r))) return null;
-      if (!isStringList(layers)) return null;
-      edits.push({ op, login, roles: roles as Role[], layers });
-    } else {
-      return null;
-    }
+    const edit = parseEdit(item);
+    if (!edit) return null;
+    edits.push(edit);
   }
   return edits;
 }

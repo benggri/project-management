@@ -2,7 +2,7 @@ import type { Msg } from "@/i18n/types";
 import { buildChartData, type ChartData } from "@/lib/pm/charts";
 import { buildWorkItems, type WorkItemView } from "@/lib/pm/work";
 import { buildGraph, buildTraceRows, releaseTarget, summarize, tagKey, unsplitReqs, type Summary, type TraceRow } from "@/lib/pm/graph";
-import { parseMembers, reconcileMembers, rolesOf, type ReconciledMember } from "@/lib/pm/members";
+import { parseMembers, reconcileMembers, rolesOf, type MemberEntry, type ReconciledMember } from "@/lib/pm/members";
 import { can, type Decision, type PermissionContext } from "@/lib/pm/permissions";
 import { lifecycleChanges } from "@/lib/pm/lifecycle";
 import { buildMyWork, type MyWorkList } from "@/lib/pm/my-work";
@@ -45,62 +45,11 @@ export type DashboardResult =
       fetchedAt: string;
     };
 
-export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<DashboardResult> {
-  let repo: RepoSummary | null;
-  let snapshot: DocsSnapshot;
-  try {
-    repo = await vcs.getRepository(ref);
-    if (!repo) return { kind: "no-access" };
-    snapshot = await vcs.readDocs(ref, repo.defaultBranch);
-  } catch (e) {
-    if (e instanceof VcsForbiddenError) return { kind: "forbidden" };
-    throw e;
-  }
-  const mainDocs = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
-  const skeleton = skeletonStatus(
-    snapshot.docs.map((d) => d.path),
-    mainDocs,
-  );
-  const ops = opsChangeRequests(
-    snapshot.changeRequests.map((c) => c.changeRequest),
-    repo.defaultBranch,
-  );
-  if (snapshot.docs.length === 0) return { kind: "empty", repo, commitSha: snapshot.commitSha, skeleton, ops };
-
-  const openParsed = snapshot.changeRequests.map((cr) => ({
-    changeRequest: cr.changeRequest,
-    docs: cr.docs.flatMap((raw) => parseDocument(raw) ?? []),
-    filesTruncated: cr.filesTruncated,
-  }));
-  const merged = mergeOpenChangeRequests(mainDocs, openParsed);
-  const parsed = merged.docs;
-  const graph = buildGraph(parsed);
-  const warnings = [...graph.warnings, ...merged.warnings];
-
-  const membersDoc: ParsedDoc | undefined =
-    mainDocs.find((d) => d.path === MEMBERS_PATH) ?? mainDocs.find((d) => d.type === "members");
-  const { entries, warnings: memberWarnings } = parseMembers(membersDoc);
-  // parseDocument 경고는 이미 graph.warnings에 있으므로 members 고유 경고만 추가한다.
-  for (const message of memberWarnings) warnings.push({ path: membersDoc?.path ?? MEMBERS_PATH, message });
-
-  let members: ReconciledMember[] | null = null;
-  const writable = atLeast(repo.permission, "write");
-  // 읽기 전용 멤버도 "내 할 일"(WORK §1.1·§5.8)에 역할이 필요하므로, 역할 파일이 있으면 뷰어를 조회한다.
-  const viewer = writable || membersDoc !== undefined ? (await vcs.getViewer()).login : null;
-  const myRoles = viewer !== null ? rolesOf(viewer, entries) : [];
-  // 쓰기 판단용 역할은 쓰기 권한이 있을 때만 의미가 있다.
-  const roles = writable ? myRoles : [];
-  const permissions: PermissionContext = { roles, permission: repo.permission, membersKnown: membersDoc !== undefined };
-  const membersEdit = can("members.edit", permissions);
-  if (writable) {
-    try {
-      members = reconcileMembers(entries, await vcs.listMembers(ref));
-    } catch (e) {
-      if (!(e instanceof VcsForbiddenError)) throw e;
-    }
-  }
-
-  const defaultRepo = `${ref.owner}/${ref.name}`;
+async function lookupTags(
+  vcs: VcsClient,
+  defaultRepo: string,
+  parsed: ParsedDoc[],
+): Promise<Record<string, boolean | null>> {
   const targets = new Map<string, { repo: string; tag: string }>();
   for (const d of parsed) {
     if (d.type !== "release") continue;
@@ -140,6 +89,68 @@ export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<Dashb
       }
     }),
   );
+  return tagExists;
+}
+
+async function listReconciled(vcs: VcsClient, ref: RepoRef, entries: MemberEntry[]): Promise<ReconciledMember[] | null> {
+  try {
+    return reconcileMembers(entries, await vcs.listMembers(ref));
+  } catch (e) {
+    if (e instanceof VcsForbiddenError) return null;
+    throw e;
+  }
+}
+
+export async function loadDashboard(vcs: VcsClient, ref: RepoRef): Promise<DashboardResult> {
+  let repo: RepoSummary | null;
+  let snapshot: DocsSnapshot;
+  try {
+    repo = await vcs.getRepository(ref);
+    if (!repo) return { kind: "no-access" };
+    snapshot = await vcs.readDocs(ref, repo.defaultBranch);
+  } catch (e) {
+    if (e instanceof VcsForbiddenError) return { kind: "forbidden" };
+    throw e;
+  }
+  const mainDocs = snapshot.docs.flatMap((raw) => parseDocument(raw) ?? []);
+  const skeleton = skeletonStatus(
+    snapshot.docs.map((d) => d.path),
+    mainDocs,
+  );
+  const ops = opsChangeRequests(
+    snapshot.changeRequests.map((c) => c.changeRequest),
+    repo.defaultBranch,
+  );
+  if (snapshot.docs.length === 0) return { kind: "empty", repo, commitSha: snapshot.commitSha, skeleton, ops };
+
+  const openParsed = snapshot.changeRequests.map((cr) => ({
+    changeRequest: cr.changeRequest,
+    docs: cr.docs.flatMap((raw) => parseDocument(raw) ?? []),
+    filesTruncated: cr.filesTruncated,
+  }));
+  const merged = mergeOpenChangeRequests(mainDocs, openParsed);
+  const parsed = merged.docs;
+  const graph = buildGraph(parsed);
+  const warnings = [...graph.warnings, ...merged.warnings];
+
+  const membersDoc: ParsedDoc | undefined =
+    mainDocs.find((d) => d.path === MEMBERS_PATH) ?? mainDocs.find((d) => d.type === "members");
+  const { entries, warnings: memberWarnings } = parseMembers(membersDoc);
+  // parseDocument 경고는 이미 graph.warnings에 있으므로 members 고유 경고만 추가한다.
+  for (const message of memberWarnings) warnings.push({ path: membersDoc?.path ?? MEMBERS_PATH, message });
+
+  const writable = atLeast(repo.permission, "write");
+  // 읽기 전용 멤버도 "내 할 일"(WORK §1.1·§5.8)에 역할이 필요하므로, 역할 파일이 있으면 뷰어를 조회한다.
+  const viewer = writable || membersDoc !== undefined ? (await vcs.getViewer()).login : null;
+  const myRoles = viewer !== null ? rolesOf(viewer, entries) : [];
+  // 쓰기 판단용 역할은 쓰기 권한이 있을 때만 의미가 있다.
+  const roles = writable ? myRoles : [];
+  const permissions: PermissionContext = { roles, permission: repo.permission, membersKnown: membersDoc !== undefined };
+  const members = writable ? await listReconciled(vcs, ref, entries) : null;
+  const membersEdit = can("members.edit", permissions);
+
+  const defaultRepo = `${ref.owner}/${ref.name}`;
+  const tagExists = await lookupTags(vcs, defaultRepo, parsed);
 
   const rows = buildTraceRows(graph, tagExists, defaultRepo);
   const myWork =

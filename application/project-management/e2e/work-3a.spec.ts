@@ -300,7 +300,7 @@ test("protected branch saves go to one direct PR", async ({ page }) => {
   const status = page.getByRole("status").filter({ hasText: "브랜치 보호로 PR 경유 중" });
   await expect(status).toBeVisible();
   await expect(status.getByRole("link", { name: /PR/ })).toBeVisible();
-  await expect(card(page, "TASK-001").locator("xpath=ancestor::*[@role='listitem']").getByRole("link", { name: /변경 검토 중/ })).toBeVisible();
+  await expect(card(page, "TASK-001").locator("xpath=ancestor::li").getByRole("link", { name: /변경 검토 중/ })).toBeVisible();
 
   await page.goto("/repos/acme/work");
   await expect(page.getByRole("status").filter({ hasText: "병합 대기 1건" })).toBeVisible();

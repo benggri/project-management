@@ -73,12 +73,17 @@ export async function editWorkDocumentAction(_prev: WriteResult | null, form: Fo
   );
 }
 
+function passedOf(choice: string): boolean | null {
+  if (choice === "pass") return true;
+  return choice === "fail" ? false : null;
+}
+
 export async function recordTestRunAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const choice = text(form, "result");
   return run(form, (vcs, state) =>
     recordTestRun(vcs, state, {
       path: text(form, "path"),
-      passed: choice === "pass" ? true : choice === "fail" ? false : null,
+      passed: passedOf(choice),
       memo: text(form, "memo"),
     }),
   );

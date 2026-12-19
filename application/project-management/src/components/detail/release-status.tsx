@@ -20,13 +20,13 @@ export function ReleaseStatus({
   data,
   locked,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: DocEditData;
   locked: boolean;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const status = data.status!;
   const [result, formAction, pending] = useActionState(action, null);

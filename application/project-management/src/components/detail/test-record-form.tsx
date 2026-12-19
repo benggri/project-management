@@ -15,13 +15,13 @@ export function TestRecordForm({
   path,
   decision,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   path: string;
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   const [passed, setPassed] = useState("");

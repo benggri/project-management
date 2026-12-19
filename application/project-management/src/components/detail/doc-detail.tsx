@@ -16,7 +16,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";
 
-const FIELD_KEYS = ["x-pm-requirement", "x-pm-requirements", "x-pm-tests", "x-pm-tasks"];
+const FIELD_KEYS = new Set(["x-pm-requirement", "x-pm-requirements", "x-pm-tests", "x-pm-tasks"]);
 
 const text = (v: unknown) => (typeof v === "string" ? v : null);
 
@@ -30,7 +30,7 @@ function renderValue(v: unknown): string {
   return String(v);
 }
 
-function RefLink({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
+function RefLink({ repoPath, doc }: Readonly<{ repoPath: string; doc: DocRef }>) {
   return (
     <Link href={docHrefIn(repoPath, doc.path)} className={cn("underline", doc.id && "font-mono text-[13px] font-medium tabular-nums")}>
       {doc.id ?? doc.title}
@@ -38,7 +38,7 @@ function RefLink({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
   );
 }
 
-function RefItem({ repoPath, doc }: { repoPath: string; doc: DocRef }) {
+function RefItem({ repoPath, doc }: Readonly<{ repoPath: string; doc: DocRef }>) {
   return (
     <li>
       <RefLink repoPath={repoPath} doc={doc} />
@@ -59,21 +59,103 @@ function Section({ title, tip, children }: Readonly<{ title: string; tip?: HelpT
   );
 }
 
+function DocTitle({ doc }: Readonly<{ doc: DocDetail["doc"] }>) {
+  if (!doc.id) return <>{docLabel(doc)}</>;
+  return (
+    <>
+      <span className="font-mono tabular-nums">{doc.id}</span>
+      {doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
+    </>
+  );
+}
+
+function LinkedBody({
+  detail,
+  repoPath,
+  fieldLabel,
+}: Readonly<{ detail: DocDetail; repoPath: string; fieldLabel: (f: string) => string }>) {
+  const { t } = useT();
+  const { outgoing, incoming, children, lifecycle } = detail;
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      {outgoing.length > 0 ? (
+        <div>
+          <h3 className="font-medium">{t("detail.outgoing")}</h3>
+          {outgoing.map((o) => (
+            <div key={o.field} className="mt-1">
+              <p className="text-muted-foreground">{fieldLabel(o.field)}</p>
+              <ul className="list-disc pl-5">
+                {o.links.map((l, idx) =>
+                  l.target ? (
+                    <RefItem key={`${idx}:${l.raw}`} repoPath={repoPath} doc={l.target} />
+                  ) : (
+                    <li key={`${idx}:${l.raw}`}>
+                      <code>{l.raw}</code> <span className="text-muted-foreground">{t("detail.broken")}</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {incoming.length > 0 ? (
+        <div>
+          <h3 className="font-medium">{t("detail.incoming")}</h3>
+          {incoming.map((i) => (
+            <div key={i.field} className="mt-1">
+              <p className="text-muted-foreground">{fieldLabel(i.field)}</p>
+              <ul className="list-disc pl-5">
+                {i.sources.map((s) => (
+                  <RefItem key={s.path} repoPath={repoPath} doc={s} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {lifecycle.replaces.length > 0 ? (
+        <div>
+          <h3 className="font-medium">{t("detail.replaces")}</h3>
+          <ul className="list-disc pl-5">
+            {lifecycle.replaces.map((r) => (
+              <RefItem key={r.path} repoPath={repoPath} doc={r} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {children.length > 0 ? (
+        <div>
+          <h3 className="font-medium">{t("detail.children")}</h3>
+          <ul className="list-disc pl-5">
+            {children.map((c) => (
+              <RefItem key={c.path} repoPath={repoPath} doc={c} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function DocDetailView({
   detail,
   repoPath,
   actions,
   pending = null,
   reviewHref = null,
-}: {
+}: Readonly<{
   detail: DocDetail;
   repoPath: string;
   actions?: ReactNode;
   pending?: ComponentProps<typeof LifecycleBanner>["pending"];
   reviewHref?: string | null;
-}) {
+}>) {
   const { t } = useT();
-  const fieldLabel = (f: string) => `${FIELD_KEYS.includes(f) ? t(`detail.field.${f}` as MessageKey) : f} (${f})`;
+  const fieldLabel = (f: string) => {
+    const name = FIELD_KEYS.has(f) ? t(`detail.field.${f}` as MessageKey) : f;
+    return `${name} (${f})`;
+  };
   const { doc, ancestors, computedStatus, outgoing, incoming, children, external, warnings } = detail;
   const shownStatus = computedStatus ?? doc.status;
   const badge = statusLabel(shownStatus);
@@ -95,17 +177,13 @@ export function DocDetailView({
               </span>
             ))}
             <span>
-              {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
-              {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
-              {!doc.id ? docLabel(doc) : null}
+              <DocTitle doc={doc} />
             </span>
           </nav>
         ) : null}
         <div className="flex items-center gap-2">
           <h1 className="text-title font-semibold">
-            {doc.id ? <span className="font-mono tabular-nums">{doc.id}</span> : null}
-            {doc.id && doc.title && doc.title !== doc.id ? ` ${doc.title}` : null}
-            {!doc.id ? docLabel(doc) : null}
+            <DocTitle doc={doc} />
           </h1>
           <PageHelp section="screen-doc" page={t("detail.page")} />
         </div>
@@ -169,64 +247,7 @@ export function DocDetailView({
 
       <Section title={t("detail.linked")} tip="doc-trace">
         {hasLinks ? (
-          <div className="flex flex-col gap-3 text-sm">
-            {outgoing.length > 0 ? (
-              <div>
-                <h3 className="font-medium">{t("detail.outgoing")}</h3>
-                {outgoing.map((o) => (
-                  <div key={o.field} className="mt-1">
-                    <p className="text-muted-foreground">{fieldLabel(o.field)}</p>
-                    <ul className="list-disc pl-5">
-                      {o.links.map((l, idx) =>
-                        l.target ? (
-                          <RefItem key={`${idx}:${l.raw}`} repoPath={repoPath} doc={l.target} />
-                        ) : (
-                          <li key={`${idx}:${l.raw}`}>
-                            <code>{l.raw}</code> <span className="text-muted-foreground">{t("detail.broken")}</span>
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {incoming.length > 0 ? (
-              <div>
-                <h3 className="font-medium">{t("detail.incoming")}</h3>
-                {incoming.map((i) => (
-                  <div key={i.field} className="mt-1">
-                    <p className="text-muted-foreground">{fieldLabel(i.field)}</p>
-                    <ul className="list-disc pl-5">
-                      {i.sources.map((s) => (
-                        <RefItem key={s.path} repoPath={repoPath} doc={s} />
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {lifecycle.replaces.length > 0 ? (
-              <div>
-                <h3 className="font-medium">{t("detail.replaces")}</h3>
-                <ul className="list-disc pl-5">
-                  {lifecycle.replaces.map((r) => (
-                    <RefItem key={r.path} repoPath={repoPath} doc={r} />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {children.length > 0 ? (
-              <div>
-                <h3 className="font-medium">{t("detail.children")}</h3>
-                <ul className="list-disc pl-5">
-                  {children.map((c) => (
-                    <RefItem key={c.path} repoPath={repoPath} doc={c} />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
+          <LinkedBody detail={detail} repoPath={repoPath} fieldLabel={fieldLabel} />
         ) : (
           <p className="text-sm text-muted-foreground">{t("detail.noLinks")}</p>
         )}
@@ -259,8 +280,8 @@ export function DocDetailView({
       <Section title={t("detail.warnings")}>
         {warnings.length > 0 ? (
           <ul className="flex flex-col gap-1 text-sm">
-            {warnings.map((w, i) => (
-              <li key={i} className="rounded-md border p-2">
+            {warnings.map((w) => (
+              <li key={JSON.stringify(w)} className="rounded-md border p-2">
                 <MsgText msg={w} />
               </li>
             ))}

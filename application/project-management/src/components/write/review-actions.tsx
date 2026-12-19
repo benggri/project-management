@@ -40,7 +40,7 @@ export function ReviewActions({
   action,
   done = false,
   lifecycle,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   changeRequestId: string;
@@ -53,7 +53,7 @@ export function ReviewActions({
   done?: boolean;
   // 수명 변경 요청(대체·폐기·되살리기)이면 변경 요청 닫기를 함께 보인다
   lifecycle?: "supersede" | "retire" | "restore";
-}) {
+}>) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);

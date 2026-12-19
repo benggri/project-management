@@ -12,7 +12,7 @@ import { withVcs } from "@/lib/with-vcs";
 import type { VcsClient } from "@/lib/vcs";
 import { getLocale } from "@/i18n/server";
 
-const VERDICTS: readonly string[] = ["accept", "reject", "approve", "request-changes", "close"];
+const VERDICTS: ReadonlySet<string> = new Set(["accept", "reject", "approve", "request-changes", "close"]);
 
 function reader(form: FormData) {
   return (key: string) => {
@@ -42,7 +42,7 @@ async function withState(
 export async function decideAction(_prev: WriteResult | null, form: FormData): Promise<WriteResult> {
   const text = reader(form);
   const verdict = text("verdict");
-  if (!VERDICTS.includes(verdict)) return invalid(msg("write.unknownVerdict"));
+  if (!VERDICTS.has(verdict)) return invalid(msg("write.unknownVerdict"));
   return withState(form, (vcs, state) =>
     decide(vcs, state, {
       changeRequestId: text("changeRequestId"),

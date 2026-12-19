@@ -52,13 +52,13 @@ function Column({
   dragging,
   reason,
   children,
-}: {
+}: Readonly<{
   status: string | null;
   count: number;
   dragging: boolean;
   reason: Msg | null;
   children: React.ReactNode;
-}) {
+}>) {
   const refused = dragging && reason !== null;
   const { setNodeRef, isOver } = useDroppable({ id: status ?? NONE_KEY, disabled: refused });
   const t = useT();
@@ -82,10 +82,159 @@ function Column({
           </p>
         ) : null}
       </header>
-      <div role="list" aria-label={t.t("board.columnCount", { name, count })} className="flex flex-1 flex-col gap-2">
+      <ul aria-label={t.t("board.columnCount", { name, count })} className="flex flex-1 flex-col gap-2">
         {children}
-      </div>
+      </ul>
     </section>
+  );
+}
+
+function readFilters(params: Pick<URLSearchParams, "get">, roles: readonly string[]): BoardFilterValues {
+  const typeParam = params.get("type");
+  const type = BOARD_TYPES.find((t) => t === typeParam) ?? "task";
+  const defaultAssignee = roles.includes("developer") ? "me" : "all";
+  return {
+    type,
+    story: params.get("story") ?? "",
+    layer: type === "ops-task" ? "" : (params.get("layer") ?? ""),
+    assignee: params.get("assignee") ?? defaultAssignee,
+  };
+}
+
+function useUnloadWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [active]);
+}
+
+function moveDecision(
+  canEdit: Decision,
+  base: BoardCard,
+  to: string,
+  current: string | null,
+  viewer: string,
+  roles: Parameters<typeof canTransition>[0]["roles"],
+): Decision {
+  if (!canEdit.allowed) return canEdit;
+  if (base.lock) return { allowed: false, reason: base.lock };
+  if (to === current) return { allowed: false, reason: msg("pm.board.sameStatus") };
+  if (to === base.rawStatus) return ALLOW;
+  return canTransition({ type: base.type, from: base.rawStatus, to, assignee: base.assignee, viewer, roles });
+}
+
+function matchesFilters(c: BoardCard, filters: BoardFilterValues, viewer: string): boolean {
+  if (c.type !== filters.type) return false;
+  if (filters.story && c.storyPath !== filters.story) return false;
+  if (filters.layer && filters.type !== "ops-task" && c.layer !== filters.layer) return false;
+  const a = filters.assignee;
+  if (a === "all") return true;
+  if (a === "none") return c.assignee === null;
+  return c.assignee?.toLowerCase() === (a === "me" ? viewer : a).toLowerCase();
+}
+
+function nextPending(
+  cur: BoardChange[],
+  base: BoardCard,
+  part: { status?: string; assignee?: string | null },
+): BoardChange[] {
+  const old = cur.find((c) => c.path === base.path);
+  const next: BoardChange = { path: base.path };
+  const status = part.status ?? old?.status?.to;
+  if (status !== undefined && status !== base.rawStatus) next.status = { from: base.rawStatus, to: status };
+  const oldAssignee = old?.assignee ? old.assignee.to : base.assignee;
+  const assignee = part.assignee === undefined ? oldAssignee : part.assignee;
+  if (assignee !== base.assignee) next.assignee = { from: base.assignee, to: assignee };
+  const rest = cur.filter((c) => c.path !== base.path);
+  return next.status || next.assignee ? [...rest, next] : rest;
+}
+
+// 이웃 열이 없거나(undefined) 상태 없음 열(null)이거나, 규칙이 막는 열일 때 안내할 이유.
+function blockedReason(neighbor: string | null | undefined, decide: (to: string) => Decision): Msg {
+  if (neighbor === undefined) return NO_MOVABLE_COLUMN;
+  if (neighbor === null) return NO_STATUS_REASON;
+  const d = decide(neighbor);
+  return d.allowed ? NO_MOVABLE_COLUMN : d.reason;
+}
+
+const shouldRefresh = (code: string | null) => code !== "invalid" && code !== "forbidden";
+
+function candidateNames(candidates: BoardData["candidates"], base: BoardCard): string[] {
+  if (base.type === "ops-task") return candidates.ops;
+  const byLayer = candidates[base.type];
+  return byLayer[base.layer ?? ""] ?? byLayer[""] ?? [];
+}
+
+function assignDecision(canAssign: Decision, base: BoardCard, to: string | null, current: string | null): Decision {
+  if (!canAssign.allowed) return canAssign;
+  if (base.lock) return { allowed: false, reason: base.lock };
+  if (to === current) return { allowed: false, reason: msg("pm.board.currentAssignee") };
+  return ALLOW;
+}
+
+function SaveFeedback({
+  limitMessage,
+  result,
+  withheld,
+  notes,
+  saved,
+}: Readonly<{
+  limitMessage: Msg | null;
+  result: BoardSaveResult["result"] | undefined;
+  withheld: Exclude<BoardSaveResult["result"], { ok: true }> | null;
+  notes: Note[];
+  saved: BoardSaveResult | null;
+}>) {
+  return (
+    <>
+    {limitMessage ? (
+      <Alert variant="destructive" role="alert">
+        <AlertDescription>
+          <MsgText msg={limitMessage} />
+        </AlertDescription>
+      </Alert>
+    ) : null}
+    {result?.ok ? <WriteResultView result={result} /> : null}
+    {withheld?.code === "conflict" && notes.length > 0 ? (
+      <Alert role="status">
+        <AlertDescription>
+          <ul className="list-disc pl-4">
+            {notes.map((n) => (
+              <li key={n.path}>
+                <MsgText msg={n.message} />
+              </li>
+            ))}
+          </ul>
+        </AlertDescription>
+      </Alert>
+    ) : null}
+    {withheld && withheld.code !== "conflict" ? (
+      <Alert variant="destructive" role="alert">
+        <AlertDescription>
+          {saved && saved.rejected.length > 0 ? (
+            <ul className="list-disc pl-4">
+              {saved.rejected.map((r) => (
+                <li key={r.path}>
+                  <MsgText msg={r.message} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <MsgText msg={withheld.message} />
+          )}
+        </AlertDescription>
+      </Alert>
+    ) : null}
+    {withheld?.code === "conflict" && notes.length === 0 ? (
+      <Alert role="status">
+        <AlertDescription>
+          <MsgText msg={withheld.message} />
+        </AlertDescription>
+      </Alert>
+    ) : null}
+    </>
   );
 }
 
@@ -95,26 +244,19 @@ export function WorkBoard({
   data,
   action,
   limit,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: BoardData;
   action: (prev: BoardSaveResult | null, form: FormData) => Promise<BoardSaveResult>;
   limit: { max: number; message: Msg };
-}) {
+}>) {
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const { viewer, roles, canEdit, canAssign } = data;
 
-  const typeParam = params.get("type");
-  const filters: BoardFilterValues = {
-    type: BOARD_TYPES.find((t) => t === typeParam) ?? "task",
-    story: params.get("story") ?? "",
-    layer: params.get("layer") ?? "",
-    assignee: params.get("assignee") ?? (roles.includes("developer") ? "me" : "all"),
-  };
-  if (filters.type === "ops-task") filters.layer = "";
+  const filters = readFilters(params, roles);
 
   // router.replace는 URL을 바로 바꾸지 않으므로, 연달아 바꾼 필터가 서로 덮어쓰지 않게 마지막 쿼리를 들고 있는다.
   const latestQuery = useRef<string | null>(null);
@@ -163,16 +305,11 @@ export function WorkBoard({
     } else if (out.result.ok) {
       setPending([]);
     }
-    if (code !== "invalid" && code !== "forbidden") startRefresh(() => router.refresh());
+    if (shouldRefresh(code)) startRefresh(() => router.refresh());
     return out;
   }, null);
 
-  useEffect(() => {
-    if (pending.length === 0 || saving) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending.length, saving]);
+  useUnloadWarning(pending.length > 0 && !saving);
 
   useEffect(() => {
     const id = focusAfterRender.current;
@@ -184,19 +321,10 @@ export function WorkBoard({
 
   const baseByPath = new Map(data.cards.map((c) => [c.path, c]));
   const pendingByPath = new Map(pending.map((c) => [c.path, c]));
-  const matches = (c: BoardCard) => {
-    if (c.type !== filters.type) return false;
-    if (filters.story && c.storyPath !== filters.story) return false;
-    if (filters.layer && filters.type !== "ops-task" && c.layer !== filters.layer) return false;
-    const a = filters.assignee;
-    if (a === "all") return true;
-    if (a === "none") return c.assignee === null;
-    return c.assignee?.toLowerCase() === (a === "me" ? viewer : a).toLowerCase();
-  };
-  const visible = applyPending(data.cards.filter(matches), pending);
+  const visible = applyPending(data.cards.filter((c) => matchesFilters(c, filters, viewer)), pending);
   const statuses = STATUSES[filters.type];
   const columns: (string | null)[] = visible.some((c) => c.status === null) ? [null, ...statuses] : [...statuses];
-  const assignees = [...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))].sort();
+  const assignees = [...new Set(data.cards.map((c) => c.assignee).filter((a): a is string => a !== null && a !== viewer))].sort((a, b) => a.localeCompare(b));
 
   const readOnly = !canEdit.allowed;
   const effectiveStatus = (base: BoardCard) => {
@@ -204,13 +332,8 @@ export function WorkBoard({
     return c?.status ? c.status.to : base.status;
   };
 
-  const decide = (base: BoardCard, to: string): Decision => {
-    if (!canEdit.allowed) return canEdit;
-    if (base.lock) return { allowed: false, reason: base.lock };
-    if (to === effectiveStatus(base)) return { allowed: false, reason: msg("pm.board.sameStatus") };
-    if (to === base.rawStatus) return ALLOW;
-    return canTransition({ type: base.type, from: base.rawStatus, to, assignee: base.assignee, viewer, roles });
-  };
+  const decide = (base: BoardCard, to: string): Decision =>
+    moveDecision(canEdit, base, to, effectiveStatus(base), viewer, roles);
 
   const patch = (base: BoardCard, part: { status?: string; assignee?: string | null }) => {
     if (!pendingByPath.has(base.path) && pending.length >= limit.max) {
@@ -218,16 +341,7 @@ export function WorkBoard({
       return;
     }
     setLimitMessage(null);
-    setPending((cur) => {
-      const old = cur.find((c) => c.path === base.path);
-      const next: BoardChange = { path: base.path };
-      const status = part.status !== undefined ? part.status : old?.status?.to;
-      if (status !== undefined && status !== base.rawStatus) next.status = { from: base.rawStatus, to: status };
-      const assignee = part.assignee !== undefined ? part.assignee : old?.assignee ? old.assignee.to : base.assignee;
-      if (assignee !== base.assignee) next.assignee = { from: base.assignee, to: assignee };
-      const rest = cur.filter((c) => c.path !== base.path);
-      return next.status || next.assignee ? [...rest, next] : rest;
-    });
+    setPending((cur) => nextPending(cur, base, part));
   };
 
   const moveStatus = (base: BoardCard, to: string, focus = false) => {
@@ -249,16 +363,7 @@ export function WorkBoard({
     if (!base) return;
     const to = nextAllowedColumn(columns, card, dir, (t) => decide(base, t));
     if (to !== null) return moveStatus(base, to, true);
-    const neighbor = columns[columns.indexOf(card.status) + dir];
-    const reason =
-      neighbor === undefined
-        ? NO_MOVABLE_COLUMN
-        : neighbor === null
-          ? NO_STATUS_REASON
-          : (() => {
-              const d = decide(base, neighbor);
-              return d.allowed ? NO_MOVABLE_COLUMN : d.reason;
-            })();
+    const reason = blockedReason(columns[columns.indexOf(card.status) + dir], (to) => decide(base, to));
     setAnnouncement(`${base.id}: ${t.msg(reason)}`);
   };
 
@@ -268,18 +373,11 @@ export function WorkBoard({
     const change = pendingByPath.get(card.path);
     const currentAssignee = change?.assignee ? change.assignee.to : base.assignee;
     const status: MenuOption[] = statuses.map((s) => ({ value: s, label: label(s), decision: decide(base, s) }));
-    const byLayer = base.type === "ops-task" ? null : data.candidates[base.type];
-    const names = byLayer ? (byLayer[base.layer ?? ""] ?? byLayer[""] ?? []) : data.candidates.ops;
+    const names = candidateNames(data.candidates, base);
     const pick = (to: string | null): MenuOption => ({
       value: to,
       label: to ?? msg("pm.board.unassigned"),
-      decision: !canAssign.allowed
-        ? canAssign
-        : base.lock
-          ? { allowed: false, reason: base.lock }
-          : to === currentAssignee
-            ? { allowed: false, reason: msg("pm.board.currentAssignee") }
-            : ALLOW,
+      decision: assignDecision(canAssign, base, to, currentAssignee),
     });
     return { status, assign: [pick(null), ...names.map(pick)] };
   };
@@ -335,51 +433,7 @@ export function WorkBoard({
         )}
       </form>
 
-      {limitMessage ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>
-            <MsgText msg={limitMessage} />
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {result?.ok ? <WriteResultView result={result} /> : null}
-      {withheld?.code === "conflict" && notes.length > 0 ? (
-        <Alert role="status">
-          <AlertDescription>
-            <ul className="list-disc pl-4">
-              {notes.map((n) => (
-                <li key={n.path}>
-                  <MsgText msg={n.message} />
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {withheld && withheld.code !== "conflict" ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>
-            {saved && saved.rejected.length > 0 ? (
-              <ul className="list-disc pl-4">
-                {saved.rejected.map((r) => (
-                  <li key={r.path}>
-                    <MsgText msg={r.message} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <MsgText msg={withheld.message} />
-            )}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {withheld?.code === "conflict" && notes.length === 0 ? (
-        <Alert role="status">
-          <AlertDescription>
-            <MsgText msg={withheld.message} />
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <SaveFeedback limitMessage={limitMessage} result={result} withheld={withheld} notes={notes} saved={saved} />
 
       <div aria-live="polite" className="sr-only">
         {announcement}

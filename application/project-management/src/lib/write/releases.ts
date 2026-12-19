@@ -28,7 +28,7 @@ export interface ReleaseFormData {
 }
 
 
-export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promise<ReleaseFormData> {
+export function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promise<ReleaseFormData> {
   const g = buildGraph(state.docs);
   const requirements = state.docs
     .filter(isApprovedMerged)
@@ -43,12 +43,12 @@ export async function loadReleaseForm(_vcs: VcsClient, state: RepoState): Promis
       requirements: currentLinks(g, d, "x-pm-requirements"),
     }))
     .sort((a, b) => compareIds(a.id, b.id));
-  return {
+  return Promise.resolve({
     today: kstIso(new Date()).slice(0, 10),
     requirements,
     tasks,
     decision: can("release.write", permissionContext(state)),
-  };
+  });
 }
 
 export async function createRelease(
@@ -84,6 +84,7 @@ export async function createRelease(
   const path = releasePath(date);
   if (state.allDocPaths.includes(path)) return invalid(SAME_DATE);
 
+  const bodySuffix = body ? `\n\n${body}` : "";
   const content = createDocument(
     [
       ["type", "release"],
@@ -94,7 +95,7 @@ export async function createRelease(
       ["x-pm-requirements", requirements.map(bundleLink)],
       ["x-pm-tasks", tasks.length > 0 ? tasks.map(bundleLink) : undefined],
     ],
-    `# ${title}${body ? `\n\n${body}` : ""}`,
+    `# ${title}${bodySuffix}`,
   );
   const id = `RELEASE-${date}`;
   const message = contentT(state).t("content.createDoc", { id });

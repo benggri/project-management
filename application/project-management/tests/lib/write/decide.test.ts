@@ -211,7 +211,7 @@ describe("decide", () => {
     const doc = mainDoc(f, FR);
     expect(doc.body).toContain("수정");
     expect(doc.fields["x-pm-review"]).toMatchObject({ result: "approved" });
-    expect((doc.fields["verified"] as unknown[]).length).toBe(2);
+    expect(doc.fields["verified"] as unknown[]).toHaveLength(2);
   });
 
   it("forbids client", async () => {

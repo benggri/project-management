@@ -29,7 +29,8 @@ export function releaseTarget(
   const rawRepo = doc.fields["x-pm-repo"];
   if (rawRepo === undefined || rawRepo === null) return { repo: defaultRepo, tag, warning: null };
   if (typeof rawRepo === "string" && REPO_RE.test(rawRepo)) return { repo: rawRepo, tag, warning: null };
-  return { repo: defaultRepo, tag, warning: msg("pm.warn.repoFormat", { value: String(rawRepo) }) };
+  const value = typeof rawRepo === "string" ? rawRepo : JSON.stringify(rawRepo);
+  return { repo: defaultRepo, tag, warning: msg("pm.warn.repoFormat", { value }) };
 }
 
 export const tagKey = (repo: string, tag: string) => `${repo.toLowerCase()}#${tag}`;
@@ -84,6 +85,27 @@ export function currentLinks(g: DocGraph, doc: ParsedDoc, field: string): string
   return [...out];
 }
 
+function brokenLinks(d: ParsedDoc, field: string, byPath: Map<string, ParsedDoc>): DocGraph["warnings"] {
+  return linkValues(d, field)
+    .filter((link) => !isExternal(link))
+    .filter((link) => {
+      const p = resolveLink(d.path, link);
+      return p === null || !byPath.has(p);
+    })
+    .map((link) => ({ path: d.path, message: msg("pm.warn.brokenLink", { link }) }));
+}
+
+function docWarnings(d: ParsedDoc, byPath: Map<string, ParsedDoc>): DocGraph["warnings"] {
+  const out: DocGraph["warnings"] = [];
+  if (d.type === "release") {
+    const { warning } = releaseTarget(d, "");
+    if (warning) out.push({ path: d.path, message: warning });
+  }
+  for (const message of d.warnings) out.push({ path: d.path, message });
+  for (const field of [...(LINK_FIELDS[d.type] ?? []), "superseded_by"]) out.push(...brokenLinks(d, field, byPath));
+  return out;
+}
+
 export function buildGraph(docs: ParsedDoc[]): DocGraph {
   const byPath = new Map(docs.map((d) => [d.path, d]));
   const byId = new Map<string, ParsedDoc>();
@@ -96,25 +118,7 @@ export function buildGraph(docs: ParsedDoc[]): DocGraph {
     } else byId.set(d.id, d);
   }
 
-  for (const d of docs) {
-    if (d.type === "release") {
-      const { warning } = releaseTarget(d, "");
-      if (warning) warnings.push({ path: d.path, message: warning });
-    }
-    for (const message of d.warnings) warnings.push({ path: d.path, message });
-    for (const field of LINK_FIELDS[d.type] ?? []) {
-      for (const link of linkValues(d, field)) {
-        if (isExternal(link)) continue;
-        const p = resolveLink(d.path, link);
-        if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: msg("pm.warn.brokenLink", { link }) });
-      }
-    }
-    for (const link of linkValues(d, "superseded_by")) {
-      if (isExternal(link)) continue;
-      const p = resolveLink(d.path, link);
-      if (p === null || !byPath.has(p)) warnings.push({ path: d.path, message: msg("pm.warn.brokenLink", { link }) });
-    }
-  }
+  for (const d of docs) warnings.push(...docWarnings(d, byPath));
   warnings.push(...lifecycleWarnings(docs, byPath));
 
   const latestCache = new Map<string, ParsedDoc | null>();

@@ -117,11 +117,9 @@ export function reapplyPending(
   const dropped: { change: BoardChange; message: Msg }[] = [];
   for (const change of pending) {
     const card = byPath.get(change.path);
-    const message = !card
-      ? missingMessage(change.path)
-      : card.lock
-        ? card.lock
-        : staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label);
+    const message = card
+      ? (card.lock ?? staleMessage(change, card.id, { status: card.rawStatus, assignee: card.assignee }, label))
+      : missingMessage(change.path);
     if (message) dropped.push({ change, message });
     else kept.push(change);
   }

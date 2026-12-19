@@ -39,14 +39,14 @@ export function ReviewThread({
   entries,
   decision,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   changeRequestId: string | null;
   entries: ThreadEntry[];
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [body, setBody] = useState("");
   const [result, formAction, pending] = useActionState(async (prev: WriteResult | null, form: FormData) => {
@@ -78,8 +78,7 @@ export function ReviewThread({
           ))}
         </ul>
       )}
-      {changeRequestId ? (
-        decision.allowed ? (
+      {changeRequestId && decision.allowed ? (
           <form action={formAction} className="flex flex-col gap-2">
             <input type="hidden" name="owner" value={owner} />
             <input type="hidden" name="repo" value={repo} />
@@ -95,11 +94,11 @@ export function ReviewThread({
               </Button>
             </div>
           </form>
-        ) : (
-          <DisabledReason decision={decision}>
-            <Button type="button">{t("review.thread.submit")}</Button>
-          </DisabledReason>
-        )
+        ) : null}
+      {changeRequestId && !decision.allowed ? (
+        <DisabledReason decision={decision}>
+          <Button type="button">{t("review.thread.submit")}</Button>
+        </DisabledReason>
       ) : null}
     </section>
   );

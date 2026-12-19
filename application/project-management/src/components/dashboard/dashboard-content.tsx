@@ -34,7 +34,7 @@ const backToList = (label: string) => (
   </div>
 );
 
-export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+export async function DashboardContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const backLink = backToList(t("shell.backToList"));
   const dashboardHelp = <PageHelp section="screen-dashboard" page={t("shell.nav.dashboard")} />;

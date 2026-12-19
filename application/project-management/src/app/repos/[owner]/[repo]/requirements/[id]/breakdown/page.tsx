@@ -11,7 +11,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { breakdownAction } from "./actions";
 import { getLocale, getT } from "@/i18n/server";
 
-async function BreakdownContent({ params }: { params: Promise<{ owner: string; repo: string; id: string }> }) {
+async function BreakdownContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string; id: string }> }>) {
   const [{ owner, repo, id }, { t }] = await Promise.all([params, getT()]);
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -40,7 +40,7 @@ async function BreakdownContent({ params }: { params: Promise<{ owner: string; r
   );
 }
 
-export default function BreakdownPage({ params }: PageProps<"/repos/[owner]/[repo]/requirements/[id]/breakdown">) {
+export default function BreakdownPage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/requirements/[id]/breakdown">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64" />}>
       <BreakdownContent params={params} />

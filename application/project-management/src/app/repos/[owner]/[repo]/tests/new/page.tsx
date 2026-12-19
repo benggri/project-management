@@ -14,10 +14,10 @@ import { getLocale, getT } from "@/i18n/server";
 async function NewTestContent({
   params,
   searchParams,
-}: {
+}: Readonly<{
   params: Promise<{ owner: string; repo: string }>;
   searchParams: Promise<{ requirement?: string | string[] }>;
-}) {
+}>) {
   const [{ owner, repo }, { requirement }, { t }] = await Promise.all([params, searchParams, getT()]);
   const start = typeof requirement === "string" ? requirement : null;
   const data = await withVcs(async (vcs) => {
@@ -44,7 +44,7 @@ async function NewTestContent({
   );
 }
 
-export default function NewTestPage({ params, searchParams }: PageProps<"/repos/[owner]/[repo]/tests/new">) {
+export default function NewTestPage({ params, searchParams }: Readonly<PageProps<"/repos/[owner]/[repo]/tests/new">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
       <NewTestContent params={params} searchParams={searchParams} />

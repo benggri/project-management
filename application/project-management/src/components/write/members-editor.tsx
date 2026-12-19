@@ -193,12 +193,12 @@ export function MembersEditor({
   repo,
   data,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: MembersEditorData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const router = useRouter();
   const [result, formAction, pending] = useActionState(action, null);

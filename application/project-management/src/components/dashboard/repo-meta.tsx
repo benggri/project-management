@@ -8,13 +8,13 @@ export async function RepoMeta({
   defaultBranch,
   commitSha,
   fetchedAt,
-}: {
+}: Readonly<{
   fullName: string;
   isPrivate: boolean;
   defaultBranch: string;
   commitSha: string | null;
   fetchedAt: string;
-}) {
+}>) {
   const { t } = await getT();
   return (
     <div className="flex flex-col gap-1">

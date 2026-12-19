@@ -23,26 +23,114 @@ export interface SplitOutcome {
   error?: WriteResult;
 }
 
+type SplitCtx = {
+  vcs: VcsClient;
+  state: RepoState;
+  head: string;
+  reqId: string;
+  reqLink: string;
+  issue: string | undefined;
+  used: string[];
+};
+
+function checkSplit(state: RepoState, input: { reqPath: string; items: SplitItem[] }) {
+  const d = can("requirement.split", permissionContext(state));
+  if (!d.allowed) return forbidden(d.reason);
+  const req = state.docs.find((doc) => doc.path === input.reqPath);
+  if (req?.type !== "requirement" || isRetired(req)) return invalid(msg("write.split.sourceNotFound"));
+  if (req.status !== "accepted") return invalid(msg("write.split.notAccepted"));
+  if (input.items.length < 1 || input.items.length > MAX_SPLIT_ITEMS) {
+    return invalid(msg("write.split.itemCount", { max: String(MAX_SPLIT_ITEMS) }));
+  }
+  const items = input.items.map((i) => ({ ...i, title: i.title.trim() }));
+  for (const [n, item] of items.entries()) {
+    const problem = validateTitleBody(item.title, item.body);
+    if (problem) return invalid(msg("write.split.itemProblem", { n: String(n + 1), problem }));
+  }
+  return { req, items };
+}
+
+async function splitOne(c: SplitCtx, item: SplitItem): Promise<WriteResult> {
+  const { vcs, state, head, reqId, reqLink, issue, used } = c;
+  const { ref, repo, viewer } = state;
+  const created: ResultLink[] = [];
+  let id = "";
+  try {
+    let path = "";
+    let branch = "";
+    await withNumberingRetry(async () => {
+      created.length = 0;
+      id = nextDocId(item.kind, used);
+      path = newDocPath(item.kind, id, item.title);
+      branch = branchName(id);
+      const content = createDocument(
+        [
+          ["type", TYPE_OF[item.kind]],
+          ["title", item.title],
+          ["x-pm-status", "in-review"],
+          ["x-pm-author", viewer.login],
+          ["x-pm-requirement", reqLink],
+          ["x-pm-issue", issue],
+        ],
+        item.body,
+      );
+      try {
+        // 이미 존재하는 경로는 브랜치를 만들기 전에 걸러 고아 브랜치를 남기지 않는다.
+        if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
+        await vcs.createBranch(ref, branch, head);
+        created.push(branchLink(ref, branch));
+        await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.splitCommit", { id }), files: [{ path, content, baseBlobSha: null }] });
+      } catch (e) {
+        if (created.length > 0) {
+          await discardBranch(vcs, ref, branch, repo.defaultBranch);
+          created.length = 0;
+        }
+        throw e;
+      }
+    }, { isConflict: (e) => e instanceof VcsConflictError, onRetry: () => used.push(path) });
+    used.push(path);
+    try {
+      const sourceNote = contentT(state).t("content.splitSource", { id: reqId });
+      const pr = await vcs.createChangeRequest(ref, {
+        head: branch,
+        base: repo.defaultBranch,
+        title: `[${id}] ${item.title}`,
+        body: issue ? `${sourceNote}\n${issue}` : sourceNote,
+        labels: ["pm:requirement"],
+      });
+      return {
+        ok: true,
+        message: msg("write.split.created", { id }),
+        links: [{ label: "PR", url: pr.url }],
+        redirectTo: reviewPath(ref, pr.id),
+      };
+    } catch (e) {
+      if (e instanceof VcsAuthError) throw e;
+      if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR", url: e.changeRequest.url });
+      console.error(`split partial failure for ${id}`, e);
+      return { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created };
+    }
+  } catch (e) {
+    if (e instanceof VcsAuthError) throw e;
+    try {
+      return toWriteError(e, created);
+    } catch {
+      console.error(`split failure for ${id || item.title}`, e);
+      return { ok: false, code: "partial", message: msg("write.split.failedSeeLog", { what: id || item.title }), links: created };
+    }
+  }
+}
+
 export async function splitRequirement(
   vcs: VcsClient,
   state: RepoState,
   input: { reqPath: string; items: SplitItem[] },
 ): Promise<SplitOutcome> {
-  const { ref, repo, viewer } = state;
+  const { ref, repo } = state;
   const reject = (error: WriteResult): SplitOutcome => ({ results: [], error });
-  const d = can("requirement.split", permissionContext(state));
-  if (!d.allowed) return reject(forbidden(d.reason));
-  const req = state.docs.find((doc) => doc.path === input.reqPath);
-  if (!req || req.type !== "requirement" || isRetired(req)) return reject(invalid(msg("write.split.sourceNotFound")));
-  if (req.status !== "accepted") return reject(invalid(msg("write.split.notAccepted")));
-  if (input.items.length < 1 || input.items.length > MAX_SPLIT_ITEMS) {
-    return reject(invalid(msg("write.split.itemCount", { max: String(MAX_SPLIT_ITEMS) })));
-  }
-  const items = input.items.map((i) => ({ ...i, title: i.title.trim() }));
-  for (const [n, item] of items.entries()) {
-    const problem = validateTitleBody(item.title, item.body);
-    if (problem) return reject(invalid(msg("write.split.itemProblem", { n: String(n + 1), problem })));
-  }
+  const checked = checkSplit(state, input);
+  if ("ok" in checked) return reject(checked);
+  const { req, items } = checked;
 
   const head = await vcs.getBranchHead(ref, repo.defaultBranch).catch((e) => e);
   if (head instanceof Error) return reject(toWriteError(head));
@@ -53,83 +141,17 @@ export async function splitRequirement(
     return reject(toWriteError(e));
   }
 
-  const reqId = req.id ?? req.path;
-  const reqLink = `/requirements/${req.path.split("/").pop()}`;
-  const issue = typeof req.fields["x-pm-issue"] === "string" ? req.fields["x-pm-issue"] : undefined;
-  const used = [...state.allDocPaths];
+  const issueField = req.fields["x-pm-issue"];
+  const c: SplitCtx = {
+    vcs,
+    state,
+    head,
+    reqId: req.id ?? req.path,
+    reqLink: `/requirements/${req.path.split("/").pop()}`,
+    issue: typeof issueField === "string" ? issueField : undefined,
+    used: [...state.allDocPaths],
+  };
   const results: SplitOutcome["results"] = [];
-
-  for (const item of items) {
-    const created: ResultLink[] = [];
-    let id = "";
-    try {
-      let path = "";
-      let branch = "";
-      await withNumberingRetry(async () => {
-        created.length = 0;
-        id = nextDocId(item.kind, used);
-        path = newDocPath(item.kind, id, item.title);
-        branch = branchName(id);
-        const content = createDocument(
-          [
-            ["type", TYPE_OF[item.kind]],
-            ["title", item.title],
-            ["x-pm-status", "in-review"],
-            ["x-pm-author", viewer.login],
-            ["x-pm-requirement", reqLink],
-            ["x-pm-issue", issue],
-          ],
-          item.body,
-        );
-        try {
-          // 이미 존재하는 경로는 브랜치를 만들기 전에 걸러 고아 브랜치를 남기지 않는다.
-          if (await vcs.readFile(ref, repo.defaultBranch, path)) throw new VcsConflictError("path exists");
-          await vcs.createBranch(ref, branch, head);
-          created.push(branchLink(ref, branch));
-          await vcs.commitFiles(ref, branch, { message: contentT(state).t("content.splitCommit", { id }), files: [{ path, content, baseBlobSha: null }] });
-        } catch (e) {
-          if (created.length > 0) {
-            await discardBranch(vcs, ref, branch, repo.defaultBranch);
-            created.length = 0;
-          }
-          throw e;
-        }
-      }, { isConflict: (e) => e instanceof VcsConflictError, onRetry: () => used.push(path) });
-      used.push(path);
-      try {
-        const pr = await vcs.createChangeRequest(ref, {
-          head: branch,
-          base: repo.defaultBranch,
-          title: `[${id}] ${item.title}`,
-          body: `${contentT(state).t("content.splitSource", { id: reqId })}${issue ? `\n${issue}` : ""}`,
-          labels: ["pm:requirement"],
-        });
-        results.push({
-          item,
-          result: {
-            ok: true,
-            message: msg("write.split.created", { id }),
-            links: [{ label: "PR", url: pr.url }],
-            redirectTo: reviewPath(ref, pr.id),
-          },
-        });
-      } catch (e) {
-        if (e instanceof VcsAuthError) throw e;
-        if (e instanceof VcsChangeRequestPartialError) created.push({ label: "PR", url: e.changeRequest.url });
-        console.error(`split partial failure for ${id}`, e);
-        results.push({ item, result: { ok: false, code: "partial", message: PARTIAL_MESSAGE(id), links: created } });
-      }
-    } catch (e) {
-      if (e instanceof VcsAuthError) throw e;
-      let result: WriteResult;
-      try {
-        result = toWriteError(e, created);
-      } catch {
-        console.error(`split failure for ${id || item.title}`, e);
-        result = { ok: false, code: "partial", message: msg("write.split.failedSeeLog", { what: id || item.title }), links: created };
-      }
-      results.push({ item, result });
-    }
-  }
+  for (const item of items) results.push({ item, result: await splitOne(c, item) });
   return { results };
 }

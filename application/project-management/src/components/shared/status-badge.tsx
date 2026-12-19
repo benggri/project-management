@@ -15,11 +15,11 @@ export function StatusBadge({
   tone,
   icon: Icon,
   children,
-}: {
+}: Readonly<{
   tone: Tone;
   icon: LucideIcon;
   children: React.ReactNode;
-}) {
+}>) {
   return (
     <span
       className={cn(

@@ -70,7 +70,7 @@ describe("LifecycleForm", () => {
   it("existing method lists candidates and disables submit when none", async () => {
     await mount(base);
     await act(async () => radio("기존 문서로 대체").click());
-    expect(host.querySelectorAll("select[name=target] option").length).toBe(2);
+    expect(host.querySelectorAll("select[name=target] option")).toHaveLength(2);
     await act(async () => root!.unmount());
     host.remove();
     await mount({ ...base, candidates: [] });

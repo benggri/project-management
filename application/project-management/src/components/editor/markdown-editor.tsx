@@ -12,14 +12,14 @@ export function MarkdownEditor({
   initialValue = "",
   label,
   maxLength,
-}: {
+}: Readonly<{
   name: string;
   value: string;
   onChange: (value: string) => void;
   initialValue?: string;
   label: string;
   maxLength?: number;
-}) {
+}>) {
   const { t } = useT();
   const id = useId();
   const dirty = value !== initialValue;

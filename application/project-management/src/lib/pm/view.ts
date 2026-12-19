@@ -2,6 +2,7 @@ import { compareIds } from "@/lib/pm/compare";
 import type { Summary, TraceRow } from "@/lib/pm/graph";
 import { breakdownAction } from "@/lib/pm/breakdown";
 import type { Decision, PermissionContext } from "@/lib/pm/permissions";
+import { retiredKind } from "@/lib/pm/lifecycle";
 import { reviewBadge, type ReviewBadge } from "@/lib/pm/review";
 
 export type TagState = "found" | "missing" | "unknown";
@@ -37,7 +38,10 @@ export const EMPTY_FILTER: TraceFilter = {
   query: "", kind: "all", approval: "all", failedOnly: false, includeRetired: false,
 };
 
-const tagState = (exists: boolean | null): TagState => (exists === true ? "found" : exists === false ? "missing" : "unknown");
+const tagState = (exists: boolean | null): TagState => {
+  if (exists === null) return "unknown";
+  return exists ? "found" : "missing";
+};
 
 export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | null = null): TraceView[] {
   return rows.map((r) => ({
@@ -61,7 +65,7 @@ export function toTraceViews(rows: TraceRow[], permissions: PermissionContext | 
       tag: x.tag,
       tagState: x.tag === null ? null : tagState(x.tagExists),
     })),
-    retired: r.retired ? (r.superseded ? "superseded" : "retired") : null,
+    retired: retiredKind(r.retired, r.superseded),
   }));
 }
 

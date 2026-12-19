@@ -1,3 +1,4 @@
+import { stripTrailing } from "@/lib/strings";
 import { githubApiUrl } from "@/lib/env";
 import { githubFetch } from "@/lib/vcs/github/http";
 import { toPermission } from "@/lib/vcs/github/permission";
@@ -9,17 +10,17 @@ export interface GhRepo {
   private: boolean;
   default_branch: string;
   owner: { login: string };
-  permissions?: Parameters<typeof toPermission>[0];
+  permissions?: NonNullable<Parameters<typeof toPermission>[0]>;
 }
 
 export function nextPath(link: string | null): string | null {
-  const m = link?.match(/<([^>]+)>\s*;\s*rel="next"/);
-  if (!m) return null;
+  const target = [...(link ?? "").matchAll(/<([^<>]+)>([^<]*)/g)].find((m) => /^\s*;\s*rel="next"/.test(m[2]))?.[1];
+  if (!target) return null;
   try {
-    const url = new URL(m[1]);
+    const url = new URL(target);
     const api = new URL(githubApiUrl());
     if (url.origin !== api.origin) return null;
-    const prefix = api.pathname.replace(/\/+$/, "");
+    const prefix = stripTrailing(api.pathname, "/");
     const path = url.pathname.startsWith(`${prefix}/`) ? url.pathname.slice(prefix.length) : url.pathname;
     return path + url.search;
   } catch {

@@ -25,12 +25,12 @@ export function BoardFilters({
   stories,
   assignees,
   onChange,
-}: {
+}: Readonly<{
   values: BoardFilterValues;
   stories: { path: string; label: string }[];
   assignees: string[];
   onChange: (key: keyof BoardFilterValues, value: string) => void;
-}) {
+}>) {
   const { t } = useT();
   const field = "flex flex-col gap-1 text-sm";
   return (

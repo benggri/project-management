@@ -17,7 +17,7 @@ export function DashboardSections({
   charts,
   work,
   split,
-}: {
+}: Readonly<{
   views: TraceView[];
   repoPath: string;
   attention: Attention;
@@ -27,7 +27,7 @@ export function DashboardSections({
   charts: ReactNode;
   work: ReactNode;
   split?: Decision | null;
-}) {
+}>) {
   const [filter, setFilter] = useState<TraceFilter>(EMPTY_FILTER);
   const apply = (patch: Partial<TraceFilter>) => {
     setFilter({ ...EMPTY_FILTER, ...patch });

@@ -45,7 +45,7 @@ describe("mobile chrome", () => {
     expect(button).toBeDefined();
     // 별도 모바일 줄 없이 데스크톱 사이드바만 남는다.
     const sidebarRoot = container.querySelector("aside")!;
-    expect(container.querySelectorAll(".md\\:hidden").length).toBe(1);
+    expect(container.querySelectorAll(".md\\:hidden")).toHaveLength(1);
     expect(slot?.classList.contains("md:hidden")).toBe(true);
     expect(sidebarRoot.contains(button!)).toBe(false);
     expect(header.props.className).toContain("h-12");

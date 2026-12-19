@@ -8,7 +8,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { saveBoardAction } from "./actions";
 import { getLocale } from "@/i18n/server";
 
-async function BoardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function BoardContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const { owner, repo } = await params;
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -27,7 +27,7 @@ async function BoardContent({ params }: { params: Promise<{ owner: string; repo:
   );
 }
 
-export default function BoardPage({ params }: PageProps<"/repos/[owner]/[repo]/board">) {
+export default function BoardPage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/board">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64" />}>
       <BoardContent params={params} />

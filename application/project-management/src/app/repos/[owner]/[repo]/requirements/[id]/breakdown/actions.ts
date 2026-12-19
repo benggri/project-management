@@ -33,8 +33,10 @@ export async function breakdownAction(_prev: WriteResult | null, form: FormData)
     return invalid(FORMAT_ERROR);
   }
 
-  const target = (mode: string, path: string, title: string) =>
-    mode === "new" ? { title } : mode === "existing" && path ? { existing: path } : null;
+  const target = (mode: string, path: string, title: string) => {
+    if (mode === "new") return { title };
+    return mode === "existing" && path ? { existing: path } : null;
+  };
   const input: BreakdownInput = {
     requirements: all("requirements"),
     epic: target(text("epicMode"), text("epicPath"), text("epicTitle")),

@@ -99,43 +99,49 @@ function dashBefore(s: string, nodeStart: number): number {
   return j;
 }
 
+function replaceFlowList(s: string, node: YAMLSeq, key: string, dropped: unknown[], toAdd: string[]): string {
+  const [a, b] = rng(node);
+  if (/(^|\s)#/.test(s.slice(a, b))) throw new FrontMatterError(msg("pm.frontMatter.listComment", { key }));
+  const parts = node.items
+    .filter((it) => !dropped.includes(it))
+    .map((it) => s.slice(rng(it)[0], rng(it)[1]))
+    .concat(toAdd.map(fmt));
+  const pad = s.slice(a, b).startsWith("[ ") ? " " : "";
+  return splice(s, a, b, parts.length ? `[${pad}${parts.join(", ")}${pad}]` : "[]");
+}
+
+function editBlockList(s: string, eol: string, node: YAMLSeq, dropped: unknown[], toAdd: string[]): string {
+  let out = s;
+  const last = node.items.at(-1);
+  if (toAdd.length && last) {
+    const dash = dashBefore(s, rng(last)[0]);
+    const pre = s.slice(lineStart(s, dash), dash);
+    out = insertLinesAfter(out, lineEndAfter(s, trimBack(s, rng(last)[1])), toAdd.map((v) => `${pre}- ${fmt(v)}`), eol);
+  }
+  for (const it of [...dropped].reverse()) {
+    const dash = dashBefore(s, rng(it)[0]);
+    out = splice(out, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(it)[1])), "");
+  }
+  return out;
+}
+
+function setExistingList(s: string, eol: string, node: YAMLSeq, key: string, desired: string[], isKnown: (v: string) => boolean): string {
+  const knownItem = (it: unknown): it is Scalar<string> => isStr(it) && isKnown(it.value);
+  const have = new Set(node.items.filter(knownItem).map((it) => it.value));
+  const want = new Set(desired);
+  if (want.size === have.size && [...want].every((v) => have.has(v))) return s;
+  const toAdd = desired.filter((v) => !have.has(v));
+  const dropped = node.items.filter((it) => knownItem(it) && !want.has(it.value));
+  return node.flow ? replaceFlowList(s, node, key, dropped, toAdd) : editBlockList(s, eol, node, dropped, toAdd);
+}
+
 function setList(s: string, eol: string, map: YAMLMap, key: string, desired: string[], isKnown: (v: string) => boolean): string {
   const idx = findPair(map, key);
   const pair = idx >= 0 ? (map.items[idx] as Pair) : undefined;
   const node = pair?.value;
   const text = `[${desired.map(fmt).join(", ")}]`;
 
-  if (isSeq(node)) {
-    const knownItem = (it: unknown): it is Scalar<string> => isStr(it) && isKnown(it.value);
-    const have = new Set(node.items.filter(knownItem).map((it) => it.value));
-    const want = new Set(desired);
-    if (want.size === have.size && [...want].every((v) => have.has(v))) return s;
-    const toAdd = desired.filter((v) => !have.has(v));
-    const dropped = node.items.filter((it) => knownItem(it) && !want.has(it.value));
-    if (node.flow) {
-      const [a, b] = rng(node);
-      if (/(^|\s)#/.test(s.slice(a, b))) throw new FrontMatterError(msg("pm.frontMatter.listComment", { key }));
-      const parts = node.items
-        .filter((it) => !dropped.includes(it))
-        .map((it) => s.slice(rng(it)[0], rng(it)[1]))
-        .concat(toAdd.map(fmt));
-      const pad = s.slice(a, b).startsWith("[ ") ? " " : "";
-      return splice(s, a, b, parts.length ? `[${pad}${parts.join(", ")}${pad}]` : "[]");
-    }
-    let out = s;
-    const last = node.items[node.items.length - 1];
-    if (toAdd.length && last) {
-      const dash = dashBefore(s, rng(last)[0]);
-      const pre = s.slice(lineStart(s, dash), dash);
-      out = insertLinesAfter(out, lineEndAfter(s, trimBack(s, rng(last)[1])), toAdd.map((v) => `${pre}- ${fmt(v)}`), eol);
-    }
-    for (const it of [...dropped].reverse()) {
-      const dash = dashBefore(s, rng(it)[0]);
-      out = splice(out, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(it)[1])), "");
-    }
-    return out;
-  }
-
+  if (isSeq(node)) return setExistingList(s, eol, node, key, desired, isKnown);
   if (pair && node && rng(node)[1] > rng(node)[0]) return splice(s, rng(node)[0], rng(node)[1], text);
   if (pair) {
     const colon = s.indexOf(":", rng(pair.key)[1]);
@@ -174,6 +180,43 @@ function rootSeq(doc: ReturnType<typeof parseYamlDoc>): { map: YAMLMap | null; n
   return { map, node: map && pairIdx >= 0 ? (map.items[pairIdx] as Pair).value : undefined, pairIdx };
 }
 
+function removeMember(s: string, seq: YAMLSeq | null, idx: number): string {
+  if (!seq || idx < 0) return s;
+  if (seq.flow) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
+  const item = seq.items[idx];
+  const dash = dashBefore(s, rng(item)[0]);
+  return splice(s, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(item)[1])), "");
+}
+
+function updateMember(s: string, eol: string, edit: Exclude<MemberEdit, { op: "remove" }>, seq: YAMLSeq | null, idx: number): string {
+  if (!seq || idx < 0) return s;
+  const roles = ROLES.filter((r) => edit.roles.includes(r)) as string[];
+  let out = setList(s, eol, seq.items[idx] as YAMLMap, "roles", roles, isRole);
+  const map2 = () => {
+    const again = rootSeq(parseYamlDoc(out)).node as YAMLSeq;
+    return again.items[idx] as YAMLMap;
+  };
+  const layers = [...new Set(edit.layers)];
+  if (layers.length > 0) return setList(out, eol, map2(), "layers", layers, () => true);
+  if (layersHaveValue(map2())) out = deleteKey(out, map2(), "layers");
+  return out;
+}
+
+function addToSeq(s: string, eol: string, seq: YAMLSeq, lines: (pre: string) => string[]): string {
+  if (seq.flow && seq.items.length) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
+  if (!seq.flow) {
+    const last = seq.items.at(-1)!;
+    const dash = dashBefore(s, rng(last)[0]);
+    const pre = s.slice(lineStart(s, dash), dash);
+    return insertLinesAfter(s, lineEndAfter(s, trimBack(s, rng(last)[1])), lines(pre), eol);
+  }
+  const [a, b] = rng(seq);
+  let from = a;
+  while (from > 0 && /[ \t]/.test(s[from - 1])) from--;
+  const cleared = splice(s, from, b, "");
+  return insertLinesAfter(cleared, lineEndAfter(cleared, from), lines("  "), eol);
+}
+
 function applyOne(s: string, edit: MemberEdit, eol: string): string {
   const doc = parseYamlDoc(s);
   const { map: root, node, pairIdx } = rootSeq(doc);
@@ -181,30 +224,8 @@ function applyOne(s: string, edit: MemberEdit, eol: string): string {
   if (node && !seq && !(isScalar(node) && node.value === null)) throw new FrontMatterError(msg("pm.frontMatter.membersNotArray"));
   const idx = seq ? findIndex(seq, edit.login) : -1;
 
-  if (edit.op === "remove") {
-    if (!seq || idx < 0) return s;
-    if (seq.flow) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
-    const item = seq.items[idx];
-    const dash = dashBefore(s, rng(item)[0]);
-    return splice(s, lineStart(s, dash), lineEndAfter(s, trimBack(s, rng(item)[1])), "");
-  }
-
-  if (edit.op === "update") {
-    if (!seq || idx < 0) return s;
-    const roles = ROLES.filter((r) => edit.roles.includes(r)) as string[];
-    let out = setList(s, eol, seq.items[idx] as YAMLMap, "roles", roles, isRole);
-    const map2 = () => {
-      const again = rootSeq(parseYamlDoc(out)).node as YAMLSeq;
-      return again.items[idx] as YAMLMap;
-    };
-    const layers = [...new Set(edit.layers)];
-    if (layers.length === 0) {
-      if (layersHaveValue(map2())) out = deleteKey(out, map2(), "layers");
-    } else {
-      out = setList(out, eol, map2(), "layers", layers, () => true);
-    }
-    return out;
-  }
+  if (edit.op === "remove") return removeMember(s, seq, idx);
+  if (edit.op === "update") return updateMember(s, eol, edit, seq, idx);
 
   if (idx >= 0) return s;
   const roles = ROLES.filter((r) => edit.roles.includes(r));
@@ -214,20 +235,7 @@ function applyOne(s: string, edit: MemberEdit, eol: string): string {
     `${pre}  roles: [${roles.join(", ")}]`,
     ...(layers.length ? [`${pre}  layers: [${layers.map(fmt).join(", ")}]`] : []),
   ];
-  if (seq) {
-    if (seq.flow && seq.items.length) throw new FrontMatterError(msg("pm.frontMatter.flowMembers"));
-    if (!seq.flow) {
-      const last = seq.items[seq.items.length - 1];
-      const dash = dashBefore(s, rng(last)[0]);
-      const pre = s.slice(lineStart(s, dash), dash);
-      return insertLinesAfter(s, lineEndAfter(s, trimBack(s, rng(last)[1])), lines(pre), eol);
-    }
-    const [a, b] = rng(seq);
-    let from = a;
-    while (from > 0 && /[ \t]/.test(s[from - 1])) from--;
-    const cleared = splice(s, from, b, "");
-    return insertLinesAfter(cleared, lineEndAfter(cleared, from), lines("  "), eol);
-  }
+  if (seq) return addToSeq(s, eol, seq, lines);
   if (root && pairIdx >= 0) {
     const pair = root.items[pairIdx] as Pair;
     const colon = s.indexOf(":", rng(pair.key)[1]);

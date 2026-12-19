@@ -6,7 +6,7 @@ import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { WriteResult } from "@/lib/write/result";
 
-export function WriteResultView({ result, onReload }: { result: WriteResult | null; onReload?: () => void }) {
+export function WriteResultView({ result, onReload }: Readonly<{ result: WriteResult | null; onReload?: () => void }>) {
   const { t } = useT();
   if (!result) return null;
   return (

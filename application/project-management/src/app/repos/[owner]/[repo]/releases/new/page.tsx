@@ -11,7 +11,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { createReleaseAction } from "./actions";
 import { getLocale, getT } from "@/i18n/server";
 
-async function NewReleaseContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function NewReleaseContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const data = await withVcs(async (vcs) => {
     const state = await loadRepoState(vcs, owner, repo, await getLocale());
@@ -37,7 +37,7 @@ async function NewReleaseContent({ params }: { params: Promise<{ owner: string; 
   );
 }
 
-export default function NewReleasePage({ params }: PageProps<"/repos/[owner]/[repo]/releases/new">) {
+export default function NewReleasePage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/releases/new">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
       <NewReleaseContent params={params} />

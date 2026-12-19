@@ -92,13 +92,13 @@ export async function MembersPanel({
   members,
   editDecision,
   pendingMembers,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   members: ReconciledMember[] | null;
   editDecision: Decision;
   pendingMembers: ChangeRequest[];
-}) {
+}>) {
   const { t } = await getT();
   const header = <MembersHeader owner={owner} repo={repo} editDecision={editDecision} pendingMembers={pendingMembers} t={t} />;
   if (members === null) {

@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { HelpTip } from "@/components/help/help-tip";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -17,7 +17,7 @@ const moreLink = (href: Exclude<MyWorkList["moreHref"], "expand">, repoPath: str
     trace: "#trace",
   })[href];
 
-function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
+function Item({ item, repoPath }: Readonly<{ item: MyWorkItem; repoPath: string }>) {
   const href =
     item.href === "review"
       ? `/repos/${repoPath}/reviews/${encodeURIComponent(item.reviewId ?? "")}`
@@ -42,10 +42,25 @@ function Item({ item, repoPath }: { item: MyWorkItem; repoPath: string }) {
   );
 }
 
-function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
+function WorkList({ list, repoPath }: Readonly<{ list: MyWorkList; repoPath: string }>) {
   const { t, msg } = useT();
   const [expanded, setExpanded] = useState(false);
   const items = expanded ? [...list.items, ...list.rest] : list.items;
+  const moreLabel = t("dashboard.myWork.more", { count: list.more });
+  let more: ReactNode = null;
+  if (list.more > 0 && list.moreHref !== "expand") {
+    more = (
+      <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
+        {moreLabel}
+      </Link>
+    );
+  } else if (list.more > 0 && !expanded) {
+    more = (
+      <button type="button" className="self-start text-sm underline" onClick={() => setExpanded(true)}>
+        {moreLabel}
+      </button>
+    );
+  }
   return (
     <section aria-label={msg(list.title)} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
       <h3 className="font-medium">
@@ -60,22 +75,12 @@ function WorkList({ list, repoPath }: { list: MyWorkList; repoPath: string }) {
           ))}
         </ul>
       )}
-      {list.more > 0 && list.moreHref === "expand" ? (
-        expanded ? null : (
-          <button type="button" className="self-start text-sm underline" onClick={() => setExpanded(true)}>
-            {t("dashboard.myWork.more", { count: list.more })}
-          </button>
-        )
-      ) : list.more > 0 && list.moreHref !== "expand" ? (
-        <Link href={moreLink(list.moreHref, repoPath)} className="text-sm underline">
-          {t("dashboard.myWork.more", { count: list.more })}
-        </Link>
-      ) : null}
+      {more}
     </section>
   );
 }
 
-export function MyWork({ lists, repoPath }: { lists: MyWorkList[]; repoPath: string }) {
+export function MyWork({ lists, repoPath }: Readonly<{ lists: MyWorkList[]; repoPath: string }>) {
   const { t } = useT();
   return (
     <section id="my-work" aria-labelledby="my-work-heading" className="flex scroll-mt-36 md:scroll-mt-24 flex-col gap-3">

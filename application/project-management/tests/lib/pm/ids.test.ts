@@ -12,7 +12,7 @@ describe("ids", () => {
   it("slugify", () => {
     expect(slugify("Social Login!")).toBe("social-login");
     expect(slugify("소셜 로그인")).toBe("");
-    expect(slugify("a".repeat(60)).length).toBe(40);
+    expect(slugify("a".repeat(60))).toHaveLength(40);
   });
 
   it("newDocPath", () => {

@@ -1,5 +1,5 @@
 import { msg, type Msg } from "@/i18n/types";
-import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import { bundleLink, nextDocId, slugSuffix } from "@/lib/pm/ids";
 import { isRetired } from "@/lib/pm/lifecycle";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import { createDocument } from "@/lib/pm/okf-write";
@@ -53,25 +53,54 @@ export const MAX_TITLE = 100;
 export const TITLE_PROBLEM: Msg = msg("pm.breakdown.titleProblem", { max: String(MAX_TITLE) });
 const validTitle = (t: string) => t.length >= 1 && t.length <= MAX_TITLE;
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
-const named = (id: string, title: string) => `${id}${slugify(title) ? `-${slugify(title)}` : ""}`;
+const named = (id: string, title: string) => `${id}${slugSuffix(title)}`;
 
-export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: Msg } {
-  const { items } = input;
-  if (items.length > MAX_BREAKDOWN_ITEMS) return { error: msg("pm.breakdown.tooMany", { count: MAX_BREAKDOWN_ITEMS }) };
-  const story = input.story;
+type DocRef = { existing: string } | { title: string } | null;
+const newRef = (r: DocRef): { title: string } | null => (r && "title" in r ? r : null);
+const existingDir = (r: DocRef): string | null => (r && "existing" in r ? dirOf(r.existing) : null);
+
+function breakdownProblem(input: BreakdownInput): Msg | null {
+  const { items, story } = input;
   const epic = story && "existing" in story ? null : input.epic;
-  if (story && "title" in story && !epic) return { error: msg("pm.breakdown.storyNeedsEpic") };
-  if (items.length > 0 && !story) return { error: msg("pm.breakdown.itemsNeedStory") };
-  const newEpic = epic && "title" in epic ? epic : null;
-  const newStory = story && "title" in story ? story : null;
-  if (!newEpic && !newStory && items.length === 0) return { error: msg("pm.breakdown.nothing") };
+  if (items.length > MAX_BREAKDOWN_ITEMS) return msg("pm.breakdown.tooMany", { count: MAX_BREAKDOWN_ITEMS });
+  if (story && "title" in story && !epic) return msg("pm.breakdown.storyNeedsEpic");
+  if (items.length > 0 && !story) return msg("pm.breakdown.itemsNeedStory");
+  const newEpic = newRef(epic);
+  const newStory = newRef(story);
+  if (!newEpic && !newStory && items.length === 0) return msg("pm.breakdown.nothing");
 
   const titles = [
     ...(newEpic ? [[msg("entity.epic"), newEpic.title.trim()] as const] : []),
     ...(newStory ? [[msg("entity.story"), newStory.title.trim()] as const] : []),
     ...items.map((i, n) => [msg("pm.breakdown.itemLabel", { n: String(n + 1) }), i.title.trim()] as const),
   ];
-  for (const [label, title] of titles) if (!validTitle(title)) return { error: msg("pm.breakdown.titleInvalid", { label, problem: TITLE_PROBLEM }) };
+  const bad = titles.find(([, title]) => !validTitle(title));
+  return bad ? msg("pm.breakdown.titleInvalid", { label: bad[0], problem: TITLE_PROBLEM }) : null;
+}
+
+function itemSpec(item: BreakdownItem) {
+  if (item.type === "task") {
+    const fields: [string, unknown][] = [
+      ["x-pm-status", "todo"],
+      ["x-pm-layer", item.layer ?? undefined],
+      ["x-pm-assignee", item.assignee ?? undefined],
+    ];
+    return { kind: "TASK", type: "task", fields } as const;
+  }
+  const fields: [string, unknown][] = [
+    ["x-pm-status", "todo"],
+    ["x-pm-assignee", item.assignee ?? undefined],
+  ];
+  return { kind: "OPS", type: "ops-task", fields } as const;
+}
+
+export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { docs: PlannedDoc[] } | { error: Msg } {
+  const error = breakdownProblem(input);
+  if (error) return { error };
+  const { items, story } = input;
+  const epic = story && "existing" in story ? null : input.epic;
+  const newEpic = newRef(epic);
+  const newStory = newRef(story);
 
   const requirements = input.requirements.map(bundleLink);
   const used = [...usedPaths];
@@ -85,30 +114,20 @@ export function planBreakdown(input: BreakdownInput, usedPaths: string[]): { doc
     return path;
   };
 
-  let epicDir: string | null = epic && "existing" in epic ? dirOf(epic.existing) : null;
+  let epicDir = existingDir(epic);
   if (newEpic) {
     const title = newEpic.title.trim();
     epicDir = dirOf(add("EPIC", "epic", title, (id) => `docs/development/epic/${named(id, title)}/epic.md`, []));
   }
-  let storyDir: string | null = story && "existing" in story ? dirOf(story.existing) : null;
+  let storyDir = existingDir(story);
   if (newStory && epicDir) {
     const title = newStory.title.trim();
     storyDir = dirOf(add("STORY", "story", title, (id) => `${epicDir}/story/${named(id, title)}/story.md`, []));
   }
   for (const item of items) {
     const title = item.title.trim();
-    if (item.type === "task") {
-      add("TASK", "task", title, (id) => `${storyDir}/task/${named(id, title)}.md`, [
-        ["x-pm-status", "todo"],
-        ["x-pm-layer", item.layer ?? undefined],
-        ["x-pm-assignee", item.assignee ?? undefined],
-      ]);
-    } else {
-      add("OPS", "ops-task", title, (id) => `${storyDir}/ops-task/${named(id, title)}.md`, [
-        ["x-pm-status", "todo"],
-        ["x-pm-assignee", item.assignee ?? undefined],
-      ]);
-    }
+    const spec = itemSpec(item);
+    add(spec.kind, spec.type, title, (id) => `${storyDir}/${spec.type}/${named(id, title)}.md`, spec.fields);
   }
   return { docs };
 }

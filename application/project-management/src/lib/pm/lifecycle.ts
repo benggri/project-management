@@ -1,3 +1,4 @@
+import { stripTrailing } from "@/lib/strings";
 import { msg, type Msg } from "@/i18n/types";
 import type { ParsedDoc } from "@/lib/pm/okf";
 import type { ChangeRequest } from "@/lib/vcs";
@@ -19,6 +20,11 @@ export const REVIEWED_TYPES: readonly string[] = LIFECYCLE_TYPES.slice(0, 3);
 export const MAX_CHAIN = 10;
 
 export const isRetired = (doc: ParsedDoc): boolean => doc.fields.status === "deprecated";
+
+export function retiredKind(retired?: boolean, superseded?: boolean): "superseded" | "retired" | null {
+  if (!retired) return null;
+  return superseded ? "superseded" : "retired";
+}
 
 export function supersededByPath(doc: ParsedDoc): string | null {
   const v = doc.fields.superseded_by;
@@ -68,55 +74,69 @@ export function lifecycleWarnings(
   const reportedCycles = new Set<string>();
   const chains = new Map<string, Chain>();
   const chainOf = (d: ParsedDoc) => {
-    let c = chains.get(d.path);
-    if (!c) chains.set(d.path, (c = resolveChain(byPath, d)));
+    const cached = chains.get(d.path);
+    if (cached) return cached;
+    const c = resolveChain(byPath, d);
+    chains.set(d.path, c);
     return c;
   };
 
   for (const d of docs) {
-    if (!isRetired(d)) {
-      if (d.fields.superseded_by !== undefined && d.fields.superseded_by !== null) {
-        out.push({ path: d.path, message: msg("pm.warn.supersededByNotDeprecated") });
-      }
-      if (d.type === "release") continue;
-      for (const field of LINK_FIELDS[d.type] ?? []) {
-        const seen = new Set<string>();
-        for (const link of linkValues(d, field)) {
-          const p = resolveLink(d.path, link);
-          const target = p === null ? undefined : byPath.get(p);
-          if (!target || !isRetired(target) || seen.has(target.path)) continue;
-          seen.add(target.path);
-          const { latest } = chainOf(target);
-          out.push({
-            path: d.path,
-            message: latest
-              ? msg("pm.warn.pointsToSuperseded", { target: label(target), latest: label(latest) })
-              : msg("pm.warn.pointsToRetired", { target: label(target) }),
-          });
-        }
-      }
-      continue;
-    }
+    if (isRetired(d)) out.push(...retiredWarnings(d, chainOf(d), byPath, reportedCycles));
+    else out.push(...activeWarnings(d, byPath, chainOf));
+  }
+  return out;
+}
 
-    const { steps, problem } = chainOf(d);
-    if (problem === "cycle") {
-      const last = steps[steps.length - 1];
-      const at = steps.findIndex((s) => s.path === last.path);
-      const ring = last.path === d.path ? [d, ...steps] : steps.slice(at);
-      const key = [...new Set(ring.map((r) => r.path))].sort().join("|");
-      if (!reportedCycles.has(key)) {
-        reportedCycles.add(key);
-        out.push({ path: d.path, message: msg("pm.warn.supersedeCycle", { ring: ring.map(label).join(" → ") }) });
-      }
-    } else if (problem === "too-long") {
-      // 문서마다 자기 체인을 따로 세므로 끝에서 MAX_CHAIN 단계 이내인 문서는 경고하지 않는다.
-      out.push({ path: d.path, message: msg("pm.warn.chainTooLong") });
-    } else if (problem === "type-mismatch") {
-      const next = byPath.get(supersededByPath(steps.length ? steps[steps.length - 1] : d)!)!;
-      out.push({ path: d.path, message: msg("pm.warn.typeMismatch", { target: label(next) }) });
+type DocWarning = { path: string; message: Msg };
+
+function activeWarnings(d: ParsedDoc, byPath: Map<string, ParsedDoc>, chainOf: (d: ParsedDoc) => Chain): DocWarning[] {
+  const out: DocWarning[] = [];
+  if (d.fields.superseded_by !== undefined && d.fields.superseded_by !== null) {
+    out.push({ path: d.path, message: msg("pm.warn.supersededByNotDeprecated") });
+  }
+  if (d.type === "release") return out;
+  for (const field of LINK_FIELDS[d.type] ?? []) {
+    const seen = new Set<string>();
+    for (const link of linkValues(d, field)) {
+      const p = resolveLink(d.path, link);
+      const target = p === null ? undefined : byPath.get(p);
+      if (!target || !isRetired(target) || seen.has(target.path)) continue;
+      seen.add(target.path);
+      const { latest } = chainOf(target);
+      out.push({
+        path: d.path,
+        message: latest
+          ? msg("pm.warn.pointsToSuperseded", { target: label(target), latest: label(latest) })
+          : msg("pm.warn.pointsToRetired", { target: label(target) }),
+      });
     }
   }
   return out;
+}
+
+function retiredWarnings(
+  d: ParsedDoc,
+  { steps, problem }: Chain,
+  byPath: Map<string, ParsedDoc>,
+  reportedCycles: Set<string>,
+): DocWarning[] {
+  if (problem === "cycle") {
+    const last = steps.at(-1)!;
+    const at = steps.findIndex((s) => s.path === last.path);
+    const ring = last.path === d.path ? [d, ...steps] : steps.slice(at);
+    const key = [...new Set(ring.map((r) => r.path))].sort((a, b) => a.localeCompare(b)).join("|");
+    if (reportedCycles.has(key)) return [];
+    reportedCycles.add(key);
+    return [{ path: d.path, message: msg("pm.warn.supersedeCycle", { ring: ring.map(label).join(" → ") }) }];
+  }
+  // 문서마다 자기 체인을 따로 세므로 끝에서 MAX_CHAIN 단계 이내인 문서는 경고하지 않는다.
+  if (problem === "too-long") return [{ path: d.path, message: msg("pm.warn.chainTooLong") }];
+  if (problem === "type-mismatch") {
+    const next = byPath.get(supersededByPath(steps.at(-1) ?? d)!)!;
+    return [{ path: d.path, message: msg("pm.warn.typeMismatch", { target: label(next) }) }];
+  }
+  return [];
 }
 
 export const INITIAL_STATUS: Record<string, string> = {
@@ -159,7 +179,7 @@ export function replacementContent(
     ...(input.type === "requirement" ? { "x-pm-author": input.author } : {}),
   });
   const crlf = /^\uFEFF?---[ \t]*\r\n/.test(oldContent);
-  const body = `\n${input.body.replace(/\n+$/, "")}\n`;
+  const body = `\n${stripTrailing(input.body, "\n")}\n`;
   return replaceBody(fields, crlf ? body.replace(/\n/g, "\r\n") : body);
 }
 
@@ -182,7 +202,8 @@ export const KIND_OF_TYPE: Record<string, IdKind> = {
 export function replacementPath(oldPath: string, type: string, id: string, title: string): string {
   if (REVIEWED_TYPES.includes(type)) return newDocPath(KIND_OF_TYPE[type] as "REQ" | "FR" | "NFR", id, title);
   const slug = slugify(title);
-  return `${oldPath.slice(0, oldPath.lastIndexOf("/") + 1)}${id}${slug ? `-${slug}` : ""}.md`;
+  const suffix = slug ? `-${slug}` : "";
+  return `${oldPath.slice(0, oldPath.lastIndexOf("/") + 1)}${id}${suffix}.md`;
 }
 
 export function supersedeTargetProblem(
@@ -193,7 +214,8 @@ export function supersedeTargetProblem(
   byPath: Map<string, ParsedDoc> = new Map(docs.map((d) => [d.path, d])),
 ): Msg | null {
   const target = byPath.get(targetPath);
-  if (!target || target.type !== doc.type || target.review?.isNew || target.path === doc.path || isRetired(target)) {
+  if (!target) return LIFECYCLE_MESSAGES.badTarget;
+  if (target.type !== doc.type || target.review?.isNew || target.path === doc.path || isRetired(target)) {
     return LIFECYCLE_MESSAGES.badTarget;
   }
   const seen = new Set<string>();
@@ -256,6 +278,25 @@ function sameApartFromLifecycle(a: ParsedDoc, b: ParsedDoc): boolean {
   return a.body === b.body && stable(rest(a)) === stable(rest(b));
 }
 
+function supersedeNewChange(
+  paths: string[],
+  addedPaths: string[],
+  headOf: (p: string) => ParsedDoc | undefined,
+  main: Map<string, ParsedDoc>,
+): LifecycleChange | null {
+  const added = paths.filter((p) => addedPaths.includes(p));
+  if (added.length !== 1) return null;
+  const newPath = added[0];
+  const oldPath = paths.find((p) => p !== newPath)!;
+  const oldHead = headOf(oldPath);
+  const oldMain = main.get(oldPath);
+  if (!oldHead || !oldMain || !headOf(newPath)) return null;
+  if (!isRetired(oldHead) || supersededByPath(oldHead) !== newPath || !sameApartFromLifecycle(oldHead, oldMain)) {
+    return null;
+  }
+  return { kind: "supersede-new", oldPath, newPath };
+}
+
 export function lifecycleChangeOf(
   cr: Pick<ChangeRequest, "changedPaths" | "addedPaths">,
   head: ParsedDoc[],
@@ -263,19 +304,7 @@ export function lifecycleChangeOf(
 ): LifecycleChange | null {
   const paths = cr.changedPaths.filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
   const headOf = (p: string) => head.find((d) => d.path === p);
-  if (paths.length === 2) {
-    const added = paths.filter((p) => cr.addedPaths.includes(p));
-    if (added.length !== 1) return null;
-    const newPath = added[0];
-    const oldPath = paths.find((p) => p !== newPath)!;
-    const oldHead = headOf(oldPath);
-    const oldMain = main.get(oldPath);
-    if (!oldHead || !oldMain || !headOf(newPath)) return null;
-    if (!isRetired(oldHead) || supersededByPath(oldHead) !== newPath || !sameApartFromLifecycle(oldHead, oldMain)) {
-      return null;
-    }
-    return { kind: "supersede-new", oldPath, newPath };
-  }
+  if (paths.length === 2) return supersedeNewChange(paths, cr.addedPaths, headOf, main);
   if (paths.length !== 1 || cr.addedPaths.includes(paths[0])) return null;
   const oldPath = paths[0];
   const h = headOf(oldPath);
@@ -317,11 +346,32 @@ export function pendingLifecycleOf(open: { docs: ParsedDoc[] }[]): PendingLifecy
   };
 }
 
+const NO_PENDING: PendingLifecycle = { supersedes: new Map(), retired: new Set() };
+
+function revalidateTarget(
+  old: ParsedDoc,
+  target: ParsedDoc,
+  byPath: Map<string, ParsedDoc>,
+  pending: PendingLifecycle,
+): Msg | null {
+  if (target.type !== old.type) return msg("pm.lifecycle.typeDiffers");
+  if (isRetired(target)) return msg("pm.lifecycle.replacementRetired");
+  const seen = new Set<string>();
+  let cur: ParsedDoc | undefined = target;
+  while (cur && !seen.has(cur.path)) {
+    if (cur.path === old.path) return msg("pm.lifecycle.cycleForms");
+    seen.add(cur.path);
+    const next: string | null = pending.supersedes.get(cur.path) ?? (isRetired(cur) ? supersededByPath(cur) : null);
+    cur = next === null ? undefined : byPath.get(next);
+  }
+  return pending.retired.has(target.path) ? msg("pm.lifecycle.replacementRetired") : null;
+}
+
 export function revalidateLifecycle(
   change: LifecycleChange,
   main: ParsedDoc[],
   newDoc?: ParsedDoc,
-  pending: PendingLifecycle = { supersedes: new Map(), retired: new Set() },
+  pending: PendingLifecycle = NO_PENDING,
 ): Msg | null {
   const byPath = new Map(main.map((d) => [d.path, d]));
   const old = byPath.get(change.oldPath);
@@ -334,17 +384,7 @@ export function revalidateLifecycle(
   }
   const target = byPath.get(change.targetPath);
   if (!target) return msg("pm.lifecycle.noReplacement");
-  if (target.type !== old.type) return msg("pm.lifecycle.typeDiffers");
-  if (isRetired(target)) return msg("pm.lifecycle.replacementRetired");
-  const seen = new Set<string>();
-  let cur: ParsedDoc | undefined = target;
-  while (cur && !seen.has(cur.path)) {
-    if (cur.path === old.path) return msg("pm.lifecycle.cycleForms");
-    seen.add(cur.path);
-    const next: string | null = pending.supersedes.get(cur.path) ?? (isRetired(cur) ? supersededByPath(cur) : null);
-    cur = next === null ? undefined : byPath.get(next);
-  }
-  return pending.retired.has(target.path) ? msg("pm.lifecycle.replacementRetired") : null;
+  return revalidateTarget(old, target, byPath, pending);
 }
 
 type PendingVerb = "supersede" | "retire" | "restore";

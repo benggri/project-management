@@ -6,7 +6,7 @@ import { StateMessage } from "@/components/shared/state-message";
 import { Button, buttonVariants } from "@/components/shared/ui";
 import { useT } from "@/i18n/client";
 
-export default function ReposError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ReposError({ reset }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
   const { t } = useT();
   return (
     <main id="main" className="p-6">

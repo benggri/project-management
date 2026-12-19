@@ -145,7 +145,7 @@ const makeColumns = (repoPath: string, { t }: Translator): DataGridColumnDef<Wor
 
 const getRowId = (v: WorkItemView) => v.key;
 
-export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoPath: string }) {
+export function WorkExplorer({ items, repoPath }: Readonly<{ items: WorkItemView[]; repoPath: string }>) {
   const translator = useT();
   const { t, msg } = translator;
   const typeItems = [
@@ -225,9 +225,9 @@ export function WorkExplorer({ items, repoPath }: { items: WorkItemView[]; repoP
               />
               {t("dashboard.includeRetired")}
             </label>
-            <span role="status" className="ml-auto text-sm text-muted-foreground">
+            <output className="ml-auto text-sm text-muted-foreground">
               {t("dashboard.filteredCount", { total: items.length, count: shown.length })}
-            </span>
+            </output>
             {active ? (
               <Button type="button" variant="outline" size="sm" onClick={reset}>
                 {t("dashboard.resetFilters")}

@@ -16,7 +16,7 @@ const MAX_COMMIT_PAGES = 3;
 interface GhCollaborator {
   login: string;
   avatar_url: string;
-  permissions?: Parameters<typeof toPermission>[0];
+  permissions?: NonNullable<Parameters<typeof toPermission>[0]>;
 }
 
 interface GhCommit {

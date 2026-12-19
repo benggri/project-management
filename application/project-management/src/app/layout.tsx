@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // 쿠키·헤더를 읽는 부분이라 Suspense 안에 둔다.
-async function LocalizedShell({ children }: { children: ReactNode }) {
+async function LocalizedShell({ children }: Readonly<{ children: ReactNode }>) {
   const [locale, { t }] = await Promise.all([getLocale(), getT()]);
   return (
     <I18nProvider locale={locale}>

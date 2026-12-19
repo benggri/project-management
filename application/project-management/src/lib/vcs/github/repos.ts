@@ -24,7 +24,7 @@ export async function listCreatableOwners(token: string): Promise<CreatableOwner
   );
   const orgs: CreatableOwner[] = memberships
     .map((m) => ({ login: m.organization.login, kind: "org" as const, admin: m.role === "admin" }))
-    .sort((a, b) => (a.login < b.login ? -1 : a.login > b.login ? 1 : 0));
+    .sort((a, b) => a.login.localeCompare(b.login));
   return [{ login: data.login, kind: "user", admin: true }, ...orgs];
 }
 

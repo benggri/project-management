@@ -82,7 +82,7 @@ const makeColumns = (base: string, t: Translator["t"]): DataGridColumnDef<Review
   },
 ];
 
-export function ReviewList({ owner, repo, rows }: { owner: string; repo: string; rows: ReviewRow[] }) {
+export function ReviewList({ owner, repo, rows }: Readonly<{ owner: string; repo: string; rows: ReviewRow[] }>) {
   const { t } = useT();
   const [sorting, setSorting] = useState<SortingState>([{ id: "document", desc: false }]);
   if (rows.length === 0) {

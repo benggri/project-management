@@ -13,7 +13,7 @@ import { withVcs } from "@/lib/with-vcs";
 import { createRequestAction } from "./actions";
 import { getLocale, getT } from "@/i18n/server";
 
-async function NewRequestContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function NewRequestContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   const ctx = state ? permissionContext(state) : null;
@@ -47,7 +47,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
   );
 }
 
-export default function NewRequestPage({ params }: PageProps<"/repos/[owner]/[repo]/requests/new">) {
+export default function NewRequestPage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/requests/new">>) {
   return (
     <Suspense fallback={<Skeleton className="h-64 max-w-3xl" />}>
       <NewRequestContent params={params} />

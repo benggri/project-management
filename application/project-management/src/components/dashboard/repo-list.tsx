@@ -14,7 +14,7 @@ export async function RepoList() {
     return { repos, installations };
   });
   const url = installations ? installUrl() : null;
-  if (installations && installations.length === 0 && url) {
+  if (installations?.length === 0 && url) {
     return (
       <StateMessage
         icon={PackageOpen}

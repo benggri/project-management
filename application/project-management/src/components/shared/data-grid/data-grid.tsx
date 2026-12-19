@@ -73,13 +73,28 @@ function columnIds<T extends RowData>(columns: DataGridColumnDef<T>[]): string[]
   });
 }
 
-function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeader<T, unknown>; pinned: boolean }) {
+function SortIcon({ sorted }: Readonly<{ sorted: false | "asc" | "desc" }>) {
+  let Icon = ArrowUpDown;
+  if (sorted) Icon = sorted === "asc" ? ArrowUp : ArrowDown;
+  return <Icon className="size-3.5" aria-hidden />;
+}
+
+const ariaSort = (sorted: false | "asc" | "desc") => {
+  if (!sorted) return "none";
+  return sorted === "asc" ? "ascending" : "descending";
+};
+
+function headZ(isDragging: boolean, pinned: boolean): string {
+  if (isDragging) return "z-20 opacity-80";
+  return pinned ? "z-10 sm:z-20" : "z-10";
+}
+
+function HeaderCell<T extends RowData>({ header, pinned }: Readonly<{ header: LegacyHeader<T, unknown>; pinned: boolean }>) {
   const { t } = useT();
   const { column } = header;
   const label = columnLabel(header);
   const sortable = column.getCanSort();
   const sorted = column.getIsSorted();
-  const Icon = !sorted ? ArrowUpDown : sorted === "asc" ? ArrowUp : ArrowDown;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
     disabled: pinned,
@@ -95,11 +110,11 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
     <TableHead
       ref={setNodeRef}
       style={style}
-      aria-sort={sortable ? (!sorted ? "none" : sorted === "asc" ? "ascending" : "descending") : undefined}
+      aria-sort={sortable ? ariaSort(sorted) : undefined}
       className={cn(
         "group/head sticky top-0 h-9 bg-background text-xs font-medium text-muted-foreground",
         pinned && "sm:left-0",
-        isDragging ? "z-20 opacity-80" : pinned ? "z-10 sm:z-20" : "z-10",
+        headZ(isDragging, pinned),
       )}
     >
       <div className="flex items-center gap-1">
@@ -122,7 +137,7 @@ function HeaderCell<T extends RowData>({ header, pinned }: { header: LegacyHeade
             className="inline-flex items-center gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {label}
-            <Icon className="size-3.5" aria-hidden />
+            <SortIcon sorted={sorted} />
           </button>
         ) : (
           label
@@ -142,7 +157,7 @@ export function DataGrid<T extends RowData>({
   onSortingChange,
   rowHeight = 44,
   labelledBy,
-}: DataGridProps<T>) {
+}: Readonly<DataGridProps<T>>) {
   const translator = useT();
   const { t } = translator;
   const defaults = columnIds(columns);
@@ -182,7 +197,7 @@ export function DataGrid<T extends RowData>({
   });
   const items = virtualizer.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
-  const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0;
+  const padBottom = items.length ? virtualizer.getTotalSize() - items.at(-1)!.end : 0;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -217,9 +232,8 @@ export function DataGrid<T extends RowData>({
           {t("grid.resetOrder")}
         </Button>
       </div>
-      <div
+      <section
         ref={scrollRef}
-        role="region"
         aria-label={label}
         tabIndex={0}
         className="max-h-[min(70vh,640px)] overflow-auto rounded-md border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
@@ -273,7 +287,7 @@ export function DataGrid<T extends RowData>({
             </TableBody>
           </table>
         </DndContext>
-      </div>
+      </section>
     </div>
   );
 }

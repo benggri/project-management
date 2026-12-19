@@ -75,7 +75,7 @@ function TraceHost() {
 }
 
 // 그리드는 jsdom에서 행을 그리지 않아 건수로 필터를, 배지는 컴포넌트로 확인한다.
-const count = () => host.querySelector('[role="status"]')?.textContent;
+const count = () => host.querySelector("output")?.textContent;
 
 describe("retired rows", () => {
   it("trace and work explorers hide retired rows until 대체·폐기 포함 checked, then show badge", async () => {

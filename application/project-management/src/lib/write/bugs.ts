@@ -4,7 +4,7 @@ import { compareIds } from "@/lib/pm/compare";
 import { docHref } from "@/lib/pm/detail";
 import { epicOf, storyChain } from "@/lib/pm/board";
 import { buildGraph, currentLinks } from "@/lib/pm/graph";
-import { bundleLink, nextDocId, slugify } from "@/lib/pm/ids";
+import { bundleLink, nextDocId, slugSuffix } from "@/lib/pm/ids";
 import { isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
 import { createDocument } from "@/lib/pm/okf-write";
@@ -27,6 +27,29 @@ export interface BugFormData {
   decision: Decision;
 }
 
+function testDefaults(
+  g: ReturnType<typeof buildGraph>,
+  test: RepoState["docs"][number],
+  stories: { path: string }[],
+  state: RepoState,
+): { defaultStory: string | null; defaultBody: string } {
+  const wanted = new Set(currentLinks(g, test, "x-pm-requirements"));
+  const hit = new Set<string>();
+  for (const task of g.docs) {
+    if (task.type !== "task" || isRetired(task)) continue;
+    if (!currentLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
+    const storyPath = storyChain(g, task).storyPath;
+    if (storyPath) hit.add(storyPath);
+  }
+  const memo = lastRunMemo(test.body);
+  const t = contentT(state);
+  const note = memo ? `\n\n${t.t("content.bugLastNote", { memo })}` : "";
+  return {
+    defaultStory: stories.find((s) => hit.has(s.path))?.path ?? null,
+    defaultBody: t.t("content.bugRelatedTest", { id: test.id ?? test.path }) + note,
+  };
+}
+
 export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: string | null): Promise<BugFormData> {
   const g = buildGraph(state.docs);
   const named = (d: { id: string | null; title: string | null; path: string }) => {
@@ -42,23 +65,9 @@ export async function loadBugForm(vcs: VcsClient, state: RepoState, testPath: st
     });
 
   const test = state.docs.find((d) => d.path === testPath && d.type === "test" && !isRetired(d)) ?? null;
-  let defaultStory: string | null = null;
-  let defaultBody = "";
-  if (test) {
-    const wanted = new Set(currentLinks(g, test, "x-pm-requirements"));
-    const hit = new Set<string>();
-    for (const task of g.docs) {
-      if (task.type !== "task" || isRetired(task)) continue;
-      if (!currentLinks(g, task, "x-pm-requirements").some((p) => wanted.has(p))) continue;
-      const storyPath = storyChain(g, task).storyPath;
-      if (storyPath) hit.add(storyPath);
-    }
-    defaultStory = stories.find((s) => hit.has(s.path))?.path ?? null;
-    const memo = lastRunMemo(test.body);
-    const t = contentT(state);
-    const note = memo ? `\n\n${t.t("content.bugLastNote", { memo })}` : "";
-    defaultBody = t.t("content.bugRelatedTest", { id: test.id ?? test.path }) + note;
-  }
+  const { defaultStory, defaultBody } = test
+    ? testDefaults(g, test, stories, state)
+    : { defaultStory: null, defaultBody: "" };
 
   const { entries, collaborators } = await loadCandidatePool(vcs, state);
   const candidates: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, "bug", null) };
@@ -97,6 +106,7 @@ export async function createBug(
   const bad = layerProblem(input.layer) ?? (await assigneeProblem(vcs, state, "bug", input.layer, input.assignee));
   if (bad) return invalid(bad);
 
+  const bodySuffix = body ? `\n\n${body}` : "";
   const content = createDocument(
     [
       ["type", "bug"],
@@ -106,14 +116,13 @@ export async function createBug(
       ["x-pm-assignee", input.assignee ?? undefined],
       ["x-pm-tests", input.test ? [bundleLink(input.test)] : undefined],
     ],
-    `# ${title}${body ? `\n\n${body}` : ""}`,
+    `# ${title}${bodySuffix}`,
   );
 
   const dir = story.path.slice(0, story.path.lastIndexOf("/"));
   return withNumberRetry(async (extraUsed) => {
     const id = nextDocId("BUG", [...state.allDocPaths, ...extraUsed]);
-    const slug = slugify(title);
-    const path = `${dir}/bug/${id}${slug ? `-${slug}` : ""}.md`;
+    const path = `${dir}/bug/${id}${slugSuffix(title)}.md`;
     const message = contentT(state).t("content.bugRegister", { id });
     const result = await commitOrPropose(vcs, state, { message, title: message, files: [{ path, content, baseBlobSha: null }] });
     if (!result.ok) return { result, paths: [path] };

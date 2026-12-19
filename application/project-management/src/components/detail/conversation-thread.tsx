@@ -31,7 +31,7 @@ export function ConversationThread({
   loadFailed,
   decision,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   path: string;
@@ -39,7 +39,7 @@ export function ConversationThread({
   loadFailed: boolean;
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [body, setBody] = useState("");
   const [result, formAction, pending] = useActionState(async (prev: WriteResult | null, form: FormData) => {
@@ -53,9 +53,10 @@ export function ConversationThread({
         {t("detail.conversation.heading")}
       </h2>
       {loadFailed ? <p className="text-sm text-destructive">{t("detail.conversation.loadFailed")}</p> : null}
-      {entries.length === 0 ? (
-        loadFailed ? null : <p className="text-sm text-muted-foreground">{t("detail.conversation.empty")}</p>
-      ) : (
+      {entries.length === 0 && !loadFailed ? (
+        <p className="text-sm text-muted-foreground">{t("detail.conversation.empty")}</p>
+      ) : null}
+      {entries.length > 0 ? (
         <ul aria-label={t("detail.conversation.list")} className="flex flex-col gap-2">
           {entries.map((e, i) => (
             <li key={entryKey(entries, i)} className="rounded-md border p-3 text-sm">
@@ -67,7 +68,7 @@ export function ConversationThread({
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
       {decision.allowed ? (
         <form action={formAction} className="flex flex-col gap-2">
           <input type="hidden" name="owner" value={owner} />

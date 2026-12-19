@@ -64,6 +64,29 @@ async function appCanAccess(
   return false;
 }
 
+async function waitForHead(
+  vcs: VcsClient,
+  ref: { owner: string; name: string },
+  branch: string,
+  sleep: (ms: number) => Promise<void>,
+): Promise<string | null> {
+  let head: string | null = null;
+  for (let i = 0; i <= HEAD_ATTEMPTS && !head; i++) {
+    if (i > 0) await sleep(HEAD_INTERVAL_MS);
+    head = await vcs.getBranchHead(ref, branch);
+  }
+  return head;
+}
+
+function noAppAccessResult(installations: ServiceInstallation[], owner: string, link: { label: Msg; url: string }): WriteResult {
+  const settingsUrl = installations.find((i) => i.account.toLowerCase() === owner.toLowerCase())?.settingsUrl ?? installUrl();
+  return {
+    ok: true,
+    message: REPO_NO_APP_ACCESS_MESSAGE,
+    links: [...(settingsUrl ? [{ label: msg("write.repo.installSettings"), url: settingsUrl }] : []), link],
+  };
+}
+
 export async function createRepositoryWithSkeleton(
   vcs: VcsClient,
   input: CreateRepositoryInput,
@@ -89,24 +112,13 @@ export async function createRepositoryWithSkeleton(
     url: repoUrl(ref),
   };
 
-  const installations = opts.installations !== undefined ? opts.installations : await vcs.listInstallations();
+  const installations = opts.installations === undefined ? await vcs.listInstallations() : opts.installations;
   if (installations && !(await appCanAccess(vcs, ref, repo.owner, installations, sleep))) {
-    const settingsUrl =
-      installations.find((i) => i.account.toLowerCase() === repo.owner.toLowerCase())?.settingsUrl ?? installUrl();
-    return {
-      ok: true,
-      message: REPO_NO_APP_ACCESS_MESSAGE,
-      links: [...(settingsUrl ? [{ label: msg("write.repo.installSettings"), url: settingsUrl }] : []), link],
-    };
+    return noAppAccessResult(installations, repo.owner, link);
   }
 
   try {
-    let head: string | null = null;
-    for (let i = 0; i <= HEAD_ATTEMPTS; i++) {
-      head = await vcs.getBranchHead(ref, repo.defaultBranch);
-      if (head || i === HEAD_ATTEMPTS) break;
-      await sleep(HEAD_INTERVAL_MS);
-    }
+    const head = await waitForHead(vcs, ref, repo.defaultBranch, sleep);
     if (!head) throw new Error("default branch did not appear");
     const viewer = await vcs.getViewer();
     const files = skeletonFiles({

@@ -20,12 +20,7 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
   const decision = can("skeleton.init", permissionContext(state));
   if (!decision.allowed) return forbidden(decision.reason);
   const open = state.ops.init[0];
-  if (open)
-    return {
-      ok: true,
-      message: SKELETON_OPEN_MESSAGE,
-      links: [{ label: "PR", url: open.url }],
-    };
+  if (open) return { ok: true, message: SKELETON_OPEN_MESSAGE, links: [{ label: "PR", url: open.url }] };
 
   const created: ResultLink[] = [];
   let branch = "";
@@ -34,10 +29,9 @@ export async function initSkeleton(vcs: VcsClient, state: RepoState): Promise<Wr
     if (!head) return invalid(NO_FIRST_COMMIT_REASON);
     if (state.skeleton.membersBroken) return invalid(MEMBERS_BROKEN_MESSAGE);
     if (!state.skeleton.offer) return invalid(SKELETON_COMPLETE_MESSAGE);
-    const existingPaths = [...state.allDocPaths];
-    for (const path of SKELETON_PATHS.slice(2)) {
-      if (await vcs.readFile(ref, repo.defaultBranch, path)) existingPaths.push(path);
-    }
+    const checked = SKELETON_PATHS.slice(2);
+    const found = await Promise.all(checked.map((path) => vcs.readFile(ref, repo.defaultBranch, path)));
+    const existingPaths = [...state.allDocPaths, ...checked.filter((_, i) => found[i])];
     const files = skeletonFiles({
       existingPaths,
       status: state.skeleton,

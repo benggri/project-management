@@ -11,7 +11,7 @@ import { buildReviewRows } from "@/lib/write/review-rows";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/i18n/server";
 
-async function ReviewsContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function ReviewsContent({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const { owner, repo } = await params;
   const state = await withVcs(async (vcs) => loadRepoState(vcs, owner, repo, await getLocale()));
   if (!state) notFound();
@@ -19,7 +19,7 @@ async function ReviewsContent({ params }: { params: Promise<{ owner: string; rep
   return <ReviewList owner={owner} repo={repo} rows={rows} />;
 }
 
-export default function ReviewsPage({ params }: PageProps<"/repos/[owner]/[repo]/reviews">) {
+export default function ReviewsPage({ params }: Readonly<PageProps<"/repos/[owner]/[repo]/reviews">>) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center gap-2">

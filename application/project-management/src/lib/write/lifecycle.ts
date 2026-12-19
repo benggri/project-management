@@ -147,67 +147,83 @@ export async function changeLifecycle(vcs: VcsClient, state: RepoState, input: L
 
   const current = parseDocument({ path: input.path, content: base.content });
   if (!current) return invalid(NOT_FOUND);
-  const retired = isRetired(current);
-  if (input.method === "restore") {
-    if (!retired) return invalid(LIFECYCLE_MESSAGES.notRetired);
-  } else if (retired) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
-
-  if (input.method === "existing") {
-    const pending = pendingOf(state);
-    const problem =
-      supersedeTargetProblem(state.docs, doc, input.target ?? "", pending.supersedes) ??
-      (pending.retired.has(input.target!) ? LIFECYCLE_MESSAGES.badTarget : null);
-    if (problem) return invalid(problem);
-    // 기본 브랜치 스냅샷이 아니라 쓸 브랜치 기준으로 대상이 아직 현재 문서인지 확인한다.
-    const targetBase = await readBase(input.target!);
-    const targetNow = targetBase ? parseDocument({ path: input.target!, content: targetBase.content }) : null;
-    if (!targetNow || isRetired(targetNow)) return invalid(LIFECYCLE_MESSAGES.badTarget);
-  }
   const replacementTitle = (input.title ?? "").trim();
-  if (input.method === "new") {
-    const problem = validateTitleBody(replacementTitle, input.body ?? "");
-    if (problem) return invalid(problem);
-  }
+  const bad = await methodProblem(state, doc, input, current, replacementTitle, readBase);
+  if (bad) return invalid(bad);
 
-  const old = idOf(doc);
-  if (reviewed) {
-    try {
-      return await reviewedChange(vcs, state, input, doc, base, replacementTitle);
-    } catch (e) {
-      return toWriteError(e);
-    }
-  }
-  const oldFile = (content: string): FileChange => ({
-    path: input.path,
-    content,
-    baseBlobSha: base.baseBlobSha,
-  });
   try {
-    const t = contentT(state);
+    if (reviewed) return await reviewedChange(vcs, state, input, doc, base, replacementTitle);
     if (input.method === "new") return await replaceWithNew(vcs, state, input, doc, base.content, replacementTitle);
-    if (input.method === "existing") {
-      const to = state.docs.find((d) => d.path === input.target)!;
-      const message = t.t("content.supersedeCommit", { old, new: idOf(to) });
-      const r = await commitOrPropose(vcs, state, {
-        title: message,
-        message,
-        files: [oldFile(retireContent(base.content, bundleLink(to.path)))],
-      });
-      return r.ok ? { ...r, message: msg("write.lifecycle.superseded", { old, to: idOf(to), via: viaSuffix(r) }) } : unify(r);
-    }
-    const title = t.t(input.method === "retire" ? "content.retireCommit" : "content.restoreCommit", { old });
-    const reason = input.method === "retire" ? (input.reason ?? "").trim() : "";
-    const content = input.method === "retire" ? retireContent(base.content, null) : restoreContent(base.content);
-    const r = await commitOrPropose(vcs, state, {
-      title,
-      message: reason ? `${title}\n\n${reason}` : title,
-      files: [oldFile(content)],
-    });
-    const done = input.method === "retire" ? "write.lifecycle.retired" : "write.lifecycle.restored";
-    return r.ok ? { ...r, message: msg(done, { old, via: viaSuffix(r) }) } : unify(r);
+    return await directChange(vcs, state, input, doc, base);
   } catch (e) {
     return toWriteError(e);
   }
+}
+
+async function methodProblem(
+  state: RepoState,
+  doc: ParsedDoc,
+  input: LifecycleInput,
+  current: ParsedDoc,
+  replacementTitle: string,
+  readBase: (path: string) => Promise<WriteBase | null>,
+): Promise<Msg | null> {
+  const retired = isRetired(current);
+  if (input.method === "restore" && !retired) return LIFECYCLE_MESSAGES.notRetired;
+  if (input.method !== "restore" && retired) return LIFECYCLE_MESSAGES.alreadyRetired;
+  if (input.method === "existing") return existingTargetProblem(state, doc, input, readBase);
+  if (input.method === "new") return validateTitleBody(replacementTitle, input.body ?? "");
+  return null;
+}
+
+async function existingTargetProblem(
+  state: RepoState,
+  doc: ParsedDoc,
+  input: LifecycleInput,
+  readBase: (path: string) => Promise<WriteBase | null>,
+): Promise<Msg | null> {
+  const pending = pendingOf(state);
+  const problem =
+    supersedeTargetProblem(state.docs, doc, input.target ?? "", pending.supersedes) ??
+    (pending.retired.has(input.target!) ? LIFECYCLE_MESSAGES.badTarget : null);
+  if (problem) return problem;
+  // 기본 브랜치 스냅샷이 아니라 쓸 브랜치 기준으로 대상이 아직 현재 문서인지 확인한다.
+  const targetBase = await readBase(input.target!);
+  const targetNow = targetBase ? parseDocument({ path: input.target!, content: targetBase.content }) : null;
+  return !targetNow || isRetired(targetNow) ? LIFECYCLE_MESSAGES.badTarget : null;
+}
+
+async function directChange(
+  vcs: VcsClient,
+  state: RepoState,
+  input: LifecycleInput,
+  doc: ParsedDoc,
+  base: WriteBase,
+): Promise<WriteResult> {
+  const old = idOf(doc);
+  const t = contentT(state);
+  const oldFile = (content: string): FileChange => ({ path: input.path, content, baseBlobSha: base.baseBlobSha });
+  if (input.method === "existing") {
+    const to = state.docs.find((d) => d.path === input.target)!;
+    const message = t.t("content.supersedeCommit", { old, new: idOf(to) });
+    const r = await commitOrPropose(vcs, state, {
+      title: message,
+      message,
+      files: [oldFile(retireContent(base.content, bundleLink(to.path)))],
+    });
+    return r.ok ? { ...r, message: msg("write.lifecycle.superseded", { old, to: idOf(to), via: viaSuffix(r) }) } : unify(r);
+  }
+  const retiring = input.method === "retire";
+  const title = t.t(retiring ? "content.retireCommit" : "content.restoreCommit", { old });
+  const reason = retiring ? (input.reason ?? "").trim() : "";
+  const content = retiring ? retireContent(base.content, null) : restoreContent(base.content);
+  const r = await commitOrPropose(vcs, state, {
+    title,
+    message: reason ? `${title}\n\n${reason}` : title,
+    files: [oldFile(content)],
+  });
+  const done = retiring ? "write.lifecycle.retired" : "write.lifecycle.restored";
+  return r.ok ? { ...r, message: msg(done, { old, via: viaSuffix(r) }) } : unify(r);
 }
 
 async function replaceWithNew(

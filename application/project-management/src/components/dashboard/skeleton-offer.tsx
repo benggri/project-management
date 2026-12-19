@@ -21,7 +21,7 @@ export function SkeletonOffer({
   decision,
   action,
   variant,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   init: PendingLink[];
@@ -29,7 +29,7 @@ export function SkeletonOffer({
   decision: Decision;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
   variant: "empty" | "alert";
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   let body: React.ReactNode = null;

@@ -44,7 +44,7 @@ const ROW_HEIGHT = 64;
 const metricDiff = (a: TraceView, b: TraceView, key: "tasks" | "tests") =>
   (traceMetric(a, key) ?? -1) - (traceMetric(b, key) ?? -1);
 
-function BreakdownAction({ repoPath, view }: { repoPath: string; view: TraceView }) {
+function BreakdownAction({ repoPath, view }: Readonly<{ repoPath: string; view: TraceView }>) {
   const { t } = useT();
   const decision = view.breakdown;
   if (!decision || !view.id) return null;
@@ -62,13 +62,23 @@ function BreakdownAction({ repoPath, view }: { repoPath: string; view: TraceView
   );
 }
 
-function SplitRefusal({ reason }: { reason: Msg }) {
+function SplitRefusal({ reason }: Readonly<{ reason: Msg }>) {
   const { t, msg } = useT();
   return (
     <span className="text-sm text-muted-foreground" title={msg(reason)}>
       <span aria-disabled="true">{t("dashboard.trace.split")}</span>
       <span className="sr-only"> ({msg(reason)})</span>
     </span>
+  );
+}
+
+function SplitEntry({ splitReq, split, repoPath }: Readonly<{ splitReq: string; split: Decision; repoPath: string }>) {
+  const { t } = useT();
+  if (!split.allowed) return <SplitRefusal reason={split.reason} />;
+  return (
+    <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(splitReq)}/split`} className="text-sm underline">
+      {t("dashboard.trace.split")}
+    </Link>
   );
 }
 
@@ -153,15 +163,7 @@ const makeColumns = (repoPath: string, split: Decision | null, { t }: Translator
     cell: ({ row: { original: v } }) => (
       <div className="flex flex-col items-start gap-0.5">
         <span className="font-mono text-[13px] whitespace-nowrap">{v.req ?? "-"}</span>
-        {v.splitReq && split ? (
-          split.allowed ? (
-            <Link href={`/repos/${repoPath}/requirements/${encodeURIComponent(v.splitReq)}/split`} className="text-sm underline">
-              {t("dashboard.trace.split")}
-            </Link>
-          ) : (
-            <SplitRefusal reason={split.reason} />
-          )
-        ) : null}
+        {v.splitReq && split ? <SplitEntry splitReq={v.splitReq} split={split} repoPath={repoPath} /> : null}
       </div>
     ),
   },
@@ -238,13 +240,13 @@ export function TraceExplorer({
   filter,
   onFilterChange,
   split = null,
-}: {
+}: Readonly<{
   views: TraceView[];
   repoPath: string;
   filter: TraceFilter;
   onFilterChange: (f: TraceFilter) => void;
   split?: Decision | null;
-}) {
+}>) {
   const translator = useT();
   const { t, msg } = translator;
   const [sorting, setSorting] = useState<SortingState>([{ id: "requirement", desc: false }]);
@@ -333,9 +335,9 @@ export function TraceExplorer({
               />
               {t("dashboard.includeRetired")}
             </label>
-            <span role="status" className="ml-auto text-sm text-muted-foreground">
+            <output className="ml-auto text-sm text-muted-foreground">
               {t("dashboard.filteredCount", { total: views.length, count: shown.length })}
-            </span>
+            </output>
             {active ? (
               <Button type="button" variant="outline" size="sm" onClick={reset}>
                 {t("dashboard.resetFilters")}

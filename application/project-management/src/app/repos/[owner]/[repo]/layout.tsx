@@ -10,7 +10,7 @@ import { getLocale } from "@/i18n/server";
 
 const noWrite = { allowed: false, reason: msg("pm.permission.noWrite") } as const;
 
-async function SidebarData({ params }: { params: Promise<{ owner: string; repo: string }> }) {
+async function SidebarData({ params }: Readonly<{ params: Promise<{ owner: string; repo: string }> }>) {
   const { owner, repo } = await params;
   const state = await withVcs(async (vcs) =>
     loadRepoState(vcs, owner, repo, await getLocale()).catch((e) => {

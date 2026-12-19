@@ -19,12 +19,12 @@ export function LifecycleBanner({
   pending,
   repoPath,
   reviewHref,
-}: {
+}: Readonly<{
   lifecycle: DocDetail["lifecycle"];
   pending: ReturnType<typeof pendingLifecycle>;
   repoPath: string;
   reviewHref: string | null;
-}): ReactNode {
+}>): ReactNode {
   const { t } = useT();
   const { retired, supersededBy, latest } = lifecycle;
   if (!retired && !pending) return null;
@@ -38,18 +38,15 @@ export function LifecycleBanner({
   return (
     <div className="flex items-start justify-between gap-6 rounded-xl border bg-muted/40 p-4 text-sm">
       <div className="flex flex-col gap-1">
-        {retired ? (
-          supersededBy ? (
-            <p>
-              {t("detail.banner.supersededBy")}{" "}
-              <Link href={docHrefIn(repoPath, supersededBy.path)} className={LINK}>
-                <span className={ID}>{supersededBy.id ?? supersededBy.path}</span> {supersededBy.title}
-              </Link>
-            </p>
-          ) : (
-            <p>{t("detail.banner.retired")}</p>
-          )
+        {retired && supersededBy ? (
+          <p>
+            {t("detail.banner.supersededBy")}{" "}
+            <Link href={docHrefIn(repoPath, supersededBy.path)} className={LINK}>
+              <span className={ID}>{supersededBy.id ?? supersededBy.path}</span> {supersededBy.title}
+            </Link>
+          </p>
         ) : null}
+        {retired && !supersededBy ? <p>{t("detail.banner.retired")}</p> : null}
         {retired && latest && latest.path !== supersededBy?.path ? (
           <p>
             {t("detail.banner.latest")}{" "}

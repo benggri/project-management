@@ -50,8 +50,8 @@ const ID_RE = /^(?:RELEASE-\d{4}-\d{2}-\d{2}|(?:REQ|FR|NFR|EPIC|STORY|TASK|BUG|O
 
 export function docIdFromPath(path: string): string | null {
   const parts = path.split("/");
-  const file = parts[parts.length - 1] ?? "";
-  const source = file === "epic.md" || file === "story.md" ? (parts[parts.length - 2] ?? "") : file;
+  const file = parts.at(-1) ?? "";
+  const source = file === "epic.md" || file === "story.md" ? (parts.at(-2) ?? "") : file;
   return ID_RE.exec(source)?.[0] ?? null;
 }
 
@@ -67,8 +67,8 @@ function splitFrontMatter(content: string): { yaml: string; body: string } | "un
 }
 
 function firstHeading(body: string): string | null {
-  const m = /^# +(.+?)\s*$/m.exec(body);
-  return m ? m[1] : null;
+  const line = body.split("\n").find((l) => l.startsWith("# ") && l.length > 2);
+  return line ? line.slice(2).trim() : null;
 }
 
 export function parseDocument(raw: RawDoc): ParsedDoc | null {

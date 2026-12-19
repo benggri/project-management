@@ -1,3 +1,4 @@
+import { stripTrailing } from "@/lib/strings";
 import type { Locale } from "@/i18n/types";
 
 // 다른 문서·PR을 읽는 쪽이 문자열 그대로 알아봐야 하는 표식. 번역 사전이 아니라 두 언어를 함께 다루므로 한글을 허용한다.
@@ -18,7 +19,7 @@ export const headerCells = (locale: Locale): string[] =>
 
 export const splitCells = (line: string): string[] => {
   const t = line.trim();
-  const inner = t.slice(1, t.endsWith("|") && !t.endsWith("\\|") ? -1 : undefined);
+  const inner = t.slice(1, t.endsWith("|") && !t.endsWith(String.raw`\|`) ? -1 : undefined);
   return inner.split(/(?<!\\)\|/).map((c) => c.trim());
 };
 
@@ -42,7 +43,7 @@ const PROXY_RES = [
 // 끝의 줄바꿈만 허용한다. 뒤따르는 공백이 있으면 정확 일치가 깨져 대리 작성 줄로 인정하지 않는 것이 의도다.
 // 앱은 대리 작성 줄을 항상 본문 맨 끝 단락에 붙인다. 앞쪽 내용으로 위조할 수 없게 마지막 단락만 본다.
 export function parseProxyAuthor(body: string): string | null {
-  const last = body.replace(/[\r\n]+$/, "").split(/\r?\n\r?\n/).at(-1) ?? "";
+  const last = stripTrailing(body, "\r\n").split(/\r?\n\r?\n/).at(-1) ?? "";
   for (const re of PROXY_RES) {
     const login = re.exec(last)?.[1];
     if (login) return login;

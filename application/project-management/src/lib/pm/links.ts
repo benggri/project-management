@@ -2,7 +2,7 @@ import type { ParsedDoc } from "@/lib/pm/okf";
 
 export function linkValues(doc: ParsedDoc, field: string): string[] {
   const v = doc.fields[field];
-  const list = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v];
+  const list = Array.isArray(v) ? v : [v].filter((x) => x !== undefined && x !== null);
   return list.filter((x): x is string => typeof x === "string");
 }
 

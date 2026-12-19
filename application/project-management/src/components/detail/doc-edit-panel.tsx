@@ -12,6 +12,7 @@ import { DisabledReason } from "@/components/write/disabled-reason";
 import { ReleaseStatus } from "@/components/detail/release-status";
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { WriteResultView } from "@/components/write/write-result";
+import type { Decision } from "@/lib/pm/permissions";
 import { LAYERS } from "@/lib/pm/members-write";
 import type { DocEditData } from "@/lib/write/doc-edit";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, type WriteResult } from "@/lib/write/result";
@@ -20,7 +21,7 @@ type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>
 
 const optionLabel = (value: string): Msg | string => statusLabel(value)?.label ?? value;
 
-function Hidden({ owner, repo, path }: { owner: string; repo: string; path: string }) {
+function Hidden({ owner, repo, path }: Readonly<{ owner: string; repo: string; path: string }>) {
   return (
     <>
       <input type="hidden" name="owner" value={owner} />
@@ -36,19 +37,19 @@ function StatusForm({
   data,
   locked,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: DocEditData;
   locked: boolean;
   action: Action;
-}) {
+}>) {
   const { t } = useT();
   const status = data.status!;
   const [result, formAction, pending] = useActionState(action, null);
   const [to, setTo] = useState(status.current ?? "");
   const selected = status.options.find((o) => o.value === to);
-  const blocked = locked || !selected || !selected.decision.allowed;
+  const blocked = locked || !selected?.decision.allowed;
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <Hidden owner={owner} repo={repo} path={data.path} />
@@ -102,13 +103,13 @@ function AssignmentForm({
   data,
   locked,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: DocEditData;
   locked: boolean;
   action: Action;
-}) {
+}>) {
   const { t } = useT();
   const a = data.assignment!;
   const [result, formAction, pending] = useActionState(action, null);
@@ -182,6 +183,55 @@ function AssignmentForm({
   );
 }
 
+function refusalReason(data: DocEditData): Decision {
+  return (
+    data.status?.options.find((o) => !o.decision.allowed && o.value !== data.status?.current)?.decision ??
+    data.assignment?.decision ??
+    data.edit.decision
+  );
+}
+
+function TitleBodyEdit({
+  owner,
+  repo,
+  data,
+  locked,
+  action,
+}: Readonly<{ owner: string; repo: string; data: DocEditData; locked: boolean; action: Action }>) {
+  const { t } = useT();
+  const label = t("detail.edit.titleAndBody");
+  if (locked) {
+    return (
+      <Button type="button" variant="outline" size="sm" disabled>
+        {label}
+      </Button>
+    );
+  }
+  if (!data.edit.decision.allowed || data.edit.baseBlobSha === null) {
+    return (
+      <DisabledReason
+        decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
+      >
+        <Button type="button" variant="outline" size="sm">
+          {label}
+        </Button>
+      </DisabledReason>
+    );
+  }
+  return (
+    <DocEditForm
+      owner={owner}
+      repo={repo}
+      path={data.path}
+      baseBlobSha={data.edit.baseBlobSha}
+      initialTitle={data.edit.title}
+      initialBody={data.edit.body}
+      openLabel={label}
+      action={action}
+    />
+  );
+}
+
 export function DocEditPanel({
   owner,
   repo,
@@ -189,23 +239,20 @@ export function DocEditPanel({
   statusAction,
   assignmentAction,
   editAction,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: DocEditData;
   statusAction: Action;
   assignmentAction: Action;
   editAction: Action;
-}) {
+}>) {
   const { t } = useT();
   const locked = data.lock !== null;
   const statusOpen = data.type !== "release" && (data.status?.options.some((o) => o.decision.allowed) ?? false);
   const nothing = !locked && !statusOpen && !data.assignment?.decision.allowed && !data.edit.decision.allowed;
   if (nothing) {
-    const reason =
-      data.status?.options.find((o) => !o.decision.allowed && o.value !== data.status?.current)?.decision ??
-      data.assignment?.decision ??
-      data.edit.decision;
+    const reason = refusalReason(data);
     return reason.allowed ? null : (
       <p className="text-sm text-muted-foreground">
         <MsgText msg={reason.reason} />
@@ -227,34 +274,12 @@ export function DocEditPanel({
       ) : null}
       {data.status && data.type === "release" ? (
         <ReleaseStatus owner={owner} repo={repo} data={data} locked={locked} action={statusAction} />
-      ) : data.status ? (
+      ) : null}
+      {data.status && data.type !== "release" ? (
         <StatusForm owner={owner} repo={repo} data={data} locked={locked} action={statusAction} />
       ) : null}
       {data.assignment ? <AssignmentForm owner={owner} repo={repo} data={data} locked={locked} action={assignmentAction} /> : null}
-      {locked ? (
-        <Button type="button" variant="outline" size="sm" disabled>
-          {t("detail.edit.titleAndBody")}
-        </Button>
-      ) : !data.edit.decision.allowed || data.edit.baseBlobSha === null ? (
-        <DisabledReason
-          decision={data.edit.decision.allowed ? { allowed: false, reason: NOT_ON_DIRECT_BRANCH_MESSAGE } : data.edit.decision}
-        >
-          <Button type="button" variant="outline" size="sm">
-            {t("detail.edit.titleAndBody")}
-          </Button>
-        </DisabledReason>
-      ) : (
-        <DocEditForm
-          owner={owner}
-          repo={repo}
-          path={data.path}
-          baseBlobSha={data.edit.baseBlobSha}
-          initialTitle={data.edit.title}
-          initialBody={data.edit.body}
-          openLabel={t("detail.edit.titleAndBody")}
-          action={editAction}
-        />
-      )}
+      <TitleBodyEdit owner={owner} repo={repo} data={data} locked={locked} action={editAction} />
     </section>
   );
 }

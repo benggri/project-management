@@ -31,12 +31,12 @@ export function SplitForm({
   repo,
   reqId,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   reqId: string;
   action: (prev: SplitActionState | null, form: FormData) => Promise<SplitActionState>;
-}) {
+}>) {
   const { t } = useT();
   const nextKey = useRef(1);
   const [rows, setRows] = useState<Row[]>([{ key: 0, kind: "FR", title: "", body: "" }]);

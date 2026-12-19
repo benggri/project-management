@@ -87,12 +87,33 @@ export function lifecycleDecision(ctx: PermissionContext, type: string): Decisio
   return can("doc.supersede", { ...ctx, isAuthor: false }, LIFECYCLE_ROLES[type]);
 }
 
+const deny = (reason: Msg): Decision => ({ allowed: false, reason });
+const ALLOW_USER: Decision = { allowed: true, via: "user" };
+
+function commentDecision(ctx: PermissionContext): Decision {
+  if (!atLeast(ctx.permission, "read")) return deny(NO_WRITE_REASON);
+  if (!ctx.membersKnown && !ctx.roles.some((r) => r !== "stakeholder")) return deny(NEEDS_SKELETON_REASON);
+  if (ctx.roles.length === 0) return deny(NO_ROLE_REASON);
+  return ctx.roles.some((r) => r !== "stakeholder") ? ALLOW_USER : deny(msg("pm.permission.stakeholderNoComment"));
+}
+
+function roleDecision(action: Exclude<WriteAction, "review.comment" | "skeleton.init">, ctx: PermissionContext, editRoles?: Role[]): Decision {
+  if (action === "request.edit" && ctx.isAuthor) return ALLOW_USER;
+  if (ctx.roles.length === 0) return deny(NO_ROLE_REASON);
+  const roleListed = action === "work.edit" || action === "doc.supersede";
+  if (roleListed && !editRoles) return deny(msg("pm.permission.unknownType"));
+  const needed = roleListed ? editRoles! : ROLES_FOR[action];
+  if (ctx.roles.some((r) => needed.includes(r))) return ALLOW_USER;
+  return deny(
+    needed.length === 1
+      ? msg("pm.permission.needRole", { role: needed[0] })
+      : msg("pm.permission.needOneOf", { roles: needed.join(", ") }),
+  );
+}
+
 export function can(action: WriteAction, ctx: PermissionContext, editRoles?: Role[]): Decision {
-  if (action === "skeleton.init") {
-    return atLeast(ctx.permission, "write") ? { allowed: true, via: "user" } : { allowed: false, reason: NO_WRITE_REASON };
-  }
-  const isComment = action === "review.comment";
-  if (!ctx.membersKnown && !isComment) return { allowed: false, reason: NEEDS_SKELETON_REASON };
+  if (action === "skeleton.init") return atLeast(ctx.permission, "write") ? ALLOW_USER : deny(NO_WRITE_REASON);
+  if (!ctx.membersKnown && action !== "review.comment") return deny(NEEDS_SKELETON_REASON);
   const delegated =
     ctx.serviceWriter === true &&
     (action === "request.create" || action === "request.edit") &&
@@ -100,31 +121,9 @@ export function can(action: WriteAction, ctx: PermissionContext, editRoles?: Rol
     ctx.permission === "read";
   if (delegated) {
     if (action === "request.create" || ctx.isDocAuthor) return { allowed: true, via: "service" };
-    return { allowed: false, reason: NOT_OWN_REQUEST_REASON };
+    return deny(NOT_OWN_REQUEST_REASON);
   }
-  if (!atLeast(ctx.permission, isComment ? "read" : "write")) {
-    return { allowed: false, reason: NO_WRITE_REASON };
-  }
-  if (isComment) {
-    if (!ctx.membersKnown && !ctx.roles.some((r) => r !== "stakeholder")) {
-      return { allowed: false, reason: NEEDS_SKELETON_REASON };
-    }
-    if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
-    return ctx.roles.some((r) => r !== "stakeholder")
-      ? { allowed: true, via: "user" }
-      : { allowed: false, reason: msg("pm.permission.stakeholderNoComment") };
-  }
-  if (action === "request.edit" && ctx.isAuthor) return { allowed: true, via: "user" };
-  if (ctx.roles.length === 0) return { allowed: false, reason: NO_ROLE_REASON };
-  const roleListed = action === "work.edit" || action === "doc.supersede";
-  if (roleListed && !editRoles) return { allowed: false, reason: msg("pm.permission.unknownType") };
-  const needed = roleListed ? editRoles! : ROLES_FOR[action];
-  if (ctx.roles.some((r) => needed.includes(r))) return { allowed: true, via: "user" };
-  return {
-    allowed: false,
-    reason:
-      needed.length === 1
-        ? msg("pm.permission.needRole", { role: needed[0] })
-        : msg("pm.permission.needOneOf", { roles: needed.join(", ") }),
-  };
+  if (action === "review.comment") return commentDecision(ctx);
+  if (!atLeast(ctx.permission, "write")) return deny(NO_WRITE_REASON);
+  return roleDecision(action, ctx, editRoles);
 }

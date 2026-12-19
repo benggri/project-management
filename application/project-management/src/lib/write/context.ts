@@ -85,7 +85,7 @@ export const loadRepoState = cache(async (vcs: VcsClient, owner: string, name: s
 });
 
 export function permissionContext(state: RepoState, reviewAuthor?: string, docAuthor?: string): PermissionContext {
-  const same = (login?: string) => login !== undefined && login.toLowerCase() === state.viewer.login.toLowerCase();
+  const same = (login?: string) => login?.toLowerCase() === state.viewer.login.toLowerCase();
   return {
     roles: state.roles,
     permission: state.repo.permission,
@@ -96,13 +96,13 @@ export function permissionContext(state: RepoState, reviewAuthor?: string, docAu
   };
 }
 
-const APP_LABELS = ["pm:request", "pm:requirement"];
+const APP_LABELS = new Set(["pm:request", "pm:requirement"]);
 
 // 앱이 결정·수정할 수 있는 변경 요청인지: 같은 저장소의 pm 요청 PR이며 기본 브랜치로 향해야 한다.
 export function targetProblem(cr: ChangeRequest, defaultBranch: string): Msg | null {
   if (cr.fromFork) return msg("write.targetFork");
   if (cr.baseBranch !== defaultBranch) return msg("write.targetBase");
-  if (!cr.labels.some((l) => APP_LABELS.includes(l))) return msg("write.targetNotApp");
+  if (!cr.labels.some((l) => APP_LABELS.has(l))) return msg("write.targetNotApp");
   return null;
 }
 
@@ -136,7 +136,8 @@ export async function discardBranch(vcs: VcsClient, ref: RepoRef, branch: string
 }
 
 export function branchName(id: string): string {
-  const rand = Array.from({ length: 4 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => alphabet[n % alphabet.length]).join("");
   return `pm/${id.toLowerCase()}-${rand}`;
 }
 

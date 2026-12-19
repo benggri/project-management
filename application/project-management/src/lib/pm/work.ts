@@ -1,5 +1,5 @@
 import { currentLinks, type DocGraph } from "@/lib/pm/graph";
-import { isRetired, supersessionTarget } from "@/lib/pm/lifecycle";
+import { isRetired, retiredKind, supersessionTarget } from "@/lib/pm/lifecycle";
 import { compareIds } from "@/lib/pm/compare";
 import type { ParsedDoc } from "@/lib/pm/okf";
 
@@ -21,7 +21,7 @@ export interface WorkItemView {
   retired: "superseded" | "retired" | null;
 }
 
-const WORK_TYPES: readonly string[] = ["epic", "story", "task", "ops-task", "bug"];
+const WORK_TYPES: ReadonlySet<string> = new Set(["epic", "story", "task", "ops-task", "bug"]);
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 const label = (d: ParsedDoc) => d.id ?? d.path;
@@ -40,7 +40,7 @@ export function rolledUpStatus(g: DocGraph, doc: ParsedDoc): string | null {
 
 export function buildWorkItems(g: DocGraph): WorkItemView[] {
   return g.docs
-    .filter((d) => WORK_TYPES.includes(d.type))
+    .filter((d) => WORK_TYPES.has(d.type))
     .map((d) => {
       let story: string | null = null;
       let epic: string | null = null;
@@ -60,7 +60,7 @@ export function buildWorkItems(g: DocGraph): WorkItemView[] {
         epic,
         story,
         requirementCount: currentLinks(g, d, "x-pm-requirements").length,
-        retired: isRetired(d) ? (supersessionTarget(g.byPath, d) ? "superseded" : "retired") : null,
+        retired: retiredKind(isRetired(d), Boolean(supersessionTarget(g.byPath, d))),
       };
     });
 }

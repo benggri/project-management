@@ -12,6 +12,15 @@ function replaceCookie(name: string, header: string | null, sealed: string | nul
   return (sealed === null ? rest : [...rest, `${name}=${encodeURIComponent(sealed)}`]).join("; ");
 }
 
+// 인증 실패는 fresh가 null인 결과로, 그 밖의 오류는 null(요청을 그대로 통과)로 돌려준다.
+async function tryRefresh(refreshToken: string) {
+  try {
+    return { fresh: await refreshTokens(refreshToken) };
+  } catch (e) {
+    return e instanceof VcsAuthError ? { fresh: null } : null;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("x-pm-path", request.nextUrl.pathname + request.nextUrl.search);
@@ -34,14 +43,9 @@ export async function proxy(request: NextRequest) {
   if (!needsRefresh(tokens)) return pass();
   const expired = refreshExpired(tokens);
 
-  let fresh: typeof tokens | null = null;
-  if (!expired) {
-    try {
-      fresh = await refreshTokens(tokens.refreshToken!);
-    } catch (e) {
-      if (!(e instanceof VcsAuthError)) return pass();
-    }
-  }
+  const refreshed = expired ? { fresh: null } : await tryRefresh(tokens.refreshToken!);
+  if (!refreshed) return pass();
+  const { fresh } = refreshed;
 
   if (fresh) {
     const ttl = sessionTtl(fresh);

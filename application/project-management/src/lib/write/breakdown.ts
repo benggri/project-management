@@ -1,4 +1,4 @@
-import { msg } from "@/i18n/types";
+import { msg, type Msg } from "@/i18n/types";
 import { assigneeCandidates } from "@/lib/pm/assignees";
 import { NOT_APPROVED_MESSAGE, breakdownDecision, isApprovedMerged, isRequirement, planBreakdown, type BreakdownInput, type PlannedDoc } from "@/lib/pm/breakdown";
 import { docHref } from "@/lib/pm/detail";
@@ -62,7 +62,38 @@ function summarize(state: RepoState, input: BreakdownInput, docs: PlannedDoc[]):
   const count = docs.filter((d) => d.type === "task" || d.type === "ops-task").length;
   const t = contentT(state);
   const what = count > 0 ? t.t("content.breakdownTasks", { count }) : t.t("content.breakdownDocs", { count: docs.length });
-  return `pm: ${scope ? `${scope} ` : ""}${what}`;
+  const prefix = scope ? `${scope} ` : "";
+  return `pm: ${prefix}${what}`;
+}
+
+function existingRefsProblem(state: RepoState, input: BreakdownInput): Msg | null {
+  const story = input.story && "existing" in input.story ? { path: input.story.existing, type: "story" } : null;
+  const epicRef = input.epic && "existing" in input.epic ? { path: input.epic.existing, type: "epic" } : null;
+  for (const ref of [story, story ? null : epicRef]) {
+    if (!ref) continue;
+    if (state.docs.find((doc) => doc.path === ref.path)?.type !== ref.type) return INVALID_REQUEST_MESSAGE;
+    const locked = lockReason(state, ref.path);
+    if (locked) return locked;
+  }
+  return null;
+}
+
+function checkItems(
+  pool: Awaited<ReturnType<typeof loadCandidatePool>>,
+  input: BreakdownInput["items"],
+): { items: BreakdownInput["items"] } | { error: Msg } {
+  const items: BreakdownInput["items"] = [];
+  for (const item of input) {
+    if (item.type !== "task" && item.type !== "ops-task") return { error: INVALID_REQUEST_MESSAGE };
+    const layer = item.type === "task" ? item.layer : null;
+    const badLayer = layerProblem(layer);
+    if (badLayer) return { error: badLayer };
+    const assignee = item.assignee || null;
+    // 담당자 후보 위반은 WORK §5.2가 `잘못된 요청입니다`로 고정한다.
+    if (assigneeProblemIn(pool, item.type, layer, assignee)) return { error: INVALID_REQUEST_MESSAGE };
+    items.push({ ...item, layer, assignee });
+  }
+  return { items };
 }
 
 export async function createBreakdown(
@@ -80,29 +111,13 @@ export async function createBreakdown(
   const reqDocs = requirements.map((p) => state.docs.find((doc) => doc.path === p));
   if (reqDocs.some((doc) => !doc || !isApprovedMerged(doc))) return invalid(NOT_APPROVED_MESSAGE);
 
-  const refs = [
-    input.story && "existing" in input.story ? { path: input.story.existing, type: "story" } : null,
-    input.story && "existing" in input.story ? null : input.epic && "existing" in input.epic ? { path: input.epic.existing, type: "epic" } : null,
-  ];
-  for (const ref of refs) {
-    if (!ref) continue;
-    if (state.docs.find((doc) => doc.path === ref.path)?.type !== ref.type) return invalid(INVALID_REQUEST_MESSAGE);
-    const locked = lockReason(state, ref.path);
-    if (locked) return invalid(locked);
-  }
+  const refsBad = existingRefsProblem(state, input);
+  if (refsBad) return invalid(refsBad);
 
   const pool = await loadCandidatePool(vcs, state);
-  const items: BreakdownInput["items"] = [];
-  for (const item of input.items) {
-    if (item.type !== "task" && item.type !== "ops-task") return invalid(INVALID_REQUEST_MESSAGE);
-    const layer = item.type === "task" ? item.layer : null;
-    const badLayer = layerProblem(layer);
-    if (badLayer) return invalid(badLayer);
-    const assignee = item.assignee || null;
-    // 담당자 후보 위반은 WORK §5.2가 `잘못된 요청입니다`로 고정한다.
-    if (assigneeProblemIn(pool, item.type, layer, assignee)) return invalid(INVALID_REQUEST_MESSAGE);
-    items.push({ ...item, layer, assignee });
-  }
+  const checked = checkItems(pool, input.items);
+  if ("error" in checked) return invalid(checked.error);
+  const items = checked.items;
   const planInput: BreakdownInput = { ...input, requirements, items };
 
   // state는 재사용한다. 앞 시도에서 계획한 경로는 extraUsed로 제외된다.
@@ -111,8 +126,9 @@ export async function createBreakdown(
     if ("error" in plan) return { result: invalid(plan.error), paths: [] };
     const { docs } = plan;
     const first = summarize(state, planInput, docs);
+    const list = docs.map((doc) => `- ${doc.id} ${doc.title}`).join("\n");
     const result = await commitOrPropose(vcs, state, {
-      message: `${first}\n\n${docs.map((doc) => `- ${doc.id} ${doc.title}`).join("\n")}`,
+      message: `${first}\n\n${list}`,
       title: first,
       files: docs.map((doc) => ({ path: doc.path, content: doc.content, baseBlobSha: null })),
     });

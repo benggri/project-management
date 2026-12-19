@@ -32,6 +32,22 @@ function remember(key: string, entry: CacheEntry) {
   }
 }
 
+type FetchResult<T> = { status: number; data: T | null; link: string | null };
+
+// 오류 상태는 던지고, 정상 응답으로 취급할 상태(404 GET, 빈 저장소의 409)는 결과를 돌려준다. 그 외에는 null.
+function statusResult<T>(res: Response, method: string, path: string): FetchResult<T> | null {
+  if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
+  if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
+  if (res.status === 404) {
+    if (method !== "GET") throw new VcsNotFoundError(`GitHub target not found: ${method} ${path}`);
+    return { status: 404, data: null, link: null };
+  }
+  // 커밋이 없는 빈 저장소는 git ref/tree 조회에서 409를 반환한다.
+  if (res.status === 409 && path.includes("/git/ref")) return { status: 409, data: null, link: null };
+  if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
+  return null;
+}
+
 export async function githubFetch<T>(
   token: string,
   path: string,
@@ -62,15 +78,8 @@ export async function githubFetch<T>(
     const data = (await res.json().catch(() => null)) as T | null;
     return { status: res.status, data, link: null };
   }
-  if (res.status === 401) throw new VcsAuthError("GitHub authentication failed");
-  if (res.status === 403) throw new VcsForbiddenError("GitHub access forbidden");
-  if (res.status === 404) {
-    if (!isGet) throw new VcsNotFoundError(`GitHub target not found: ${method} ${path}`);
-    return { status: 404, data: null, link: null };
-  }
-  // 커밋이 없는 빈 저장소는 git ref/tree 조회에서 409를 반환한다.
-  if (res.status === 409 && path.includes("/git/ref")) return { status: 409, data: null, link: null };
-  if (!res.ok) throw new Error(`GitHub request failed: ${res.status} ${method} ${path}`);
+  const failure = statusResult<T>(res, method, path);
+  if (failure) return failure;
 
   if (res.status === 204) return { status: 204, data: null, link: null };
   const data = (await res.json()) as T;

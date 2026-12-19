@@ -108,6 +108,55 @@ const wellFormed = (c: BoardChange) => {
   return true;
 };
 
+type ChangeProblem = { message: Msg; denied: boolean };
+
+function statusProblem(
+  status: NonNullable<BoardChange["status"]>,
+  card: BoardCard,
+  state: RepoState,
+  ctx: ReturnType<typeof permissionContext>,
+): ChangeProblem | null {
+  if (status.from === status.to) return { message: cardProblem(card.id, msg("pm.board.sameStatus")), denied: false };
+  const base = can("work.status", ctx);
+  const d = base.allowed
+    ? canTransition({
+        type: card.type,
+        from: status.from,
+        to: status.to,
+        assignee: card.assignee,
+        viewer: state.viewer.login,
+        roles: state.roles,
+      })
+    : base;
+  return d.allowed ? null : { message: cardProblem(card.id, d.reason), denied: true };
+}
+
+function assigneeChangeProblem(
+  assignee: NonNullable<BoardChange["assignee"]>,
+  card: BoardCard,
+  ctx: ReturnType<typeof permissionContext>,
+  pool: Awaited<ReturnType<typeof loadCandidatePool>>,
+): ChangeProblem | null {
+  const d = can("work.assign", ctx);
+  if (!d.allowed) return { message: cardProblem(card.id, d.reason), denied: true };
+  const problem =
+    assignee.to === assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, assignee.to);
+  return problem ? { message: cardProblem(card.id, problem), denied: false } : null;
+}
+
+function changeProblem(
+  change: BoardChange,
+  card: BoardCard,
+  state: RepoState,
+  ctx: ReturnType<typeof permissionContext>,
+  pool: Awaited<ReturnType<typeof loadCandidatePool>>,
+): ChangeProblem | null {
+  if (card.lock) return { message: card.lock, denied: true };
+  const status = change.status ? statusProblem(change.status, card, state, ctx) : null;
+  if (status) return status;
+  return change.assignee ? assigneeChangeProblem(change.assignee, card, ctx, pool) : null;
+}
+
 export async function saveBoard(
   vcs: VcsClient,
   state: RepoState,
@@ -145,43 +194,10 @@ export async function saveBoard(
       stale.push({ path: change.path, message });
       continue;
     }
-    if (card.lock) {
-      reject(change.path, card.lock, true);
+    const problem = changeProblem(change, card, state, ctx, pool);
+    if (problem) {
+      reject(change.path, problem.message, problem.denied);
       continue;
-    }
-    if (change.status) {
-      if (change.status.from === change.status.to) {
-        reject(change.path, cardProblem(card.id, msg("pm.board.sameStatus")), false);
-        continue;
-      }
-      const base = can("work.status", ctx);
-      const d = base.allowed
-        ? canTransition({
-            type: card.type,
-            from: change.status.from,
-            to: change.status.to,
-            assignee: card.assignee,
-            viewer: state.viewer.login,
-            roles: state.roles,
-          })
-        : base;
-      if (!d.allowed) {
-        reject(change.path, cardProblem(card.id, d.reason), true);
-        continue;
-      }
-    }
-    if (change.assignee) {
-      const d = can("work.assign", ctx);
-      if (!d.allowed) {
-        reject(change.path, cardProblem(card.id, d.reason), true);
-        continue;
-      }
-      const to = change.assignee.to;
-      const problem = to === change.assignee.from ? INVALID_REQUEST_MESSAGE : assigneeProblemIn(pool, card.type, card.layer, to);
-      if (problem) {
-        reject(change.path, cardProblem(card.id, problem), false);
-        continue;
-      }
     }
     planned.push({ change, card });
   }
@@ -191,7 +207,7 @@ export async function saveBoard(
   }
 
   const bases = await Promise.all(
-    planned.map(({ change }) => prefetched?.get(change.path) ?? readForWrite(vcs, state, change.path)),
+    planned.map(async ({ change }) => prefetched?.get(change.path) ?? readForWrite(vcs, state, change.path)),
   );
   const files: { path: string; content: string; baseBlobSha: string | null }[] = [];
   planned.forEach(({ change, card }, i) => {

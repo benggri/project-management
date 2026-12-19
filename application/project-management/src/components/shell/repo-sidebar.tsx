@@ -19,7 +19,7 @@ interface Props {
   canRelease: Decision;
 }
 
-function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) {
+function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Readonly<Props>) {
   const { t } = useT();
   const pathname = usePathname();
   const reasonId = useId();
@@ -87,7 +87,7 @@ function SidebarNav({ owner, repo, reviewCount, canCreate, canRelease }: Props) 
   );
 }
 
-export function RepoSidebar(props: Props) {
+export function RepoSidebar(props: Readonly<Props>) {
   const { t } = useT();
   return (
     <>

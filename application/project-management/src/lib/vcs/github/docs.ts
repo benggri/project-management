@@ -18,6 +18,11 @@ const snapshots = new Map<string, DocsSnapshot>();
 
 const seg = encodeURIComponent;
 
+function mergeableOf(state: string | null | undefined): boolean | null {
+  if (state === "MERGEABLE") return true;
+  return state === "CONFLICTING" ? false : null;
+}
+
 function remember(key: string, snapshot: DocsSnapshot) {
   snapshots.delete(key);
   snapshots.set(key, snapshot);
@@ -35,7 +40,10 @@ interface BlobRef {
 
 function buildQuery(repo: RepoRef, refs: BlobRef[]): string {
   const fields = refs
-    .map((r, i) => `f${i}: object(expression:${JSON.stringify(`${r.sha}:${r.path}`)}) { ... on Blob { text } }`)
+    .map((r, i) => {
+      const expression = JSON.stringify(`${r.sha}:${r.path}`);
+      return `f${i}: object(expression:${expression}) { ... on Blob { text } }`;
+    })
     .join("\n");
   return `query { repository(owner:${JSON.stringify(repo.owner)}, name:${JSON.stringify(repo.name)}) {\n${fields}\n} }`;
 }
@@ -83,7 +91,7 @@ function toChangeRequest(n: PullNode, appSlug?: string): ChangeRequest {
     addedPaths: (n.files?.nodes ?? []).filter((f) => f.changeType === "ADDED").map((f) => f.path),
     fromFork: n.isCrossRepository === true,
     byService: isServiceAuthor(n.author?.login ?? "", appSlug, "graphql"),
-    mergeable: n.mergeable === "MERGEABLE" ? true : n.mergeable === "CONFLICTING" ? false : null,
+    mergeable: mergeableOf(n.mergeable),
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
   };
@@ -111,7 +119,7 @@ export async function readDocs(
   if (!prs.repository) throw new Error("incomplete docs response");
   const pulls = (prs.repository.pullRequests?.nodes ?? []).filter((n) => n.baseRefName === branch);
   // 제목·라벨·mergeable 같은 PR 메타데이터가 바뀌면 메모를 무효화하도록 updatedAt도 키에 넣는다.
-  const heads = pulls.map((n) => `${n.headRefOid}@${n.updatedAt}`).sort();
+  const heads = pulls.map((n) => `${n.headRefOid}@${n.updatedAt}`).sort((a, b) => a.localeCompare(b));
 
   const key = [`${repo.owner}/${repo.name}@${sha}`, ...heads].join("+");
   const hit = snapshots.get(key);

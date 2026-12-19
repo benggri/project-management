@@ -31,24 +31,72 @@ const idClass = "font-mono text-[13px] font-medium tabular-nums";
 const focusRing = "focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background";
 const cardClass = "rounded-xl border bg-card p-4";
 
+function RetiredNote({
+  owner,
+  repo,
+  supersededBy,
+}: Readonly<{ owner: string; repo: string; supersededBy: LifecycleFormData["supersededBy"] }>) {
+  const { t } = useT();
+  return (
+    <div className={`${cardClass} flex flex-col gap-1 text-sm`}>
+      {supersededBy ? (
+        <>
+          <p>
+            {t("forms.lifecycle.supersededBy")}{" "}
+            <Link href={docHref(owner, repo, supersededBy.path)} className="underline">
+              <span className={idClass}>{supersededBy.id}</span> {supersededBy.title}
+            </Link>
+          </p>
+          <p className="text-muted-foreground">{t("forms.lifecycle.replacementStays")}</p>
+        </>
+      ) : (
+        <p>{t("forms.lifecycle.retired")}</p>
+      )}
+    </div>
+  );
+}
+
+function ReferencingList({
+  owner,
+  repo,
+  referencing,
+}: Readonly<{ owner: string; repo: string; referencing: LifecycleFormData["referencing"] }>) {
+  const { t } = useT();
+  if (referencing.length === 0) return null;
+  return (
+    <section aria-label={t("forms.lifecycle.referencing")} className={`${cardClass} flex flex-col gap-2`}>
+      <p className="text-sm">{t("forms.lifecycle.referencingNote", { count: referencing.length })}</p>
+      <ul className="flex flex-col gap-1 text-sm">
+        {referencing.map((r) => (
+          <li key={r.path}>
+            <Link href={docHref(owner, repo, r.path)} className="underline">
+              <span className={idClass}>{r.id}</span> {r.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function LifecycleForm({
   owner,
   repo,
   data,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   data: LifecycleFormData;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const [result, formAction, pending] = useActionState(action, null);
   const [method, setMethod] = useState<LifecycleMethod>(data.retired ? "restore" : "new");
   // 액션 후 React가 비제어 필드를 초기화하므로, 실패해도 입력이 남도록 제어 값으로 둔다.
   const [title, setTitle] = useState(data.title);
   const [body, setBody] = useState(data.body);
-  const [pickedTarget, setTarget] = useState("");
+  const [pickedTarget, setPickedTarget] = useState("");
   const [reason, setReason] = useState("");
   const back = docHref(owner, repo, data.path);
   const heading = (
@@ -118,19 +166,7 @@ export function LifecycleForm({
       <form action={formAction} aria-busy={pending} className="flex max-w-3xl flex-col gap-4">
         {hidden}
         {heading}
-        <div className={`${cardClass} flex flex-col gap-1 text-sm`}>
-          {data.supersededBy ? (
-            <p>
-              {t("forms.lifecycle.supersededBy")}{" "}
-              <Link href={docHref(owner, repo, data.supersededBy.path)} className="underline">
-                <span className={idClass}>{data.supersededBy.id}</span> {data.supersededBy.title}
-              </Link>
-            </p>
-          ) : (
-            <p>{t("forms.lifecycle.retired")}</p>
-          )}
-          {data.supersededBy ? <p className="text-muted-foreground">{t("forms.lifecycle.replacementStays")}</p> : null}
-        </div>
+        <RetiredNote owner={owner} repo={repo} supersededBy={data.supersededBy} />
         <WriteResultView result={result} />
         {submit}
       </form>
@@ -188,7 +224,7 @@ export function LifecycleForm({
               required
               disabled={noCandidates || pending}
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => setPickedTarget(e.target.value)}
               className={nativeSelectClass}
             >
               <option value="">{t("forms.choose")}</option>
@@ -211,22 +247,7 @@ export function LifecycleForm({
             <Input id="lifecycle-reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         ) : null}
-        {data.referencing.length > 0 ? (
-          <section aria-label={t("forms.lifecycle.referencing")} className={`${cardClass} flex flex-col gap-2`}>
-            <p className="text-sm">
-              {t("forms.lifecycle.referencingNote", { count: data.referencing.length })}
-            </p>
-            <ul className="flex flex-col gap-1 text-sm">
-              {data.referencing.map((r) => (
-                <li key={r.path}>
-                  <Link href={docHref(owner, repo, r.path)} className="underline">
-                    <span className={idClass}>{r.id}</span> {r.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <ReferencingList owner={owner} repo={repo} referencing={data.referencing} />
       </fieldset>
       <WriteResultView result={result} />
       {submit}

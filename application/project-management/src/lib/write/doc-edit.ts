@@ -5,7 +5,7 @@ import { LIFECYCLE_MESSAGES, isRetired } from "@/lib/pm/lifecycle";
 import { LAYERS } from "@/lib/pm/members-write";
 import { STATUSES, parseDocument, type ParsedDoc } from "@/lib/pm/okf";
 import { replaceBody, setFields } from "@/lib/pm/okf-write";
-import { can, workEditDecision, type Decision } from "@/lib/pm/permissions";
+import { can, workEditDecision, type Decision, type PermissionContext } from "@/lib/pm/permissions";
 import { releaseStatusDecision } from "@/lib/pm/release";
 import { testStatusDecision } from "@/lib/pm/test-run";
 import { canTransition, type BoardType } from "@/lib/pm/transitions";
@@ -17,8 +17,8 @@ import { saveBoard } from "./board";
 import { NOT_ON_DIRECT_BRANCH_MESSAGE, forbidden, invalid, toWriteError, type WriteResult } from "./result";
 
 export const EDIT_TYPES = ["epic", "story", "task", "ops-task", "bug", "test", "release"];
-const ASSIGN_TYPES: readonly string[] = ["task", "bug", "ops-task"];
-const LAYER_TYPES: readonly string[] = ["task", "bug"];
+const ASSIGN_TYPES: ReadonlySet<string> = new Set(["task", "bug", "ops-task"]);
+const LAYER_TYPES: ReadonlySet<string> = new Set(["task", "bug"]);
 export const CHANGED_FIRST_MESSAGE = msg("write.changedFirst");
 
 export interface DocEditData {
@@ -62,6 +62,60 @@ async function tagInfo(vcs: VcsClient, state: RepoState, doc: ParsedDoc): Promis
   }
 }
 
+async function loadStatusData(
+  vcs: VcsClient,
+  state: RepoState,
+  doc: ParsedDoc,
+  ctx: PermissionContext,
+): Promise<DocEditData["status"]> {
+  const type = doc.type;
+  if (!STATUSES[type]) return null;
+  const from = doc.status;
+  const tag = type === "release" ? await tagInfo(vcs, state, doc) : null;
+  const decide = (to: string): Decision => {
+    if (type === "test") return testStatusDecision(ctx, from, to);
+    if (type === "release") return releaseStatusDecision(ctx, from, to, tag!);
+    const perm = can("work.status", ctx);
+    if (!perm.allowed) return perm;
+    return canTransition({
+      type: type as BoardType,
+      from,
+      to,
+      assignee: str(doc.fields["x-pm-assignee"]),
+      viewer: state.viewer.login,
+      roles: state.roles,
+    });
+  };
+  return { current: from, options: STATUSES[type].map((value) => ({ value, decision: decide(value) })) };
+}
+
+async function loadAssignmentData(
+  vcs: VcsClient,
+  state: RepoState,
+  doc: ParsedDoc,
+  ctx: PermissionContext,
+): Promise<DocEditData["assignment"]> {
+  const type = doc.type;
+  if (!ASSIGN_TYPES.has(type)) return null;
+  const { entries, collaborators } = await loadCandidatePool(vcs, state);
+  const hasLayers = LAYER_TYPES.has(type);
+  const candidates: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, type as BoardType, null) };
+  if (hasLayers) {
+    for (const layer of LAYERS) candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
+  }
+  const legacy = str(doc.fields["x-pm-layer"]);
+  if (legacy && !(legacy in candidates) && hasLayers) {
+    candidates[legacy] = assigneeCandidates(entries, collaborators, type as BoardType, legacy);
+  }
+  return {
+    assignee: str(doc.fields["x-pm-assignee"]),
+    layer: str(doc.fields["x-pm-layer"]),
+    candidates,
+    layers: hasLayers,
+    decision: can("work.assign", ctx),
+  };
+}
+
 export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string): Promise<DocEditData | null> {
   const doc = state.docs.find((d) => d.path === path);
   if (!doc || !EDIT_TYPES.includes(doc.type)) return null;
@@ -70,47 +124,9 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
   const parsed = parseDocument({ path, content: base.content });
   const ctx = permissionContext(state);
   const type = doc.type;
-  const from = doc.status;
 
-  let status: DocEditData["status"] = null;
-  if (STATUSES[type]) {
-    const tag = type === "release" ? await tagInfo(vcs, state, doc) : null;
-    const decide = (to: string): Decision => {
-      if (type === "test") return testStatusDecision(ctx, from, to);
-      if (type === "release") return releaseStatusDecision(ctx, from, to, tag!);
-      const perm = can("work.status", ctx);
-      if (!perm.allowed) return perm;
-      return canTransition({
-        type: type as BoardType,
-        from,
-        to,
-        assignee: str(doc.fields["x-pm-assignee"]),
-        viewer: state.viewer.login,
-        roles: state.roles,
-      });
-    };
-    status = { current: from, options: STATUSES[type].map((value) => ({ value, decision: decide(value) })) };
-  }
-
-  let assignment: DocEditData["assignment"] = null;
-  if (ASSIGN_TYPES.includes(type)) {
-    const { entries, collaborators } = await loadCandidatePool(vcs, state);
-    const candidates: Record<string, string[]> = { "": assigneeCandidates(entries, collaborators, type as BoardType, null) };
-    if (LAYER_TYPES.includes(type)) {
-      for (const layer of LAYERS) candidates[layer] = assigneeCandidates(entries, collaborators, type as BoardType, layer);
-    }
-    const legacy = str(doc.fields["x-pm-layer"]);
-    if (legacy && !(legacy in candidates) && LAYER_TYPES.includes(type)) {
-      candidates[legacy] = assigneeCandidates(entries, collaborators, type as BoardType, legacy);
-    }
-    assignment = {
-      assignee: str(doc.fields["x-pm-assignee"]),
-      layer: str(doc.fields["x-pm-layer"]),
-      candidates,
-      layers: LAYER_TYPES.includes(type),
-      decision: can("work.assign", ctx),
-    };
-  }
+  let status = await loadStatusData(vcs, state, doc, ctx);
+  let assignment = await loadAssignmentData(vcs, state, doc, ctx);
 
   // 직접 쓰는 브랜치에 파일이 없으면 상태·담당자 변경도 거부되므로 미리 막는다.
   if (base.baseBlobSha === null) {
@@ -137,6 +153,47 @@ export async function loadDocEdit(vcs: VcsClient, state: RepoState, path: string
   };
 }
 
+async function changeBoardDocStatus(
+  vcs: VcsClient,
+  state: RepoState,
+  input: { path: string; from: string | null; to: string },
+  label: (s: string | null) => MsgParam,
+  id: string,
+): Promise<WriteResult> {
+  const seen = await readForWrite(vcs, state, input.path);
+  const seenDoc = seen ? parseDocument({ path: input.path, content: seen.content }) : null;
+  if (seenDoc && isRetired(seenDoc)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+  const r = await saveBoard(
+    vcs,
+    state,
+    [{ path: input.path, status: { from: input.from, to: input.to } }],
+    label,
+    seen ? new Map([[input.path, seen]]) : undefined,
+  );
+  if (r.stale.length > 0) return changedFirst();
+  if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
+  return { ...r.result, message: msg("write.doc.statusChanged", { id, via: viaSuffix(r.result) }) };
+}
+
+async function readEditable(
+  vcs: VcsClient,
+  state: RepoState,
+  path: string,
+): Promise<{ base: { content: string; baseBlobSha: string }; parsed: ReturnType<typeof parseDocument> } | WriteResult> {
+  const base = await readForWrite(vcs, state, path);
+  if (!base) return invalid(msg("write.docNotFound"));
+  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
+  const parsed = parseDocument({ path, content: base.content });
+  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+  return { base: { content: base.content, baseBlobSha: base.baseBlobSha }, parsed };
+}
+
+function statusTitle(state: RepoState, type: string, id: string, input: { from: string | null; to: string }): string {
+  if (type === "release") return `pm: ${id} ${input.to}`;
+  const t = contentT(state);
+  return t.t("content.statusChange", { id, from: input.from ?? t.t("content.none"), to: input.to });
+}
+
 export async function changeDocStatus(
   vcs: VcsClient,
   state: RepoState,
@@ -148,51 +205,26 @@ export async function changeDocStatus(
   const id = idOf(doc);
 
   if (doc.type === "task" || doc.type === "bug" || doc.type === "ops-task") {
-    const seen = await readForWrite(vcs, state, input.path);
-    const seenDoc = seen ? parseDocument({ path: input.path, content: seen.content }) : null;
-    if (seenDoc && isRetired(seenDoc)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
-    const r = await saveBoard(
-      vcs,
-      state,
-      [{ path: input.path, status: { from: input.from, to: input.to } }],
-      label,
-      seen ? new Map([[input.path, seen]]) : undefined,
-    );
-    if (r.stale.length > 0) return changedFirst();
-    if (r.rejected.length > 0 || !r.result.ok) return unify(r.result);
-    return { ...r.result, message: msg("write.doc.statusChanged", { id, via: viaSuffix(r.result) }) };
+    return changeBoardDocStatus(vcs, state, input, label, id);
   }
   if (doc.type !== "test" && doc.type !== "release") return invalid(msg("write.doc.noStatusChange"));
 
   const ctx = permissionContext(state);
   const perm = workEditDecision(ctx, doc.type);
   if (!perm.allowed) return forbidden(perm.reason);
-  const d =
-    doc.type === "test"
-      ? testStatusDecision(ctx, input.from, input.to)
-      : releaseStatusDecision(
-          ctx,
-          input.from,
-          input.to,
-          input.to === "released" ? await tagInfo(vcs, state, doc) : undefined,
-        );
+  const tag = doc.type === "release" && input.to === "released" ? await tagInfo(vcs, state, doc) : undefined;
+  const d = doc.type === "test" ? testStatusDecision(ctx, input.from, input.to) : releaseStatusDecision(ctx, input.from, input.to, tag);
   // 권한(역할) 거부는 forbidden, 상태 전이 규칙 위반은 invalid로 구분한다.
   if (!d.allowed) return invalid(d.reason);
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);
 
-  const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid(msg("write.docNotFound"));
-  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
-  const parsed = parseDocument({ path: input.path, content: base.content });
-  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+  const read = await readEditable(vcs, state, input.path);
+  if ("ok" in read) return read;
+  const { base, parsed } = read;
   if ((parsed?.status ?? null) !== input.from) return changedFirst();
   try {
-    const t = contentT(state);
-    const title =
-      doc.type === "release"
-        ? `pm: ${id} ${input.to}`
-        : t.t("content.statusChange", { id, from: input.from ?? t.t("content.none"), to: input.to });
+    const title = statusTitle(state, doc.type, id, input);
     const r = await commitOrPropose(vcs, state, {
       title,
       message: title,
@@ -204,43 +236,50 @@ export async function changeDocStatus(
   }
 }
 
-export async function updateAssignment(
+type AssignInput = {
+  path: string;
+  assignee: { from: string | null; to: string | null };
+  layer: { from: string | null; to: string | null };
+};
+
+async function assignmentGate(
   vcs: VcsClient,
   state: RepoState,
-  input: {
-    path: string;
-    assignee: { from: string | null; to: string | null };
-    layer: { from: string | null; to: string | null };
-  },
-): Promise<WriteResult> {
+  input: AssignInput,
+): Promise<WriteResult | { doc: RepoState["docs"][number]; layer: AssignInput["layer"] }> {
   const doc = state.docs.find((d) => d.path === input.path);
   if (!doc) return invalid(msg("write.docNotFound"));
   const perm = can("work.assign", permissionContext(state));
   if (!perm.allowed) return forbidden(perm.reason);
-  if (!ASSIGN_TYPES.includes(doc.type)) return invalid(msg("write.doc.noAssign"));
+  if (!ASSIGN_TYPES.has(doc.type)) return invalid(msg("write.doc.noAssign"));
   const { assignee } = input;
   // 레이어가 없는 유형(ops-task)은 기존 값을 그대로 둔다.
-  const layer = LAYER_TYPES.includes(doc.type) ? input.layer : { from: input.layer.from, to: input.layer.from };
-  const assigneeChanged = assignee.to !== assignee.from;
+  const layer = LAYER_TYPES.has(doc.type) ? input.layer : { from: input.layer.from, to: input.layer.from };
   const layerChanged = layer.to !== layer.from;
   const badLayer = layerChanged ? layerProblem(layer.to) : null;
   if (badLayer) return invalid(badLayer);
-  if (!assigneeChanged && !layerChanged) return invalid(msg("write.doc.nothingChanged"));
-  if (assigneeChanged || layerChanged) {
-    const badAssignee = await assigneeProblem(vcs, state, doc.type as BoardType, layer.to, assignee.to);
-    if (badAssignee) return invalid(badAssignee);
-  }
+  if (assignee.to === assignee.from && !layerChanged) return invalid(msg("write.doc.nothingChanged"));
+  const badAssignee = await assigneeProblem(vcs, state, doc.type as BoardType, layer.to, assignee.to);
+  if (badAssignee) return invalid(badAssignee);
   const locked = lockReason(state, input.path);
   if (locked) return invalid(locked);
+  return { doc, layer };
+}
 
-  const base = await readForWrite(vcs, state, input.path);
-  if (!base) return invalid(msg("write.docNotFound"));
-  if (base.baseBlobSha === null) return invalid(NOT_ON_DIRECT_BRANCH_MESSAGE);
-  const parsed = parseDocument({ path: input.path, content: base.content });
-  if (parsed && isRetired(parsed)) return invalid(LIFECYCLE_MESSAGES.alreadyRetired);
+export async function updateAssignment(vcs: VcsClient, state: RepoState, input: AssignInput): Promise<WriteResult> {
+  const gate = await assignmentGate(vcs, state, input);
+  if ("ok" in gate) return gate;
+  const { doc, layer } = gate;
+  const { assignee } = input;
+  const assigneeChanged = assignee.to !== assignee.from;
+  const layerChanged = layer.to !== layer.from;
+
+  const read = await readEditable(vcs, state, input.path);
+  if ("ok" in read) return read;
+  const { base, parsed } = read;
   const fields = parsed?.fields ?? {};
-  const layerStale = LAYER_TYPES.includes(doc.type) && str(fields["x-pm-layer"]) !== layer.from;
-  if (str(fields["x-pm-assignee"]) !== assignee.from || layerStale) return changedFirst();
+  const layerStale = LAYER_TYPES.has(doc.type) && str(fields["x-pm-layer"]) !== layer.from;
+  if (layerStale || str(fields["x-pm-assignee"]) !== assignee.from) return changedFirst();
   const id = idOf(doc);
   try {
     const patch: Record<string, unknown> = {};

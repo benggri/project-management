@@ -56,6 +56,64 @@ function MenuItems({ options, onPick }: { options: MenuOption[]; onPick: (value:
   ));
 }
 
+function CardMenu({
+  cardId,
+  menu,
+  blocked,
+  reasonId,
+  busy,
+  onStatus,
+  onAssign,
+}: Readonly<{
+  cardId: string;
+  menu: { status: MenuOption[]; assign: MenuOption[] };
+  blocked: boolean;
+  reasonId: string;
+  busy: boolean;
+  onStatus: (to: string) => void;
+  onAssign: (to: string | null) => void;
+}>) {
+  const t = useT();
+  if (blocked) {
+    return (
+      <button
+        type="button"
+        aria-label={t.t("board.menu", { id: cardId })}
+        aria-disabled="true"
+        aria-describedby={reasonId}
+        className="inline-flex size-7 items-center justify-center rounded-md opacity-50"
+      >
+        <MoreHorizontal className="size-4" aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t.t("board.menu", { id: cardId })}
+        disabled={busy}
+        className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+      >
+        <MoreHorizontal className="size-4" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-auto min-w-44">
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t.t("board.changeStatus")}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <MenuItems options={menu.status} onPick={(v) => v !== null && onStatus(v)} />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t.t("board.changeAssignee")}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <MenuItems options={menu.assign} onPick={onAssign} />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function BoardCardView({
   card,
   hasPending,
@@ -67,7 +125,7 @@ export function BoardCardView({
   onArrow,
   onStatus,
   onAssign,
-}: {
+}: Readonly<{
   card: BoardCard;
   hasPending: boolean;
   href: string;
@@ -79,7 +137,7 @@ export function BoardCardView({
   onArrow: (dir: -1 | 1) => void;
   onStatus: (to: string) => void;
   onAssign: (to: string | null) => void;
-}) {
+}>) {
   const inactive = busy || readOnly || blocked !== null;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.path, disabled: inactive });
   const reasonId = `card-reason-${card.id}`;
@@ -87,10 +145,7 @@ export function BoardCardView({
   const layer = layerLabel(card.layer);
 
   return (
-    <div
-      role="listitem"
-      className={cn("flex flex-col gap-1 rounded-md border bg-card p-2 text-sm shadow-xs", isDragging && "opacity-50")}
-    >
+    <li className={cn("flex flex-col gap-1 rounded-md border bg-card p-2 text-sm shadow-xs", isDragging && "opacity-50")}>
       <div className="flex items-start gap-1">
         <button
           type="button"
@@ -117,43 +172,7 @@ export function BoardCardView({
             {[layer, card.assignee ? `@${card.assignee}` : t.t("pm.board.unassigned")].filter(Boolean).join(" · ")}
           </span>
         </button>
-        {menu ? (
-          blocked ? (
-            <button
-              type="button"
-              aria-label={t.t("board.menu", { id: card.id })}
-              aria-disabled="true"
-              aria-describedby={reasonId}
-              className="inline-flex size-7 items-center justify-center rounded-md opacity-50"
-            >
-              <MoreHorizontal className="size-4" aria-hidden />
-            </button>
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={t.t("board.menu", { id: card.id })}
-                disabled={busy}
-                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-              >
-                <MoreHorizontal className="size-4" aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-auto min-w-44">
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>{t.t("board.changeStatus")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <MenuItems options={menu.status} onPick={(v) => v !== null && onStatus(v)} />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>{t.t("board.changeAssignee")}</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <MenuItems options={menu.assign} onPick={onAssign} />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )
-        ) : null}
+        {menu ? <CardMenu cardId={card.id} menu={menu} blocked={blocked !== null} reasonId={reasonId} busy={busy} onStatus={onStatus} onAssign={onAssign} /> : null}
       </div>
       <div className="flex flex-wrap items-center gap-1 text-xs">
         {hasPending ? <span className="rounded-full bg-info px-2 py-0.5 font-medium text-info-foreground">{t.t("board.unsaved")}</span> : null}
@@ -176,6 +195,6 @@ export function BoardCardView({
           <MsgText msg={blocked} />
         </p>
       ) : null}
-    </div>
+    </li>
   );
 }

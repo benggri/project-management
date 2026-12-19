@@ -14,12 +14,12 @@ export async function ChartsSection({
   owner,
   repo,
   branch,
-}: {
+}: Readonly<{
   charts: ChartData;
   owner: string;
   repo: string;
   branch: string;
-}) {
+}>) {
   const { t } = await getT();
   const { requirementStatus: req, taskStatus: task, testStatus: test } = charts;
   return (

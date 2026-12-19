@@ -1,3 +1,4 @@
+import { stripTrailing } from "@/lib/strings";
 export interface Env {
   githubClientId: string;
   githubClientSecret: string;
@@ -31,7 +32,7 @@ function httpUrl(name: string, fallback: string): string {
   if (protocol !== "http:" && protocol !== "https:") {
     throw new Error(`${name} must be a valid http(s) URL`);
   }
-  return raw.replace(/\/+$/, "");
+  return stripTrailing(raw, "/");
 }
 
 export const githubApiUrl = () => httpUrl("GITHUB_API_URL", "https://api.github.com");
@@ -74,7 +75,7 @@ export function env(): Env {
   if (vcsProvider !== "github") {
     throw new Error("Unsupported VCS_PROVIDER (supported: github)");
   }
-  const appBaseUrl = required("APP_BASE_URL").replace(/\/+$/, "");
+  const appBaseUrl = stripTrailing(required("APP_BASE_URL"), "/");
   let protocol: string;
   try {
     protocol = new URL(appBaseUrl).protocol;

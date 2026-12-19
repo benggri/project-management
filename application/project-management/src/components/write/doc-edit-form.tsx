@@ -18,7 +18,7 @@ export function DocEditForm({
   initialBody,
   openLabel,
   action,
-}: {
+}: Readonly<{
   owner: string;
   repo: string;
   path: string;
@@ -28,7 +28,7 @@ export function DocEditForm({
   initialBody: string;
   openLabel?: string;
   action: (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
-}) {
+}>) {
   const { t } = useT();
   const router = useRouter();
   const [result, formAction, pending] = useActionState(action, null);

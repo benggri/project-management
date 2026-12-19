@@ -31,7 +31,7 @@ export function buildActivity(
   const days = dates
     .map((d) => kstDate(Date.parse(d)))
     .filter((d) => d >= windowStart && d <= today)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   // 잘렸다면 받은 가장 오래된 커밋 이전은 알 수 없으므로 그 날부터만 그린다.
   const from = truncated && days.length > 0 ? days[0] : windowStart;
   const counts = new Map<string, number>();

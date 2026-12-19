@@ -9,6 +9,7 @@ import {
   VcsNotFoundError,
   VcsProtectedError,
   VcsServiceUnavailableError,
+  createServiceVcsClient,
   type RepoRef,
   type VcsClient,
   type VcsUser,
@@ -16,6 +17,21 @@ import {
 
 export interface WriteDeps {
   serviceClient?: (ref: RepoRef) => Promise<VcsClient>;
+}
+
+const errorLabel = (e: unknown): string => {
+  if (e instanceof VcsServiceUnavailableError) return e.message;
+  return e instanceof Error ? e.name : "error";
+};
+
+// 서비스 토큰을 받지 못하면 null(원인은 서버 로그에만 남긴다).
+export async function serviceClientOrNull(ref: RepoRef, deps: WriteDeps): Promise<VcsClient | null> {
+  try {
+    return await (deps.serviceClient ?? createServiceVcsClient)(ref);
+  } catch (e) {
+    console.error("service client unavailable", errorLabel(e));
+    return null;
+  }
 }
 
 export interface ResultLink {
