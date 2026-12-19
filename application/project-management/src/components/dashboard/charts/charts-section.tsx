@@ -31,17 +31,17 @@ export async function ChartsSection({
         <StatusDonut
           title={t("charts.requirementStatus")}
           counts={req}
-          summary={t("charts.requirementSummary", { total: sum(req), approved: countOf(req, "approved") })}
+          summary={t("charts.requirementSummary", { count: sum(req), approved: countOf(req, "approved") })}
         />
         <StatusDonut
           title={t("charts.taskStatus")}
           counts={task}
-          summary={t("charts.taskSummary", { total: sum(task), done: countOf(task, "done") })}
+          summary={t("charts.taskSummary", { count: sum(task), done: countOf(task, "done") })}
         />
         <StatusDonut
           title={t("charts.testResult")}
           counts={test}
-          summary={t("charts.testSummary", { total: sum(test), passed: countOf(test, "passed"), failed: countOf(test, "failed") })}
+          summary={t("charts.testSummary", { count: sum(test), passed: countOf(test, "passed"), failed: countOf(test, "failed") })}
         />
       </div>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

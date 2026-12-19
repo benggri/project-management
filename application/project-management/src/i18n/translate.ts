@@ -26,6 +26,7 @@ export function createTranslator(locale: Locale): Translator {
   const cached = cache.get(locale);
   if (cached) return cached;
   const rules = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
 
   const t = (key: MessageKey, params?: Record<string, MsgParam>): string => {
     let value = lookup(dictionaries[locale], key) ?? lookup(dictionaries.ko, key);
@@ -43,7 +44,8 @@ export function createTranslator(locale: Locale): Translator {
         console.warn(`[i18n] missing param "${name}" for key: ${key}`);
         return placeholder;
       }
-      return typeof param === "object" ? t(param.key, param.params) : String(param);
+      if (typeof param === "object") return t(param.key, param.params);
+      return typeof param === "number" ? numbers.format(param) : String(param);
     });
   };
   const translator: Translator = { locale, t, msg: (m) => (typeof m === "string" ? m : t(m.key, m.params)) };

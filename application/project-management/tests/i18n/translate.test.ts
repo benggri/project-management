@@ -18,6 +18,11 @@ const ENTITIES = {
 } as const;
 
 describe("translator", () => {
+  it("formats number params for the locale", () => {
+    expect(createTranslator("en").t("charts.activitySummary", { count: 1234 })).toBe("1,234 docs/ commits in the last 30 days");
+    expect(createTranslator("en").t("charts.activitySummary", { count: 1 })).toBe("1 docs/ commit in the last 30 days");
+  });
+
   it("entity names match the table", () => {
     for (const [type, [ko, en]] of Object.entries(ENTITIES)) {
       expect(createTranslator("ko").t(`entity.${type}` as MessageKey)).toBe(ko);

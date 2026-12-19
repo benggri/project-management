@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
+import { msg as makeMsg } from "@/i18n/types";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartCard, SeriesLegend } from "@/components/dashboard/charts/chart-card";
 import { seriesOf } from "@/components/dashboard/charts/series";
@@ -9,7 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 
 const TASK_ORDER = ["todo", "in-progress", "review", "testing", "done", "none"];
 
-export function LayerBar({ data }: { data: { layer: string; counts: Record<string, number> }[] }) {
+export function LayerBar({ data }: Readonly<{ data: { layer: string; counts: Record<string, number> }[] }>) {
   const { t, msg } = useT();
   const total = (key: string) => data.reduce((n, d) => n + (d.counts[key] ?? 0), 0);
   const series = TASK_ORDER.filter((k) => total(k) > 0).map((k) => ({ ...seriesOf(k), value: total(k) }));
@@ -21,7 +22,7 @@ export function LayerBar({ data }: { data: { layer: string; counts: Record<strin
   return (
     <ChartCard
       title={t("charts.layerTitle")}
-      summary={t("charts.layerSummary", { layers: data.length, count: n })}
+      summary={t("charts.layerSummary", { layers: makeMsg("charts.layerCount", { count: data.length }), count: n })}
       state={data.length === 0 ? "empty" : "ok"}
       table={{
         head: [t("charts.layerColumn"), ...series.map((s) => msg(s.label))],

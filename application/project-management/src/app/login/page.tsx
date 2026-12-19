@@ -12,7 +12,11 @@ import {
   CardTitle,
 } from "@/components/shared/ui";
 
-const ERRORS = { state: "shell.login.errors.state", expired: "shell.login.errors.expired", auth: "shell.login.errors.auth" } as const;
+const ERRORS = {
+  state: "shell.login.errors.state",
+  expired: "shell.login.errors.expired",
+  auth: "shell.login.errors.auth",
+} as const;
 
 async function ErrorAlert({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const [{ error }, { t }] = await Promise.all([searchParams, getT()]);
