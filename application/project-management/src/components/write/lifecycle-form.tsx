@@ -3,13 +3,13 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { Button, Input, buttonVariants } from "@/components/shared/ui";
 import { nativeSelectClass } from "@/components/shared/field-styles";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
 import { docHref } from "@/lib/pm/detail";
-import { HelpTip } from "@/components/help/help-tip";
-import { PageHelp } from "@/components/help/page-help";
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { MessageKey } from "@/i18n/types";
@@ -58,6 +58,9 @@ export function LifecycleForm({
         <span>{data.title}</span>
       </h1>
       <PageHelp section="screen-lifecycle" page={t("forms.lifecycle.page")} />
+      <span className="ml-4 inline-flex">
+        <HelpTip tip="form-lifecycle" />
+      </span>
     </div>
   );
   const cancel = (
@@ -94,7 +97,6 @@ export function LifecycleForm({
         </Button>
       </DisabledReason>
       {cancel}
-      <HelpTip tip="form-lifecycle" />
       {data.reviewed && data.decision.allowed ? (
         <span className="text-sm text-muted-foreground">{t("forms.lifecycle.ownerApproves")}</span>
       ) : null}

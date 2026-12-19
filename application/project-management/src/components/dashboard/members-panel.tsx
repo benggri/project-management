@@ -1,5 +1,5 @@
-import { scrollShadowClass } from "@/components/shared/field-styles";
 import { HelpTip } from "@/components/help/help-tip";
+import { scrollShadowClass } from "@/components/shared/field-styles";
 import { MsgText } from "@/i18n/msg-text";
 import { getT } from "@/i18n/server";
 import type { Translator } from "@/i18n/translate";

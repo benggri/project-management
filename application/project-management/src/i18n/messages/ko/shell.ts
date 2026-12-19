@@ -4,6 +4,7 @@ export const shell = {
   retry: "다시 시도",
   backToList: "저장소 목록으로",
   login: {
+    page: "로그인",
     subtitle: "저장소의 docs/ 문서로 요구사항부터 배포까지 진행 상황을 확인합니다.",
     signIn: "GitHub로 로그인",
     permissionNote: "요청·검토를 PR로 남기기 위해 저장소 읽기·쓰기 권한을 요청합니다.",

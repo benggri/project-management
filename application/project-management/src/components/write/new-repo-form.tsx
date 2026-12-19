@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/ui";
 import { InstallLink } from "@/components/shared/install-link";
@@ -109,11 +108,10 @@ export function NewRepoForm({
         </p>
       ) : null}
       <WriteResultView result={result} />
-      <div className="flex items-center gap-2">
+      <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {t("forms.repo.submit")}
         </Button>
-        <HelpTip tip="form-repo-new" />
       </div>
     </form>
   );

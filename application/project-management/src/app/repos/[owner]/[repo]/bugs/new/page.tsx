@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { PageHelp } from "@/components/help/page-help";
 import { msg } from "@/i18n/types";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { BugForm } from "@/components/write/bug-form";
 import { DisabledReason } from "@/components/write/disabled-reason";
@@ -28,6 +29,9 @@ async function NewBugContent({
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.bug.heading")}</h1>
         <PageHelp section="screen-bug-new" page={t("forms.bug.heading")} />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="form-bug" />
+        </span>
       </div>
       {data?.decision.allowed ? (
         <BugForm owner={owner} repo={repo} data={data} action={createBugAction} />

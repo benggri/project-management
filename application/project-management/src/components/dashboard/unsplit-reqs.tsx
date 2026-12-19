@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import type { Decision } from "@/lib/pm/permissions";

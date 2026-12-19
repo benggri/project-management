@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/types";
+import { HelpTip } from "@/components/help/help-tip";
 import {
   Button,
   Dialog,
@@ -104,7 +104,7 @@ export function ReviewActions({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-4">
         <form action={formAction}>
           {hidden}
           <input type="hidden" name="verdict" value={positive} />

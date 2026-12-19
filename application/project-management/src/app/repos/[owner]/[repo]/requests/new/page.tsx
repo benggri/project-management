@@ -1,7 +1,8 @@
 import { Suspense } from "react";
-import { PageHelp } from "@/components/help/page-help";
 import { MsgText } from "@/i18n/msg-text";
 import { msg } from "@/i18n/types";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { RequestForm } from "@/components/write/request-form";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { Button, Skeleton } from "@/components/shared/ui";
@@ -24,6 +25,9 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.request.heading")}</h1>
         <PageHelp section="screen-request-new" page={t("forms.request.heading")} />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="form-request" />
+        </span>
       </div>
       {decision.allowed && ctx ? (
         <>

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { PageHelp } from "@/components/help/page-help";
 import { msg } from "@/i18n/types";
 import { MsgText } from "@/i18n/msg-text";
 import Link from "next/link";
@@ -8,6 +7,7 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/dashboard/local-time";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { REVIEW_BADGE_LABEL } from "@/components/dashboard/status-labels";
+import { PageHelp } from "@/components/help/page-help";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Alert, AlertDescription, Button, Skeleton } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";

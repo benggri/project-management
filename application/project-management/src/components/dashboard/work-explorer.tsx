@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/i18n/client";
-import { HelpTip } from "@/components/help/help-tip";
 import type { MessageKey } from "@/i18n/types";
 import type { Translator } from "@/i18n/translate";
 import { MsgText } from "@/i18n/msg-text";
@@ -11,6 +10,7 @@ import { useMemo, useState } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { RetiredBadge } from "@/components/dashboard/retired-badge";
+import { HelpTip } from "@/components/help/help-tip";
 import { DataGrid, type DataGridColumnDef } from "@/components/shared/data-grid/data-grid";
 import { docHrefIn } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";

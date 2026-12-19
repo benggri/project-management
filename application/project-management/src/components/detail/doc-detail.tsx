@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { HelpTip } from "@/components/help/help-tip";
 import type { HelpTipId } from "@/lib/help/sections";
-import { PageHelp } from "@/components/help/page-help";
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { MessageKey } from "@/i18n/types";
@@ -12,6 +10,8 @@ import { stringify } from "yaml";
 import { LAYER_LABEL, STATUS_LABEL, statusLabel } from "@/components/dashboard/status-labels";
 import { MarkdownView } from "@/components/editor/markdown-view";
 import { LifecycleBanner } from "@/components/detail/lifecycle-banner";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { docHrefIn, type DocDetail, type DocRef } from "@/lib/pm/detail";
 import { cn } from "@/lib/utils";

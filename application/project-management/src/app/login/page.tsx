@@ -1,6 +1,6 @@
 import { LayoutDashboard } from "lucide-react";
-import { PageHelp } from "@/components/help/page-help";
 import { Suspense } from "react";
+import { PageHelp } from "@/components/help/page-help";
 import { HelpLink } from "@/components/shell/help-link";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
 import { getT } from "@/i18n/server";
@@ -46,7 +46,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
           <div className="flex items-center gap-2">
             <CardTitle className="text-lg">{t("common.appTitle")}</CardTitle>
-            <PageHelp section="screen-login" page={t("common.appTitle")} />
+            <PageHelp section="screen-login" page={t("shell.login.page")} />
           </div>
           <p className="text-sm text-muted-foreground">{t("shell.login.subtitle")}</p>
         </CardHeader>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useT } from "@/i18n/client";
-import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import { useState } from "react";
 import Link from "next/link";
+import { HelpTip } from "@/components/help/help-tip";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { statusLabel } from "@/components/dashboard/status-labels";
 import { docHrefIn } from "@/lib/pm/detail";

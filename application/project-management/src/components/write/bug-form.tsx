@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { nativeSelectClass } from "@/components/shared/field-styles";
@@ -101,11 +100,10 @@ export function BugForm({
       </div>
       <MarkdownEditor name="body" value={body} onChange={setBody} initialValue={data.defaultBody} label={t("forms.body")} />
       <WriteResultView result={result} />
-      <div className="flex items-center gap-2">
+      <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {t("forms.create")}
         </Button>
-        <HelpTip tip="form-bug" />
       </div>
     </form>
   );

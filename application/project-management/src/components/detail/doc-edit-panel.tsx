@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/i18n/client";
-import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import type { Msg } from "@/i18n/types";
 import { useActionState, useState } from "react";
 import { LAYER_LABEL, statusLabel } from "@/components/dashboard/status-labels";
+import { HelpTip } from "@/components/help/help-tip";
 import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";

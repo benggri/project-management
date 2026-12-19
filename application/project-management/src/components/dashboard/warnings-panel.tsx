@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { HelpTip } from "@/components/help/help-tip";
 import { MsgText } from "@/i18n/msg-text";
 import { getT } from "@/i18n/server";
 import type { Msg } from "@/i18n/types";
 import { TriangleAlert, CircleCheck, ChevronDown } from "lucide-react";
+import { HelpTip } from "@/components/help/help-tip";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/shared/ui";
 import { docHrefIn } from "@/lib/pm/detail";

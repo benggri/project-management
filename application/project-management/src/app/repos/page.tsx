@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { PageHelp } from "@/components/help/page-help";
 import { Suspense } from "react";
 import { RepoList } from "@/components/dashboard/repo-list";
 import { RepoListSkeleton } from "@/components/dashboard/repo-list-skeleton";
+import { PageHelp } from "@/components/help/page-help";
 import { buttonVariants } from "@/components/shared/ui";
 import { getT } from "@/i18n/server";
 

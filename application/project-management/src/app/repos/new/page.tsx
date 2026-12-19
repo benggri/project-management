@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { PageHelp } from "@/components/help/page-help";
 import { createRepositoryAction } from "@/app/repos/new/actions";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { NewRepoForm } from "@/components/write/new-repo-form";
 import { Skeleton } from "@/components/shared/ui";
 import { getT } from "@/i18n/server";
@@ -28,6 +29,9 @@ export default async function NewRepoPage() {
       <div className="flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("shell.repos.newRepo")}</h1>
         <PageHelp section="screen-repo-new" page={t("shell.repos.newRepo")} />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="form-repo-new" />
+        </span>
       </div>
       <Suspense fallback={<Skeleton className="h-64 w-full max-w-xl" />}>
         <NewRepoContent />

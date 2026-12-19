@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { HelpTip } from "@/components/help/help-tip";
-import { PageHelp } from "@/components/help/page-help";
 import { MsgText } from "@/i18n/msg-text";
 import { msg } from "@/i18n/types";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { ReviewList } from "@/components/write/review-list";
 import { Skeleton } from "@/components/shared/ui";
 import { loadRepoState } from "@/lib/write/context";
@@ -27,7 +27,9 @@ export default function ReviewsPage({ params }: PageProps<"/repos/[owner]/[repo]
           <MsgText msg={msg("review.heading")} />
         </h1>
         <PageHelp section="screen-reviews" page={msg("review.heading")} />
-        <HelpTip tip="review-list" />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="review-list" />
+        </span>
       </div>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReviewsContent params={params} />

@@ -1,8 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { PageHelp } from "@/components/help/page-help";
-import { HelpTip } from "@/components/help/help-tip";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DndContext,
@@ -20,6 +18,8 @@ import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import { msg, type Msg } from "@/i18n/types";
 import { statusLabel } from "@/components/dashboard/status-labels";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { Alert, AlertDescription, Button } from "@/components/shared/ui";
 import { WriteResultView } from "@/components/write/write-result";
 import {
@@ -308,7 +308,9 @@ export function WorkBoard({
       <div className="flex items-center gap-2">
         <h1 className="text-title font-semibold">{t.t("board.title")}</h1>
         <PageHelp section="screen-board" page={t.t("board.title")} />
-        <HelpTip tip="board" />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="board" />
+        </span>
       </div>
       <BoardFilters values={filters} stories={data.stories} assignees={assignees} onChange={setFilter} />
 

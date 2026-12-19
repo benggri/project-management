@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { PageHelp } from "@/components/help/page-help";
 import { msg } from "@/i18n/types";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { Button, Skeleton } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { TestForm } from "@/components/write/test-form";
@@ -28,6 +29,9 @@ async function NewTestContent({
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.test.heading")}</h1>
         <PageHelp section="screen-test-new" page={t("forms.test.heading")} />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="form-test" />
+        </span>
       </div>
       {data?.decision.allowed ? (
         <TestForm owner={owner} repo={repo} data={data} action={createTestAction} />

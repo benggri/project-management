@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { PageHelp } from "@/components/help/page-help";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { MsgText } from "@/i18n/msg-text";
 import { msg } from "@/i18n/types";
 import { Lock } from "lucide-react";
+import { HelpTip } from "@/components/help/help-tip";
+import { PageHelp } from "@/components/help/page-help";
 import { MembersEditor } from "@/components/write/members-editor";
 import { StateMessage } from "@/components/shared/state-message";
 import { Alert, AlertDescription, buttonVariants, Skeleton } from "@/components/shared/ui";
@@ -61,6 +62,9 @@ export default function MembersEditPage({ params }: PageProps<"/repos/[owner]/[r
           <MsgText msg={msg("forms.members.heading")} />
         </h1>
         <PageHelp section="screen-members" page={msg("forms.members.heading")} />
+        <span className="ml-4 inline-flex">
+          <HelpTip tip="form-members" />
+        </span>
       </div>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <MembersEditContent params={params} />

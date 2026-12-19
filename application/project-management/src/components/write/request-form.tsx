@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { MarkdownEditor } from "@/components/editor/markdown-editor";
 import { Button, Checkbox, Input } from "@/components/shared/ui";
@@ -54,11 +53,10 @@ export function RequestForm({
         </div>
       ) : null}
       <WriteResultView result={result} />
-      <div className="flex items-center gap-2">
+      <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {t("forms.request.submit")}
         </Button>
-        <HelpTip tip="form-request" />
       </div>
     </form>
   );

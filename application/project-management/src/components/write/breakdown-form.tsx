@@ -2,7 +2,6 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { nativeSelectClass } from "@/components/shared/field-styles";
 import { Button, Input } from "@/components/shared/ui";
@@ -312,11 +311,10 @@ export function BreakdownForm({
       </section>
 
       <WriteResultView result={state} />
-      <div className="flex items-center gap-2">
+      <div>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {t("forms.create")}
         </Button>
-        <HelpTip tip="form-breakdown" />
       </div>
     </form>
   );

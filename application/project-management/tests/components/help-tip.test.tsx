@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { CircleHelp } from "lucide-react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { HelpTip } from "@/components/help/help-tip";
 import { PageHelp } from "@/components/help/page-help";
+import { StateMessage } from "@/components/shared/state-message";
 import { I18nProvider } from "@/i18n/client";
 import { HELP_CONTENT } from "@/i18n/help";
 import { HELP_SECTIONS, HELP_TIPS, type HelpTipId } from "@/lib/help/sections";
@@ -30,17 +32,14 @@ const trigger = () => document.querySelector<HTMLButtonElement>("button[aria-lab
 const popup = () => document.querySelector("[data-slot=popover-content]");
 
 describe("HelpTip", () => {
-  it("help tip opens with Enter, closes with Escape and restores focus", async () => {
+  it("opens on click, closes with Escape and restores focus", async () => {
     mount("en", <HelpTip tip="board" />);
     const button = trigger();
     expect(button.getAttribute("aria-label")).toBe("About work board");
     expect(popup()).toBeNull();
     act(() => button.focus());
-    // jsdom does not turn Enter into a click the way browsers do for a native button
-    act(() => {
-      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      button.click();
-    });
+    // Enter/Space are covered in e2e/help-tips.spec.ts; jsdom does not turn keys into clicks
+    act(() => button.click());
     expect(popup()?.textContent).toContain(HELP_CONTENT.en.tips.board.text);
     const link = popup()!.querySelector("a")!;
     expect(link.textContent).toBe("Learn more");
@@ -101,20 +100,39 @@ describe("PageHelp", () => {
   });
 });
 
+describe("StateMessage", () => {
+  it("renders a page help beside an h1 state heading", () => {
+    const c = mount("ko", <StateMessage as="h1" icon={CircleHelp} title="없음" description="x" headingExtra={<PageHelp section="screen-dashboard" page="대시보드" />} />);
+    expect(c.querySelector("h1")!.textContent).toBe("없음");
+    expect(c.querySelector("a")!.getAttribute("aria-label")).toBe("도움말: 대시보드");
+  });
+});
+
 describe("tip coverage", () => {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (p.endsWith(".tsx")) files.push(p);
+    }
+  };
+  walk("src/components");
+  walk("src/app");
+  const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
   it("every HelpTipId is used in src", () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) walk(p);
-        else if (p.endsWith(".tsx")) files.push(p);
-      }
-    };
-    walk("src/components");
-    walk("src/app");
-    const text = files.map((f) => readFileSync(f, "utf8")).join("\n");
+    const text = files.map((f) => stripComments(readFileSync(f, "utf8"))).join("\n");
     const missing = (Object.keys(HELP_TIPS) as HelpTipId[]).filter((id) => !text.includes(`tip="${id}"`));
     expect(missing).toEqual([]);
+  });
+
+  it("each page file renders at most one PageHelp", () => {
+    const pages = files.filter((f) => f.endsWith("page.tsx"));
+    expect(pages.length).toBeGreaterThan(5);
+    for (const f of pages) {
+      const count = (stripComments(readFileSync(f, "utf8")).match(/<PageHelp\b/g) ?? []).length;
+      expect(count, f).toBeLessThanOrEqual(1);
+    }
   });
 });

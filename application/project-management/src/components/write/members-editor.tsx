@@ -1,6 +1,5 @@
 "use client";
 
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
 import { MsgText } from "@/i18n/msg-text";
 import type { Translator } from "@/i18n/translate";
@@ -292,7 +291,6 @@ export function MembersEditor({
         <Link href={base} className={buttonVariants({ variant: "outline" })}>
           {t("forms.cancel")}
         </Link>
-        <HelpTip tip="form-members" />
       </div>
     </form>
   );

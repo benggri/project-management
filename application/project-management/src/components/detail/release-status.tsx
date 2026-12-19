@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { HelpTip } from "@/components/help/help-tip";
 import { useT } from "@/i18n/client";
+import { HelpTip } from "@/components/help/help-tip";
 import { Button } from "@/components/shared/ui";
 import { DisabledReason } from "@/components/write/disabled-reason";
 import { WriteResultView } from "@/components/write/write-result";
@@ -33,7 +33,7 @@ export function ReleaseStatus({
   // 현재 상태에서 갈 수 있는 쪽만 보인다. 상태 값이 없거나 알 수 없으면 둘 다 보인다.
   const shown = BUTTONS.filter((b) => status.current !== b.to);
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex items-start gap-4">
       <div className="flex flex-col gap-2">
         {shown.map((b) => {
           const decision = locked && data.lock ? { allowed: false as const, reason: data.lock } : (status.options.find((o) => o.value === b.to)?.decision ?? { allowed: true as const, via: "user" });

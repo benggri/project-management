@@ -6,6 +6,7 @@ export const shell: Messages["shell"] = {
   retry: "Try again",
   backToList: "Back to repositories",
   login: {
+    page: "Sign in",
     subtitle: "Track progress from requirements to release using the docs/ folder in your repositories.",
     signIn: "Sign in with GitHub",
     permissionNote: "We ask for repository read and write access so requests and reviews can be kept as pull requests.",

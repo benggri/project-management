@@ -11,6 +11,7 @@ import { DashboardSections } from "@/components/dashboard/dashboard-sections";
 import { MyWork } from "@/components/dashboard/my-work";
 import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import { WarningsPanel } from "@/components/dashboard/warnings-panel";
+import { PageHelp } from "@/components/help/page-help";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Separator } from "@/components/shared/ui";
 import { UnsplitReqs } from "@/components/dashboard/unsplit-reqs";
@@ -36,6 +37,7 @@ const backToList = (label: string) => (
 export async function DashboardContent({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const [{ owner, repo }, { t }] = await Promise.all([params, getT()]);
   const backLink = backToList(t("shell.backToList"));
+  const dashboardHelp = <PageHelp section="screen-dashboard" page={t("shell.nav.dashboard")} />;
   const result = await withVcs((vcs) => loadDashboard(vcs, { owner, name: repo }));
 
   const appInstallUrl = installUrl();
@@ -43,6 +45,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
     return (
       <StateMessage
         as="h1"
+        headingExtra={dashboardHelp}
         icon={Lock}
         tone="danger"
         title={t("dashboard.access.noAccessTitle")}
@@ -63,6 +66,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
     return (
       <StateMessage
         as="h1"
+        headingExtra={dashboardHelp}
         icon={ShieldX}
         tone="danger"
         title={t("dashboard.access.forbiddenTitle")}
@@ -79,6 +83,7 @@ export async function DashboardContent({ params }: { params: Promise<{ owner: st
         <DirectBanner direct={result.ops.direct} />
         <StateMessage
           as="h1"
+          headingExtra={dashboardHelp}
           icon={FolderOpen}
           title={t("dashboard.access.emptyTitle")}
           description={t("dashboard.access.emptyDescription", { name: result.repo.fullName })}

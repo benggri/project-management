@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/i18n/client";
-import { HelpTip } from "@/components/help/help-tip";
 import type { HelpTipId } from "@/lib/help/sections";
 import { MsgText } from "@/i18n/msg-text";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChartColumn, TriangleAlert } from "lucide-react";
+import { HelpTip } from "@/components/help/help-tip";
 import { StateMessage } from "@/components/shared/state-message";
 import { Button, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/shared/ui";
 import { cn } from "@/lib/utils";
