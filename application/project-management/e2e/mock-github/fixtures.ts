@@ -454,5 +454,9 @@ export function buildLifeDocs(): Record<string, string> {
       ["type: test", "x-pm-status: ready", "x-pm-requirements:", `  - ${LIFE_FR1}`],
       "# 로그인 테스트",
     ),
+    "docs/test/TEST-002-login-history.md": doc(
+      ["type: test", "x-pm-status: ready", "x-pm-requirements:", `  - ${LIFE_FR1}`],
+      "# 로그인 실행 기록\n\n## 실행 이력\n\n| 일시 | 실행자 | 결과 | 메모 |\n| --- | --- | --- | --- |\n| 2026-12-16 | frank | 통과 | 첫 실행 |",
+    ),
   };
 }

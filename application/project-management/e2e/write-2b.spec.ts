@@ -128,7 +128,7 @@ test("create repository for own account", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "새 저장소" })).toBeVisible();
   await shot(page, "39-repo-new");
   await page.getByLabel("이름").fill("my-project");
-  await page.getByLabel("설명").fill("테스트");
+  await page.getByRole("textbox", { name: "설명" }).fill("테스트");
   await page.getByRole("button", { name: "저장소 만들기" }).click();
   await expect(page).toHaveURL(/\/repos\/alice\/my-project$/);
   const members = page.locator("#members");
