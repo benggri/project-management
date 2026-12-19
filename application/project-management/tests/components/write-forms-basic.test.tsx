@@ -6,15 +6,12 @@ import { BugForm } from "@/components/write/bug-form";
 import { ReleaseForm } from "@/components/write/release-form";
 import { RequestForm } from "@/components/write/request-form";
 import { TestForm } from "@/components/write/test-form";
-import { msg } from "@/i18n/types";
 import type { BugFormData } from "@/lib/write/bugs";
 import type { ReleaseFormData } from "@/lib/write/releases";
 import type { TestFormData } from "@/lib/write/tests";
 import type { WriteResult } from "@/lib/write/result";
-import { click, host, mount, q, qa, submit, type } from "@/tests/helpers/dom";
+import { click, host, mount, q, qa, submit, type, ok, bad } from "@/tests/helpers/dom";
 
-const ok: WriteResult = { ok: true, message: msg("pm.board.sameStatus"), links: [] };
-const bad: WriteResult = { ok: false, code: "invalid", message: msg("write.conflict"), links: [] };
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 
 function pendingAction() {

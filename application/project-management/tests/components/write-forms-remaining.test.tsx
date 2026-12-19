@@ -3,13 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/tests/helpers/dom")).linkMock);
 
 import { DocEditForm } from "@/components/write/doc-edit-form";
 import { SplitForm } from "@/components/write/split-form";
@@ -19,11 +13,10 @@ import { NewRepoForm } from "@/components/write/new-repo-form";
 import { msg } from "@/i18n/types";
 import type { LifecycleFormData } from "@/lib/write/lifecycle";
 import type { WriteResult } from "@/lib/write/result";
-import { click, mount, open, q, qa, rerender, submit, type } from "@/tests/helpers/dom";
+import { click, mount, open, q, qa, rerender, submit, type, bad } from "@/tests/helpers/dom";
 
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 const conflict: WriteResult = { ok: false, code: "conflict", message: msg("write.conflict"), links: [] };
-const bad: WriteResult = { ok: false, code: "invalid", message: msg("write.conflict"), links: [] };
 
 describe("NewRepoForm", () => {
   const owners = [
@@ -89,7 +82,11 @@ describe("LifecycleForm", () => {
   it("asks for a reason when retiring and sends it", async () => {
     await mount(<LifecycleForm owner="o" repo="r" data={data} action={action} />);
     expect(q("#lifecycle-reason")).toBeNull();
-    await click(qa("label").find((l) => l.textContent === "Retire")!.querySelector("input")!);
+    await click(
+      qa("label")
+        .find((l) => l.textContent === "Retire")!
+        .querySelector("input")!,
+    );
     await type(q("#lifecycle-reason"), "obsolete");
     await submit(q("form"));
     expect(action.mock.calls[0][1].get("reason")).toBe("obsolete");
@@ -138,7 +135,9 @@ describe("MembersEditor", () => {
 
 describe("SplitForm", () => {
   it("sends the chosen kind and body, and lists results that have no link", async () => {
-    const action = vi.fn(async () => ({ results: [{ title: "Speed", result: { ...bad, ok: true as const, links: [] } }] }));
+    const action = vi.fn(async () => ({
+      results: [{ title: "Speed", result: { ...bad, ok: true as const, links: [] } }],
+    }));
     await mount(<SplitForm owner="o" repo="r" reqId="REQ-1" action={action as never} />);
     await open(q("[aria-label='Item 1 type']"));
     await click([...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent === "NFR")!);

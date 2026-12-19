@@ -4,15 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { TraceExplorer } from "@/components/dashboard/trace-explorer";
 import { msg } from "@/i18n/types";
 import { EMPTY_FILTER, type TraceFilter, type TraceView } from "@/lib/pm/view";
-import { byLabel, click, mount, open, q, qa, type as typeInto } from "@/tests/helpers/dom";
+import { byLabel, click, mount, open, q, qa, sortCycle, type as typeInto } from "@/tests/helpers/dom";
 
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/tests/helpers/dom")).linkMock);
 
 const view = (over: Partial<TraceView>): TraceView => ({
   key: "FR-001",
@@ -57,11 +51,21 @@ const views: TraceView[] = [
     tests: { passed: 0, failed: 2, total: 2 },
     releases: [{ id: "REL-3", tag: "v3", tagState: "missing" }],
   }),
-  view({ key: "untitled", id: null, title: "", path: "docs/requirements/x.md", approved: false, tasks: { done: 0, total: 0 } }),
+  view({
+    key: "untitled",
+    id: null,
+    title: "",
+    path: "docs/requirements/x.md",
+    approved: false,
+    tasks: { done: 0, total: 0 },
+  }),
   view({ key: "noid", id: null, title: "Only title", path: "docs/requirements/y.md" }),
 ];
 
-function Host({ split = null, items = views }: Readonly<{ split?: React.ComponentProps<typeof TraceExplorer>["split"]; items?: TraceView[] }>) {
+function Host({
+  split = null,
+  items = views,
+}: Readonly<{ split?: React.ComponentProps<typeof TraceExplorer>["split"]; items?: TraceView[] }>) {
   const [f, setF] = useState<TraceFilter>({ ...EMPTY_FILTER, includeRetired: true });
   return <TraceExplorer views={items} repoPath="o/r" filter={f} onFilterChange={setF} split={split} />;
 }
@@ -93,7 +97,9 @@ describe("TraceExplorer rows", () => {
   it("shows a refused split as disabled text with the reason", async () => {
     await mount(<Host split={{ allowed: false, reason: msg("pm.permission.noRole") }} />);
     expect(q("span[aria-disabled=true]:not([role])").textContent).toBe("Split into FR/NFR");
-    expect(q("span[aria-disabled=true]:not([role])").parentElement!.title).toBe("No role is assigned (add it to members.md)");
+    expect(q("span[aria-disabled=true]:not([role])").parentElement!.title).toBe(
+      "No role is assigned (add it to members.md)",
+    );
     expect(q("a[href$='/split']")).toBeNull();
   });
 });
@@ -141,18 +147,13 @@ describe("TraceExplorer filtering", () => {
 });
 
 describe("TraceExplorer column sorting", () => {
-  it("sorts ascending then descending on every sortable header", async () => {
+  it("cycles ascending, descending and back to ascending on each sortable column", async () => {
     await mount(<Host />);
-    const names = qa("th button").map((b) => b.textContent).filter(Boolean);
-    expect(names).toHaveLength(3);
-    for (const name of names) {
-      const button = () => qa("th button").find((b) => b.textContent === name)!;
-      await click(button());
-      const sorted = button().closest("th")!;
-      if (sorted.getAttribute("aria-sort") !== "ascending") await click(button());
-      expect(button().closest("th")!.getAttribute("aria-sort")).toBe("ascending");
-      await click(button());
-      expect(button().closest("th")!.getAttribute("aria-sort")).toBe("descending");
-    }
+    const initial = q("th[aria-sort=ascending]").textContent!;
+    expect(await sortCycle("Task", 3)).toEqual(["ascending", "descending", "ascending"]);
+    expect(await sortCycle("Test", 3)).toEqual(["ascending", "descending", "ascending"]);
+    expect(q("th[aria-sort=ascending]").textContent).toContain("Test");
+    expect(initial).toContain("Requirement");
+    expect(await sortCycle("Requirement", 3)).toEqual(["ascending", "descending", "ascending"]);
   });
 });

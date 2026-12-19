@@ -5,7 +5,7 @@ import { WorkBoard } from "@/components/board/work-board";
 import { msg } from "@/i18n/types";
 import type { BoardData, BoardSaveResult } from "@/lib/write/board";
 import type { WriteResult } from "@/lib/write/result";
-import { byLabel, byText, click, mount, open, q, qa, submit, type as typeInto } from "@/tests/helpers/dom";
+import { byLabel, byText, click, mount, open, q, qa, submit, type as typeInto, ALLOW } from "@/tests/helpers/dom";
 
 const nav = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -16,19 +16,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => nav.router,
   useSearchParams: () => nav.params,
 }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/tests/helpers/dom")).linkMock);
 
-const ALLOW = { allowed: true, via: "user" } as const;
 const msgNoStatus = "Cannot move to the no-status column";
 const DENY = { allowed: false, reason: msg("pm.permission.noRole") } as const;
 const ok: WriteResult = { ok: true, message: msg("pm.board.sameStatus"), links: [{ label: "PR", url: "https://x/1" }] };
-const fail = (code: string): WriteResult => ({ ok: false, code, message: msg("pm.board.none"), links: [] }) as WriteResult;
+const fail = (code: string): WriteResult =>
+  ({ ok: false, code, message: msg("pm.board.none"), links: [] }) as WriteResult;
 
 type Card = BoardData["cards"][number];
 const card = (id: string, over: Partial<Card> = {}): Card => ({
@@ -63,7 +57,10 @@ const board = (data: BoardData = baseData, action: Action = okAction(), max = 10
   <WorkBoard owner="o" repo="r" data={data} action={action} limit={{ max, message: msg("pm.board.none") }} />
 );
 const press = (id: string, key: string) =>
-  act(async () => void q(`#card-${id}`).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  act(
+    async () =>
+      void q(`#card-${id}`).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
+  );
 const announcement = () => q("[aria-live=polite]").textContent;
 const pendingText = () => q("form p").textContent;
 const menuItems = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
@@ -143,7 +140,12 @@ describe("WorkBoard filters from the URL", () => {
   });
 
   it("lists other assignees sorted, never the viewer", async () => {
-    await mount(board({ ...baseData, cards: [card("A", { assignee: "zoe" }), card("B", { assignee: "amy" }), card("C", { assignee: "me" })] }));
+    await mount(
+      board({
+        ...baseData,
+        cards: [card("A", { assignee: "zoe" }), card("B", { assignee: "amy" }), card("C", { assignee: "me" })],
+      }),
+    );
     const options = qa<HTMLOptionElement>("select")[3].querySelectorAll("option");
     expect([...options].map((o) => o.value)).toEqual(["all", "me", "none", "amy", "zoe"]);
   });
@@ -199,13 +201,19 @@ describe("WorkBoard cards", () => {
     await press("TASK-4", "ArrowRight");
     expect(pendingText()).toBe("1 pending change");
     await press("TASK-4", "ArrowRight");
-    expect(announcement()).toMatch(/^TASK-4: /);
+    expect(announcement()).toBe("TASK-4: Only qa can move it to done");
   });
 
   it("explains a refused neighbour move with the rule that blocks it", async () => {
-    await mount(board({ ...baseData, roles: ["developer"], cards: [card("TASK-1", { status: "testing", rawStatus: "testing" })] }));
+    await mount(
+      board({
+        ...baseData,
+        roles: ["developer"],
+        cards: [card("TASK-1", { status: "testing", rawStatus: "testing" })],
+      }),
+    );
     await press("TASK-1", "ArrowRight");
-    expect(announcement()).toContain("TASK-1: ");
+    expect(announcement()).toBe("TASK-1: Only qa can move it to done");
     expect(pendingText()).toBe("0 pending changes");
   });
 
@@ -220,13 +228,30 @@ describe("WorkBoard cards", () => {
 });
 
 describe("WorkBoard card menu", () => {
-  it("offers only the candidates for the card's layer and shows why a status is refused", async () => {
+  const assigneeChoices = async (id: string) => {
+    await open(byLabel(`${id} menu`));
+    await open(menuItem("Change assignee"));
+    return menuItems()
+      .slice(2)
+      .map((m) => [m.textContent, m.hasAttribute("data-disabled")]);
+  };
+
+  it("offers only the candidates for the card's layer, the current assignee disabled", async () => {
+    await mount(board());
+    expect(await assigneeChoices("TASK-1")).toEqual([
+      ["Unassigned", false],
+      ["meAlready the current assignee", true],
+      ["dave", false],
+    ]);
+  });
+
+  it("shows why assigning is refused", async () => {
     await mount(board({ ...baseData, canAssign: DENY }));
     await open(byLabel("TASK-1 menu"));
     await open(menuItem("Change assignee"));
-    const items = menuItems().filter((m) => m.getAttribute("aria-disabled") === "true" || m.hasAttribute("data-disabled"));
-    expect(items.length).toBeGreaterThan(0);
-    expect(items[0].textContent).toContain("No role");
+    const disabled = menuItems().filter((m) => m.hasAttribute("data-disabled"));
+    expect(disabled.length).toBeGreaterThan(0);
+    expect(disabled[0].textContent).toContain("No role");
   });
 
   it("uses the layer-less candidates, the ops list and bug candidates by card type", async () => {
@@ -235,22 +260,27 @@ describe("WorkBoard card menu", () => {
       roles: ["manager"],
       cards: [
         card("TASK-9", { layer: "infra" }),
-        card("BUG-1", { type: "bug", status: "open", rawStatus: "open", layer: "backend" }),
-        card("OPS-1", { type: "ops-task", layer: null }),
+        card("BUG-1", { type: "bug", status: "open", rawStatus: "open", layer: "backend", assignee: null }),
+        card("OPS-1", { type: "ops-task", layer: null, assignee: null }),
       ],
     };
-    nav.params = new URLSearchParams("assignee=all");
-    await mount(board(data));
-    await open(byLabel("TASK-9 menu"));
-    await open(menuItem("Change assignee"));
-    expect(menuItems().map((m) => m.textContent)).toContain("zed");
+    const names = async (id: string, type: string) => {
+      nav.params = new URLSearchParams(`assignee=all&type=${type}`);
+      await mount(board(data));
+      return (await assigneeChoices(id)).map(([t]) => t);
+    };
+    expect(await names("TASK-9", "task")).toEqual(["Unassigned", "zed"]);
+    expect(await names("BUG-1", "bug")).toEqual(["UnassignedAlready the current assignee", "bea"]);
+    expect(await names("OPS-1", "ops-task")).toEqual(["UnassignedAlready the current assignee", "ops-1"]);
   });
 
   it("unassigns a card and refuses re-picking the current assignee", async () => {
     await mount(board());
     await open(byLabel("TASK-1 menu"));
     await open(menuItem("Change assignee"));
-    expect(menuItem("me").hasAttribute("data-disabled") || menuItem("me").getAttribute("aria-disabled") === "true").toBe(true);
+    expect(
+      menuItem("me").hasAttribute("data-disabled") || menuItem("me").getAttribute("aria-disabled") === "true",
+    ).toBe(true);
     await click(menuItem("Unassigned"));
     expect(pendingText()).toBe("1 pending change");
     await open(byLabel("TASK-1 menu"));
@@ -291,7 +321,7 @@ describe("WorkBoard saving", () => {
     await mount(board(baseData, action));
     await press("TASK-1", "ArrowRight");
     await submit(q("form"));
-    expect(q("[role=alert]").textContent).toBeTruthy();
+    expect(q("[role=alert]").textContent).toBe("none");
     expect(qa("[role=alert] li")).toHaveLength(0);
     expect(nav.router.refresh).not.toHaveBeenCalled();
     expect(pendingText()).toBe("1 pending change");
@@ -302,7 +332,7 @@ describe("WorkBoard saving", () => {
     await mount(board(baseData, action));
     await press("TASK-1", "ArrowRight");
     await submit(q("form"));
-    expect(q("[role=status]").textContent).toBeTruthy();
+    expect(q("[role=status]").textContent).toBe("none");
     expect(qa("[role=status] li")).toHaveLength(0);
   });
 
@@ -337,16 +367,41 @@ describe("WorkBoard saving", () => {
 
 describe("WorkBoard dragging", () => {
   it("moves a card by dragging it onto another column", async () => {
-    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
       const col = this.closest("section");
       const i = col ? [...col.parentElement!.children].indexOf(col) : 0;
-      const box = this.tagName === "SECTION" ? { left: i * 200, width: 200, top: 0, height: 400 } : { left: i * 200, width: 200, top: 10, height: 40 };
-      return { ...box, x: box.left, y: box.top, right: box.left + box.width, bottom: box.top + box.height, toJSON() {} } as DOMRect;
+      const box =
+        this.tagName === "SECTION"
+          ? { left: i * 200, width: 200, top: 0, height: 400 }
+          : { left: i * 200, width: 200, top: 10, height: 40 };
+      return {
+        ...box,
+        x: box.left,
+        y: box.top,
+        right: box.left + box.width,
+        bottom: box.top + box.height,
+        toJSON() {},
+      } as DOMRect;
     });
     await mount(board());
     const handle = q("#card-TASK-1");
     const pointer = (target: EventTarget, type: string, x: number, y: number) =>
-      act(async () => void target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, isPrimary: true, pointerId: 1 })));
+      act(
+        async () =>
+          void target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: x,
+              clientY: y,
+              button: 0,
+              isPrimary: true,
+              pointerId: 1,
+            }),
+          ),
+      );
     await pointer(handle, "pointerdown", 10, 20);
     await pointer(document, "pointermove", 100, 20);
     await pointer(document, "pointermove", 220, 20);
@@ -354,6 +409,6 @@ describe("WorkBoard dragging", () => {
     await pointer(document, "pointerup", 220, 20);
     rect.mockRestore();
     expect(pendingText()).toBe("1 pending change");
-    expect(announcement()).toContain("TASK-1");
+    expect(announcement()).toBe("TASK-1 → In progress. Not saved yet.");
   });
 });

@@ -13,16 +13,44 @@ interface Row {
   name: string;
   score: number;
 }
-const rows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `name-${String(i).padStart(3, "0")}`, score: i }));
+const rows = (n: number): Row[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `name-${String(i).padStart(3, "0")}`, score: i }));
 const columns: DataGridColumnDef<Row>[] = [
-  { id: "name", header: "Name", meta: { label: "Name" }, accessorFn: (r) => r.name, cell: ({ row }) => row.original.name },
+  {
+    id: "name",
+    header: "Name",
+    meta: { label: "Name" },
+    accessorFn: (r) => r.name,
+    cell: ({ row }) => row.original.name,
+  },
   { id: "score", header: "Score", accessorFn: (r) => r.score, cell: ({ row }) => row.original.score },
   { id: "plain", header: "Plain", enableSorting: false, accessorFn: (r) => r.id, cell: ({ row }) => row.original.id },
 ];
 
-function Grid({ data = rows(3), initial = [{ id: "name", desc: false }], cols = columns }: { data?: Row[]; initial?: SortingState; cols?: DataGridColumnDef<Row>[] }) {
+const ROW_HEIGHT = 44;
+
+function Grid({
+  data = rows(3),
+  initial = [{ id: "name", desc: false }],
+  cols = columns,
+}: {
+  data?: Row[];
+  initial?: SortingState;
+  cols?: DataGridColumnDef<Row>[];
+}) {
   const [sorting, setSorting] = useState<SortingState>(initial);
-  return <DataGrid gridId="t" label="Things" data={data} columns={cols} getRowId={(r) => r.id} sorting={sorting} onSortingChange={setSorting} />;
+  return (
+    <DataGrid
+      gridId="t"
+      label="Things"
+      data={data}
+      columns={cols}
+      getRowId={(r) => r.id}
+      sorting={sorting}
+      onSortingChange={setSorting}
+      rowHeight={ROW_HEIGHT}
+    />
+  );
 }
 const names = () => qa("tbody tr:not([aria-hidden]) td:first-child").map((td) => td.textContent);
 const header = (text: string) => qa("th").find((th) => th.textContent?.includes(text))!;
@@ -33,11 +61,24 @@ beforeEach(() => localStorage.clear());
 function giveHeadersBoxes() {
   return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const i = this.tagName === "TH" ? [...this.parentElement!.children].indexOf(this) : 0;
-    return { x: i * 100, y: 0, left: i * 100, top: 0, width: 100, height: 40, right: i * 100 + 100, bottom: 40, toJSON() {} } as DOMRect;
+    return {
+      x: i * 100,
+      y: 0,
+      left: i * 100,
+      top: 0,
+      width: 100,
+      height: 40,
+      right: i * 100 + 100,
+      bottom: 40,
+      toJSON() {},
+    } as DOMRect;
   });
 }
 const press = (target: EventTarget, code: string) =>
-  act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, bubbles: true, cancelable: true })));
+  act(
+    async () =>
+      void target.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, bubbles: true, cancelable: true })),
+  );
 
 describe("DataGrid", () => {
   it("renders an accessible table with row counts and sort state", async () => {
@@ -74,7 +115,7 @@ describe("DataGrid", () => {
     expect(first.length).toBeLessThan(200);
     expect(qa("tbody tr[aria-hidden]").length).toBeGreaterThan(0);
     const box = q("section");
-    box.scrollTop = 44 * 100;
+    box.scrollTop = ROW_HEIGHT * 100;
     await act(async () => void box.dispatchEvent(new Event("scroll")));
     expect(names()).not.toEqual(first);
     expect(qa("tbody tr[aria-hidden]")).toHaveLength(2);
@@ -98,52 +139,43 @@ describe("DataGrid", () => {
     localStorage.setItem("pm:grid:t:columns", "{not json");
     await mount(<Grid />, "ko");
     expect(qa("th")[1].textContent).toContain("Score");
-    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("denied");
     });
-    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("denied");
     });
-    const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
       throw new Error("denied");
     });
     await act(async () => void window.dispatchEvent(new Event("pm:grid:columns-change")));
     expect(qa("th")[1].textContent).toContain("Score");
-    get.mockRestore();
-    set.mockRestore();
-    remove.mockRestore();
   });
 
   it("moves a column with the keyboard, persisting the new order but never before the pinned column", async () => {
-    const rect = giveHeadersBoxes();
+    giveHeadersBoxes();
     await mount(<Grid />, "en");
     const handle = byLabel("Move column: Score");
     expect(handle.getAttribute("aria-roledescription")).toBe("movable column");
-    expect(qa("button[aria-label^='Move column']").map((b) => b.getAttribute("aria-label"))).toEqual(["Move column: Score", "Move column: Plain"]);
+    expect(qa("button[aria-label^='Move column']").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Move column: Score",
+      "Move column: Plain",
+    ]);
     await press(handle, "Space");
     await press(document, "ArrowRight");
     await press(document, "Space");
-    rect.mockRestore();
     expect(JSON.parse(localStorage.getItem("pm:grid:t:columns")!)).toEqual(["name", "plain", "score"]);
     expect(qa("th")[0].textContent).toContain("Name");
     expect(qa("th")[1].textContent).toContain("Plain");
   });
 
   it("ignores a drop onto the pinned column or onto itself", async () => {
-    const rect = giveHeadersBoxes();
+    giveHeadersBoxes();
     await mount(<Grid />, "en");
     await press(byLabel("Move column: Score"), "Space");
     await press(document, "ArrowLeft");
     await press(document, "Space");
-    rect.mockRestore();
     expect(localStorage.getItem("pm:grid:t:columns")).toBeNull();
-  });
-
-  it("refuses columns without an explicit id", async () => {
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    const bad = [{ header: "No id", accessorFn: (r: Row) => r.id } as DataGridColumnDef<Row>];
-    await expect(mount(<Grid cols={bad} />, "en")).rejects.toThrow(/explicit string `id`/);
-    err.mockRestore();
   });
 });
 
@@ -177,17 +209,19 @@ describe("DataGrid column edge cases", () => {
   });
 
   it("rejects a column without an explicit id", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const cols = [{ header: "No id", accessorFn: (r: Row) => r.id, cell: () => "x" }] as unknown as DataGridColumnDef<Row>[];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cols = [
+      { header: "No id", accessorFn: (r: Row) => r.id, cell: () => "x" },
+    ] as unknown as DataGridColumnDef<Row>[];
     await expect(mount(<Grid cols={cols} />, "en")).rejects.toThrow(/explicit string `id`/);
-    error.mockRestore();
   });
 
   it("in production falls back to the column position instead of failing", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const cols = [{ header: "No id", accessorFn: (r: Row) => r.id, cell: () => "x" }] as unknown as DataGridColumnDef<Row>[];
+    const cols = [
+      { header: "No id", accessorFn: (r: Row) => r.id, cell: () => "x" },
+    ] as unknown as DataGridColumnDef<Row>[];
     await mount(<Grid cols={cols} />, "en");
     expect(qa("th")).toHaveLength(1);
-    vi.unstubAllEnvs();
   });
 });

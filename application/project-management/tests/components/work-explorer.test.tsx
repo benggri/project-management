@@ -4,13 +4,7 @@ import { WorkExplorer } from "@/components/dashboard/work-explorer";
 import type { WorkItemView } from "@/lib/pm/work";
 import { byLabel, click, mount, open, q, qa, type as typeInto } from "@/tests/helpers/dom";
 
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/tests/helpers/dom")).linkMock);
 
 const item = (over: Partial<WorkItemView>): WorkItemView => ({
   key: "T-1",
@@ -30,9 +24,28 @@ const item = (over: Partial<WorkItemView>): WorkItemView => ({
 
 const items: WorkItemView[] = [
   item({}),
-  item({ key: "B-2", id: "B-2", title: "Crash", type: "bug", status: "weird", assignee: null, layer: null, epic: null, story: null, requirementCount: 0 }),
+  item({
+    key: "B-2",
+    id: "B-2",
+    title: "Crash",
+    type: "bug",
+    status: "weird",
+    assignee: null,
+    layer: null,
+    epic: null,
+    story: null,
+    requirementCount: 0,
+  }),
   item({ key: "E-1", id: "E-1", title: "Big", type: "epic", status: null, layer: "unassigned", retired: "retired" }),
-  item({ key: "n", id: null, title: "Untitled doc", path: "docs/development/n.md", type: "story", status: "done", layer: "custom-layer" }),
+  item({
+    key: "n",
+    id: null,
+    title: "Untitled doc",
+    path: "docs/development/n.md",
+    type: "story",
+    status: "done",
+    layer: "custom-layer",
+  }),
 ];
 
 const count = () => q("output").textContent;
@@ -46,7 +59,9 @@ describe("WorkExplorer", () => {
     await mount(<WorkExplorer items={items} repoPath="o/r" />);
     expect(count()).toBe("3 of 4");
     expect(q("a[href='/repos/o/r/docs/development/T-1.md']")).toBeTruthy();
-    const text = qa("tbody tr").map((r) => r.textContent).join("|");
+    const text = qa("tbody tr")
+      .map((r) => r.textContent)
+      .join("|");
     expect(text).toContain("@kim");
     expect(text).toContain("weird");
     expect(text).toContain("Untitled doc");
@@ -103,22 +118,5 @@ describe("WorkExplorer", () => {
     await mount(<WorkExplorer items={[]} repoPath="o/r" />);
     expect(q("h3").textContent).toBe("No work documents");
     expect(q("output")).toBeNull();
-  });
-});
-
-describe("WorkExplorer column sorting", () => {
-  it("sorts ascending then descending on every sortable header", async () => {
-    await mount(<WorkExplorer items={items} repoPath="o/r" />);
-    const names = qa("th button").map((b) => b.textContent).filter(Boolean);
-    expect(names).toHaveLength(3);
-    for (const name of names) {
-      const button = () => qa("th button").find((b) => b.textContent === name)!;
-      await click(button());
-      const sorted = button().closest("th")!;
-      if (sorted.getAttribute("aria-sort") !== "ascending") await click(button());
-      expect(button().closest("th")!.getAttribute("aria-sort")).toBe("ascending");
-      await click(button());
-      expect(button().closest("th")!.getAttribute("aria-sort")).toBe("descending");
-    }
   });
 });

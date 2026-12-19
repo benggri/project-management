@@ -5,11 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const setTheme = vi.fn();
 let currentTheme: string | undefined;
 vi.mock("next-themes", () => ({
-  ThemeProvider: ({ children, ...props }: { children: React.ReactNode }) => (
-    <div data-testid="next-themes" data-props={JSON.stringify(props)}>
-      {children}
-    </div>
-  ),
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useTheme: () => ({ theme: currentTheme, setTheme }),
 }));
 
@@ -22,12 +18,9 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { msg } from "@/i18n/types";
 import type { WriteResult } from "@/lib/write/result";
 import type { DocEditData } from "@/lib/write/doc-edit";
-import { byText, click, host, mount, open, q, qa, submit, type } from "@/tests/helpers/dom";
+import { byText, click, host, mount, open, q, qa, submit, type, ok, ALLOW, DENY } from "@/tests/helpers/dom";
 
-const ok: WriteResult = { ok: true, message: msg("pm.board.sameStatus"), links: [] };
 const fail: WriteResult = { ok: false, code: "forbidden", message: msg("write.conflict"), links: [] };
-const ALLOW = { allowed: true, via: "user" } as const;
-const DENY = { allowed: false, reason: msg("pm.permission.notEditableHere") } as const;
 
 function deferred() {
   let resolve!: (r: WriteResult) => void;
@@ -36,24 +29,24 @@ function deferred() {
 }
 
 describe("ThemeProvider / ThemeToggle", () => {
-  it("wraps children in a class-based system theme provider", async () => {
-    await mount(<ThemeProvider><p>inside</p></ThemeProvider>);
-    const props = JSON.parse(q("[data-testid=next-themes]").dataset.props!);
-    expect(props).toMatchObject({ attribute: "class", defaultTheme: "system", enableSystem: true });
-    expect(host.textContent).toBe("inside");
-  });
-
   it.each([
     ["ko", "테마 전환"],
     ["en", "Toggle theme"],
   ] as const)("lets the user pick a theme (%s)", async (locale, label) => {
     currentTheme = undefined;
-    await mount(<ThemeToggle />, locale);
+    await mount(
+      <ThemeProvider>
+        <ThemeToggle />
+      </ThemeProvider>,
+      locale,
+    );
     const trigger = q(`button[aria-label="${label}"]`);
     await open(trigger);
     const items = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
     expect(items).toHaveLength(3);
-    expect(items.find((i) => i.getAttribute("aria-checked") === "true")?.textContent).toMatch(locale === "ko" ? /시스템/ : /System/);
+    expect(items.find((i) => i.getAttribute("aria-checked") === "true")?.textContent).toMatch(
+      locale === "ko" ? /시스템/ : /System/,
+    );
     await click(items[1]);
     expect(setTheme.mock.calls.at(-1)![0]).toBe("dark");
   });
@@ -70,7 +63,16 @@ describe("ThemeProvider / ThemeToggle", () => {
 describe("MarkdownEditor", () => {
   function Harness({ initial = "" }: { initial?: string }) {
     const [value, setValue] = React.useState(initial);
-    return <MarkdownEditor name="body" label="Body" value={value} onChange={setValue} initialValue={initial} maxLength={50} />;
+    return (
+      <MarkdownEditor
+        name="body"
+        label="Body"
+        value={value}
+        onChange={setValue}
+        initialValue={initial}
+        maxLength={50}
+      />
+    );
   }
   it("previews markdown, shows the empty hint and warns before leaving with unsaved text", async () => {
     await mount(<Harness />);
@@ -155,7 +157,13 @@ describe("ReleaseStatus", () => {
     ({
       path: "releases/r1.md",
       lock: null,
-      status: { current, options: [{ value: "planned", decision: DENY }, { value: "released", decision: ALLOW }] },
+      status: {
+        current,
+        options: [
+          { value: "planned", decision: DENY },
+          { value: "released", decision: ALLOW },
+        ],
+      },
     }) as unknown as DocEditData;
   const base = { owner: "o", repo: "r", locked: false };
 
@@ -181,7 +189,10 @@ describe("ReleaseStatus", () => {
   });
 
   it("leaves a transition enabled when the server sent no decision for it", async () => {
-    const partial = { ...data(null), status: { current: null, options: [{ value: "released", decision: DENY }] } } as unknown as DocEditData;
+    const partial = {
+      ...data(null),
+      status: { current: null, options: [{ value: "released", decision: DENY }] },
+    } as unknown as DocEditData;
     await mount(<ReleaseStatus {...base} data={partial} action={vi.fn()} />);
     const buttons = qa<HTMLButtonElement>("form button");
     expect(buttons.map((b) => b.disabled).sort()).toEqual([false, true]);

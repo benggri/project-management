@@ -8,12 +8,9 @@ import { ReviewThread, type ThreadEntry } from "@/components/write/review-thread
 import { msg } from "@/i18n/types";
 import type { ReviewRow } from "@/lib/pm/review";
 import type { WriteResult } from "@/lib/write/result";
-import { byText, click, host, mount, open, q, qa, submit, type } from "@/tests/helpers/dom";
+import { byText, click, host, mount, open, q, qa, submit, type, ok, ALLOW, DENY } from "@/tests/helpers/dom";
 
-const ok: WriteResult = { ok: true, message: msg("pm.board.sameStatus"), links: [] };
 const bad: WriteResult = { ok: false, code: "conflict", message: msg("write.conflict"), links: [] };
-const ALLOW = { allowed: true, via: "user" } as const;
-const DENY = { allowed: false, reason: msg("pm.permission.notEditableHere") } as const;
 type Action = (prev: WriteResult | null, form: FormData) => Promise<WriteResult>;
 const dialog = () => document.querySelector<HTMLElement>("[role=dialog]")!;
 const dq = <T extends Element = HTMLElement>(sel: string) => dialog().querySelector<T>(sel)!;
@@ -47,9 +44,12 @@ describe("ReviewList", () => {
     expect(host.textContent).toContain("-");
     expect(host.textContent).toContain("amy");
     expect(qa("time")).toHaveLength(2);
-    const sortButton = byText("button", "문서") ?? qa("button").find((b) => b.textContent?.includes("문서"))!;
+    const sortButton = byText("button", "문서");
     await click(sortButton);
-    expect(qa<HTMLAnchorElement>("a[href*='/reviews/']").map((a) => a.getAttribute("href"))).toEqual(["/repos/o/r/reviews/2", "/repos/o/r/reviews/1"]);
+    expect(qa<HTMLAnchorElement>("a[href*='/reviews/']").map((a) => a.getAttribute("href"))).toEqual([
+      "/repos/o/r/reviews/2",
+      "/repos/o/r/reviews/1",
+    ]);
   });
 });
 
@@ -94,7 +94,7 @@ describe("ReviewThread", () => {
     expect(q<HTMLTextAreaElement>("textarea").value).toBe("wait");
   });
 
-  it("explains why commenting is disabled and hides the form without a change request", async () => {
+  it("explains why commenting is disabled instead of showing the form", async () => {
     await mount(<ReviewThread {...props} decision={DENY} entries={[]} action={vi.fn()} />);
     expect(q("form")).toBeNull();
     const button = q<HTMLButtonElement>("section button:not([aria-label])");
@@ -110,7 +110,15 @@ describe("ReviewThread", () => {
 });
 
 describe("ReviewActions", () => {
-  const props = { owner: "o", repo: "r", changeRequestId: "7", expectedHeadSha: "sha", kind: "FR", isEdit: false, decision: ALLOW } as const;
+  const props = {
+    owner: "o",
+    repo: "r",
+    changeRequestId: "7",
+    expectedHeadSha: "sha",
+    kind: "FR",
+    isEdit: false,
+    decision: ALLOW,
+  } as const;
 
   it("shows only the result when the review is already decided", async () => {
     await mount(<ReviewActions {...props} done action={vi.fn()} />);

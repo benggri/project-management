@@ -3,7 +3,11 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 const router = { refresh: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 import { DocDetailView } from "@/components/detail/doc-detail";
 import { DocEditPanel } from "@/components/detail/doc-edit-panel";
@@ -11,12 +15,10 @@ import { msg } from "@/i18n/types";
 import type { DocDetail, DocRef } from "@/lib/pm/detail";
 import type { DocEditData } from "@/lib/write/doc-edit";
 import type { WriteResult } from "@/lib/write/result";
-import { byText, click, host, mount, q, qa, submit, type } from "@/tests/helpers/dom";
+import { byText, click, host, mount, q, qa, submit, type, ok, ALLOW } from "@/tests/helpers/dom";
 
 const ref = (path: string, id: string | null, title: string): DocRef => ({ path, id, title, type: "task" });
-const ok: WriteResult = { ok: true, message: msg("pm.board.sameStatus"), links: [] };
 const conflict: WriteResult = { ok: false, code: "conflict", message: msg("write.conflict"), links: [] };
-const ALLOW = { allowed: true, via: "user" } as const;
 const deny = (key: "pm.permission.notEditableHere" | "pm.lifecycle.notAllowed" = "pm.permission.notEditableHere") =>
   ({ allowed: false, reason: msg(key) }) as const;
 
@@ -80,7 +82,12 @@ describe("DocDetailView", () => {
         children: [ref("docs/c.md", "TASK-2", "Child")],
         external: [{ label: "x-pm-issue", url: "https://example.com/i/1" }],
         warnings: [msg("write.conflict")],
-        lifecycle: { retired: false, supersededBy: null, latest: null, replaces: [ref("docs/old.md", "TASK-0", "Old")] },
+        lifecycle: {
+          retired: false,
+          supersededBy: null,
+          latest: null,
+          replaces: [ref("docs/old.md", "TASK-0", "Old")],
+        },
       },
       { review: { changeRequestId: "7", url: "https://example.com/pr/7" } as never, id: null, title: null },
     );
@@ -101,7 +108,10 @@ describe("DocDetailView", () => {
   });
 
   it("renders unknown status and layer values verbatim and the Korean chrome", async () => {
-    await mount(<DocDetailView detail={detail({}, { status: "weird", fields: { "x-pm-layer": "mystery" } })} repoPath="o/r" />, "ko");
+    await mount(
+      <DocDetailView detail={detail({}, { status: "weird", fields: { "x-pm-layer": "mystery" } })} repoPath="o/r" />,
+      "ko",
+    );
     expect(host.textContent).toContain("weird");
     expect(host.textContent).toContain("mystery");
     expect(host.textContent).toContain("연결된 문서가 없습니다");
@@ -144,24 +154,38 @@ describe("DocEditPanel", () => {
 
   it("explains the refusal instead of a panel when nothing can be changed", async () => {
     const data = base({
-      status: { current: "todo", options: [{ value: "todo", decision: deny() }, { value: "done", decision: deny() }] },
+      status: {
+        current: "todo",
+        options: [
+          { value: "todo", decision: deny() },
+          { value: "done", decision: deny() },
+        ],
+      },
       edit: { decision: deny("pm.lifecycle.notAllowed"), baseBlobSha: "sha", title: "", body: "" },
     });
     await mount(<DocEditPanel owner="o" repo="r" data={data} {...actions()} />, "en");
     expect(q("section")).toBeNull();
     expect(q("p").textContent).toBe(host.textContent);
-    expect(host.textContent).not.toBe("");
+    expect(host.textContent).toBe("This document cannot be edited here");
   });
 
   it("falls back to the title/body refusal when neither status nor assignment is limited", async () => {
     const data = base({ edit: { decision: deny("pm.lifecycle.notAllowed"), baseBlobSha: "sha", title: "", body: "" } });
     await mount(<DocEditPanel owner="o" repo="r" data={data} {...actions()} />);
     expect(q("p").textContent).toBe(host.textContent);
-    expect(host.textContent).not.toBe("");
+    expect(host.textContent).toBe("This document cannot be replaced or retired");
   });
 
   it("shows an unrecognised status value as written", async () => {
-    const data = base({ status: { current: "weird", options: [{ value: "weird", decision: ALLOW }, { value: "odd", decision: ALLOW }] } });
+    const data = base({
+      status: {
+        current: "weird",
+        options: [
+          { value: "weird", decision: ALLOW },
+          { value: "odd", decision: ALLOW },
+        ],
+      },
+    });
     await mount(<DocEditPanel owner="o" repo="r" data={data} {...actions()} />);
     expect([...q<HTMLSelectElement>("#edit-status").options].map((o) => o.textContent)).toEqual(["weird", "odd"]);
   });
@@ -173,7 +197,7 @@ describe("DocEditPanel", () => {
     });
     await mount(<DocEditPanel owner="o" repo="r" data={withAssign} {...actions()} />);
     expect(q("section")).toBeNull();
-    expect(q("p")).not.toBeNull();
+    expect(q("p").textContent).toBe("This document cannot be edited here");
   });
 
   it("saves a status change from the select and keeps the choice while busy", async () => {
@@ -212,7 +236,10 @@ describe("DocEditPanel", () => {
   });
 
   it("hands release documents to the release buttons", async () => {
-    const data = base({ type: "release", status: { current: "planned", options: [{ value: "released", decision: ALLOW }] } });
+    const data = base({
+      type: "release",
+      status: { current: "planned", options: [{ value: "released", decision: ALLOW }] },
+    });
     await mount(<DocEditPanel owner="o" repo="r" data={data} {...actions()} />);
     expect(qa("#edit-status")).toHaveLength(0);
     expect(q<HTMLInputElement>("input[name=to]").value).toBe("released");
@@ -243,22 +270,53 @@ describe("DocEditPanel", () => {
     });
 
     it("keeps the assignee when they are also on the new layer", async () => {
-      await mount(<DocEditPanel owner="o" repo="r" data={base({ assignment: assignment({ candidates: { frontend: ["bob"] } }) })} {...actions()} />);
+      await mount(
+        <DocEditPanel
+          owner="o"
+          repo="r"
+          data={base({ assignment: assignment({ candidates: { frontend: ["bob"] } }) })}
+          {...actions()}
+        />,
+      );
       await type(q("#edit-layer"), "frontend");
       expect(q<HTMLSelectElement>("#edit-assignee").value).toBe("bob");
     });
 
     it("without layer choice sends the fixed layer and offers the global pool", async () => {
-      await mount(<DocEditPanel owner="o" repo="r" data={base({ assignment: assignment({ layers: false, layer: null, assignee: null }) })} {...actions()} />);
+      await mount(
+        <DocEditPanel
+          owner="o"
+          repo="r"
+          data={base({ assignment: assignment({ layers: false, layer: null, assignee: null }) })}
+          {...actions()}
+        />,
+      );
       expect(qa("#edit-layer")).toHaveLength(0);
       expect(q<HTMLInputElement>("input[name=toLayer]").value).toBe("");
       expect([...q<HTMLSelectElement>("#edit-assignee").options].map((o) => o.value)).toEqual(["", "zed"]);
     });
 
-    it("explains why it cannot be saved when denied, and is silent when locked", async () => {
-      await mount(<DocEditPanel owner="o" repo="r" data={base({ assignment: assignment({ decision: deny() }) })} {...actions()} />);
+    it("explains why it cannot be saved when denied", async () => {
+      await mount(
+        <DocEditPanel
+          owner="o"
+          repo="r"
+          data={base({ assignment: assignment({ decision: deny() }) })}
+          {...actions()}
+        />,
+      );
       expect(q<HTMLSelectElement>("#edit-assignee").disabled).toBe(true);
-      expect(byText("button", "Save assignment").getAttribute("aria-describedby")).toBeTruthy();
+      const save = byText("button", "Save assignment");
+      expect(document.getElementById(save.getAttribute("aria-describedby")!)?.textContent).toBe(
+        "This document cannot be edited here",
+      );
+    });
+
+    it("is silent about the reason when the panel is locked", async () => {
+      const data = base({ lock: msg("pm.permission.notEditableHere"), assignment: assignment({ decision: deny() }) });
+      await mount(<DocEditPanel owner="o" repo="r" data={data} {...actions()} />);
+      expect(q<HTMLSelectElement>("#edit-assignee").disabled).toBe(true);
+      expect(byText("button", "Save assignment").hasAttribute("aria-describedby")).toBe(false);
     });
   });
 
@@ -276,11 +334,17 @@ describe("DocEditPanel", () => {
   });
 
   it("explains a missing base blob and a denied edit on the title/body button", async () => {
-    const unsupported = base({ assignment: { assignee: null, layer: null, candidates: {}, layers: false, decision: ALLOW }, edit: { decision: ALLOW, baseBlobSha: null, title: "", body: "" } });
+    const unsupported = base({
+      assignment: { assignee: null, layer: null, candidates: {}, layers: false, decision: ALLOW },
+      edit: { decision: ALLOW, baseBlobSha: null, title: "", body: "" },
+    });
     await mount(<DocEditPanel owner="o" repo="r" data={unsupported} {...actions()} />, "en");
     const button = byText<HTMLButtonElement>("button", "Edit title and body");
     expect(button.disabled).toBe(true);
-    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).not.toBe("");
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "This document is not on the branch of the change request being continued (pm:direct), so it can't be edited. " +
+        "Handle that change request, then try again",
+    );
   });
 
   describe("title/body edit", () => {

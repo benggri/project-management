@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { renderToReadableStream } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { AttentionCards } from "@/components/dashboard/attention-cards";
 import { DashboardSections } from "@/components/dashboard/dashboard-sections";
 import { DirectBanner } from "@/components/dashboard/direct-banner";
@@ -17,18 +18,13 @@ import { I18nProvider } from "@/i18n/client";
 import { msg } from "@/i18n/types";
 import type { MyWorkList } from "@/lib/pm/my-work";
 import type { ReconciledMember } from "@/lib/pm/members";
+import type { WriteResult } from "@/lib/write/result";
 import type { ChangeRequest, RepoSummary } from "@/lib/vcs";
 import { byLabel, click, mount, q, qa, type as typeInto } from "@/tests/helpers/dom";
 
 const nav = vi.hoisted(() => ({ params: {} as Record<string, string>, refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useParams: () => nav.params, useRouter: () => ({ refresh: nav.refresh }) }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/tests/helpers/dom")).linkMock);
 vi.mock("@/i18n/server", async () => ({ getT: async () => (await import("@/tests/helpers/i18n")).en }));
 
 const cr = (id: string) => ({ id, url: `https://x/pr/${id}`, title: `Change ${id}`, author: "bob" }) as ChangeRequest;
@@ -74,7 +70,13 @@ describe("small dashboard widgets", () => {
   });
 
   it("offers a refused split as a disabled button with the reason", async () => {
-    await mount(<UnsplitReqs items={[{ id: "REQ-1", title: "First" }]} repoPath="o/r" split={{ allowed: false, reason: msg("pm.permission.noRole") }} />);
+    await mount(
+      <UnsplitReqs
+        items={[{ id: "REQ-1", title: "First" }]}
+        repoPath="o/r"
+        split={{ allowed: false, reason: msg("pm.permission.noRole") }}
+      />,
+    );
     const button = q<HTMLButtonElement>("button[aria-describedby]");
     expect(button.disabled).toBe(true);
     expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toContain("No role");
@@ -99,12 +101,53 @@ describe("attention cards and section filter", () => {
   it("scrolls to the trace table and narrows it when an attention card is used", async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => void delete (Element.prototype as Partial<Element>).scrollIntoView);
     const views = [
-      { key: "a", id: "FR-1", title: "A", path: "p/a.md", kind: "fr", approved: false, review: null, badge: null, req: null, splitReq: null, breakdown: null, tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], retired: null },
-      { key: "b", id: "FR-2", title: "B", path: "p/b.md", kind: "fr", approved: true, review: null, badge: null, req: null, splitReq: null, breakdown: null, tasks: { done: 0, total: 0 }, tests: { passed: 0, failed: 0, total: 0 }, releases: [], retired: null },
+      {
+        key: "a",
+        id: "FR-1",
+        title: "A",
+        path: "p/a.md",
+        kind: "fr",
+        approved: false,
+        review: null,
+        badge: null,
+        req: null,
+        splitReq: null,
+        breakdown: null,
+        tasks: { done: 0, total: 0 },
+        tests: { passed: 0, failed: 0, total: 0 },
+        releases: [],
+        retired: null,
+      },
+      {
+        key: "b",
+        id: "FR-2",
+        title: "B",
+        path: "p/b.md",
+        kind: "fr",
+        approved: true,
+        review: null,
+        badge: null,
+        req: null,
+        splitReq: null,
+        breakdown: null,
+        tasks: { done: 0, total: 0 },
+        tests: { passed: 0, failed: 0, total: 0 },
+        releases: [],
+        retired: null,
+      },
     ];
     await mount(
-      <DashboardSections views={views as never} repoPath="o/r" attention={attention} workCount={0} memberCount={null} charts={<p>c</p>} work={<p>w</p>} />,
+      <DashboardSections
+        views={views as never}
+        repoPath="o/r"
+        attention={attention}
+        workCount={0}
+        memberCount={null}
+        charts={<p>c</p>}
+        work={<p>w</p>}
+      />,
     );
     expect(q("output").textContent).toBe("2 of 2");
     await click(qa("button").find((b) => b.textContent?.includes("Awaiting approval"))!);
@@ -115,10 +158,31 @@ describe("attention cards and section filter", () => {
 });
 
 describe("MyWork", () => {
-  const item = (over: object) => ({ path: "docs/T.md", id: "T-1", title: "Do it", status: "todo", href: "doc" as const, ...over });
+  const item = (over: object) => ({
+    path: "docs/T.md",
+    id: "T-1",
+    title: "Do it",
+    status: "todo",
+    href: "doc" as const,
+    ...over,
+  });
   const lists: MyWorkList[] = [
-    { role: "developer", title: msg("pm.board.unassigned"), items: [item({})], more: 0, moreHref: "board-me", rest: [] },
-    { role: "owner", title: msg("pm.board.unassigned"), items: [item({ href: "review", reviewId: "9", status: null, meta: msg("pm.permission.noRole") })], more: 2, moreHref: "reviews", rest: [] },
+    {
+      role: "developer",
+      title: msg("pm.board.unassigned"),
+      items: [item({})],
+      more: 0,
+      moreHref: "board-me",
+      rest: [],
+    },
+    {
+      role: "owner",
+      title: msg("pm.board.unassigned"),
+      items: [item({ href: "review", reviewId: "9", status: null, meta: msg("pm.permission.noRole") })],
+      more: 2,
+      moreHref: "reviews",
+      rest: [],
+    },
     { role: "client", title: msg("pm.board.unassigned"), items: [], more: 1, moreHref: "trace", rest: [] },
   ];
 
@@ -136,7 +200,14 @@ describe("MyWork", () => {
 });
 
 describe("RepoTable", () => {
-  const repo = (name: string, priv: boolean): RepoSummary => ({ owner: "o", name, fullName: `o/${name}`, private: priv, defaultBranch: "main", permission: "write" });
+  const repo = (name: string, priv: boolean): RepoSummary => ({
+    owner: "o",
+    name,
+    fullName: `o/${name}`,
+    private: priv,
+    defaultBranch: "main",
+    permission: "write",
+  });
 
   it("searches, reports counts, resets and distinguishes private from public", async () => {
     await mount(<RepoTable repos={[repo("alpha", true), repo("beta", false)]} />);
@@ -160,20 +231,45 @@ describe("RepoTable", () => {
 
 describe("SkeletonOffer", () => {
   it("submits the create form, locking the button while pending", async () => {
-    let finish!: (r: { ok: true; kind: "pr"; url: string; id: string }) => void;
-    const action = vi.fn(() => new Promise<never>((res) => (finish = res as never)));
-    await mount(<SkeletonOffer owner="o" repo="r" init={[]} offer decision={{ allowed: true, via: "user" }} action={action} variant="alert" />);
+    let finish!: (r: WriteResult) => void;
+    const action = vi.fn(() => new Promise<WriteResult>((res) => (finish = res)));
+    await mount(
+      <SkeletonOffer
+        owner="o"
+        repo="r"
+        init={[]}
+        offer
+        decision={{ allowed: true, via: "user" }}
+        action={action}
+        variant="alert"
+      />,
+    );
     const form = q<HTMLFormElement>("form");
     const { submit } = await import("@/tests/helpers/dom");
     await submit(form);
     expect(action).toHaveBeenCalled();
     expect(q("button").getAttribute("aria-busy")).toBe("true");
     expect(q<HTMLButtonElement>("button").disabled).toBe(true);
-    expect(finish).toBeTypeOf("function");
+    await act(async () =>
+      finish({ ok: true, message: msg("pm.board.sameStatus"), links: [{ label: "PR", url: "https://x/9" }] }),
+    );
+    expect(q("a[href='https://x/9']")).not.toBeNull();
+    expect(q("button").getAttribute("aria-busy")).toBe("false");
+    expect(q<HTMLButtonElement>("button").disabled).toBe(false);
   });
 
   it("links pending init PRs instead of offering a second one", async () => {
-    await mount(<SkeletonOffer owner="o" repo="r" init={[{ id: "3", url: "https://x/pr/3" }]} offer decision={{ allowed: true, via: "user" }} action={vi.fn()} variant="empty" />);
+    await mount(
+      <SkeletonOffer
+        owner="o"
+        repo="r"
+        init={[{ id: "3", url: "https://x/pr/3" }]}
+        offer
+        decision={{ allowed: true, via: "user" }}
+        action={vi.fn()}
+        variant="empty"
+      />,
+    );
     expect(q("a").getAttribute("href")).toBe("https://x/pr/3");
     expect(q("form")).toBeNull();
   });
@@ -196,7 +292,11 @@ describe("server panels", () => {
         owner: "o",
         repo: "r",
         members: [
-          member("kim", { roles: ["manager", "developer"], layers: ["frontend", "backend"], avatarUrl: "https://x/a.png" }),
+          member("kim", {
+            roles: ["manager", "developer"],
+            layers: ["frontend", "backend"],
+            avatarUrl: "https://x/a.png",
+          }),
           member("lee", { state: "role-required" }),
           member("park", { state: "no-access" }),
         ],
@@ -233,4 +333,3 @@ describe("server panels", () => {
     expect(some).not.toContain('href="/repos/o/r/docs/gone.md"');
   });
 });
-
