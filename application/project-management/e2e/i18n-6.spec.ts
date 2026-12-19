@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { expect, loginAs, mockControl, repoLog, shot, test } from "./helpers";
 
 test.beforeEach(() => mockControl("reset"));
-test.afterEach(() => mockControl("reset"));
 
 const LIFE = "acme/life";
 const TASK_001 = `/repos/${LIFE}/docs/development/epic/EPIC-001-auth/story/STORY-001-login/task/TASK-001-form.md`;
@@ -117,9 +116,9 @@ test("mobile chrome is a single 48px row with a menu sheet", async ({ page }) =>
   await expect(menu).toBeVisible();
   const box = await page.getByRole("banner").boundingBox();
   expect(box?.height).toBe(48);
+  await shot(page, "96-mobile-header");
   await menu.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await shot(page, "96-mobile-header");
 });
 
 test("dark mode keeps inputs and charts legible", async ({ page }) => {
@@ -129,11 +128,13 @@ test("dark mode keeps inputs and charts legible", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: /다크/ }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio", { name: /다크/ })).toHaveCount(0);
   await page.getByLabel("제목").fill("다크 모드 입력");
   await shot(page, "97-dark-input");
 
   await page.goto("/repos/acme/app");
   const charts = page.locator("#charts");
   await expect(charts.getByRole("img", { name: "요구사항 2건 중 승인 1건" })).toBeVisible();
+  await page.addStyleTag({ content: ".sticky { position: static !important; }" });
   await shot(page, "98-charts-encoding", charts);
 });

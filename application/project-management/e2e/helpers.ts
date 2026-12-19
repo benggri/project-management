@@ -13,6 +13,8 @@ export async function login(page: Page) {
 
 export async function shot(page: Page, name: string, locator?: Locator) {
   const file = path.join(SHOT_DIR, `${name}.png`);
+  // 차트 카드가 마운트되기 전의 자리 표시(Skeleton)가 찍히지 않게 한다.
+  await page.locator("[data-slot=skeleton]").first().waitFor({ state: "detached", timeout: 3000 }).catch(() => undefined);
   if (locator) await locator.screenshot({ path: file });
   else await page.screenshot({ path: file, fullPage: true });
 }

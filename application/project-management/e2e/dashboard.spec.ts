@@ -129,6 +129,7 @@ test("09 로그아웃하면 로그인 페이지로 돌아간다", async ({ page 
   await expect(page.getByText("GitHub로 로그인")).toBeVisible();
   await page.goto("/repos");
   await page.waitForURL("**/login");
+  await expect(page.getByText("GitHub로 로그인")).toBeVisible();
   await shot(page, "09-logged-out");
 });
 
