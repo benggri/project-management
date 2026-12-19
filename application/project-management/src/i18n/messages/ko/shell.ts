@@ -13,6 +13,7 @@ export const shell = {
       auth: "GitHub 인증에 실패했습니다. 다시 시도하세요.",
     },
   },
+  help: { toc: "목차", backToTop: "맨 위로", openApp: "앱 열기" },
   breadcrumb: { label: "경로", repos: "저장소" },
   nav: {
     label: "저장소 메뉴",

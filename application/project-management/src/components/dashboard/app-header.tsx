@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HeaderBreadcrumb } from "@/components/dashboard/header-breadcrumb";
 import { Button } from "@/components/shared/ui";
 import { HeaderMenuSlot } from "@/components/shell/header-menu-slot";
+import { HelpLink } from "@/components/shell/help-link";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getT } from "@/i18n/server";
@@ -21,6 +22,7 @@ export async function AppHeader() {
         <HeaderBreadcrumb />
       </div>
       <div className="flex shrink-0 items-center gap-3 text-sm">
+        <HelpLink />
         <LocaleSwitcher />
         <ThemeToggle />
         {session.login ? <span className="hidden sm:inline">@{session.login}</span> : null}

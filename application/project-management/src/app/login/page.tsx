@@ -1,5 +1,6 @@
 import { LayoutDashboard } from "lucide-react";
 import { Suspense } from "react";
+import { HelpLink } from "@/components/shell/help-link";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
 import { getT } from "@/i18n/server";
 import {
@@ -33,7 +34,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { t } = await getT();
   return (
     <main id="main" className="relative flex flex-1 items-center justify-center p-8">
-      <LocaleSwitcher className="absolute right-4 top-4" />
+      <div className="absolute right-4 top-4 flex items-center gap-3">
+        <HelpLink />
+        <LocaleSwitcher />
+      </div>
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <span className="mb-2 justify-self-center rounded-full bg-primary/10 p-3 text-primary">

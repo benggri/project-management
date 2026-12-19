@@ -15,6 +15,7 @@ export const shell: Messages["shell"] = {
       auth: "GitHub authentication failed. Please try again.",
     },
   },
+  help: { toc: "On this page", backToTop: "Back to top", openApp: "Open the app" },
   breadcrumb: { label: "Breadcrumb", repos: "Repositories" },
   nav: {
     label: "Repository menu",
