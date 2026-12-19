@@ -25,7 +25,7 @@ async function BreakdownContent({ params }: { params: Promise<{ owner: string; r
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{heading}</h1>
         <PageHelp section="screen-breakdown" page={t("forms.breakdown.page")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-breakdown" />
         </span>
       </div>

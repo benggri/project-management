@@ -36,7 +36,7 @@ export function LifecycleBanner({
       })
     : null;
   return (
-    <div className="flex items-start justify-between gap-4 rounded-xl border bg-muted/40 p-4 text-sm">
+    <div className="flex items-start justify-between gap-6 rounded-xl border bg-muted/40 p-4 text-sm">
       <div className="flex flex-col gap-1">
         {retired ? (
           supersededBy ? (

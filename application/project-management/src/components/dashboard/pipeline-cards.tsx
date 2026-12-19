@@ -37,7 +37,7 @@ export function PipelineCards({ summary: s }: Readonly<{ summary: Summary }>) {
     { label: t("dashboard.pipeline.released"), value: `${s.released}`, note: t("dashboard.pipeline.releasedNote") },
   ];
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-6">
       <ol
         aria-label={t("dashboard.pipeline.label")}
         className="relative grid min-w-0 flex-1 auto-cols-[7rem] grid-flow-col gap-0 overflow-x-auto sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-[repeat(6,minmax(7rem,1fr))]"

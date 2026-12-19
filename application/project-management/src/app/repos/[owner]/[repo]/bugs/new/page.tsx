@@ -29,7 +29,7 @@ async function NewBugContent({
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.bug.heading")}</h1>
         <PageHelp section="screen-bug-new" page={t("forms.bug.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-bug" />
         </span>
       </div>

@@ -104,7 +104,7 @@ export function ReviewActions({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-6">
         <form action={formAction}>
           {hidden}
           <input type="hidden" name="verdict" value={positive} />

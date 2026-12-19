@@ -29,7 +29,7 @@ async function NewTestContent({
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.test.heading")}</h1>
         <PageHelp section="screen-test-new" page={t("forms.test.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-test" />
         </span>
       </div>

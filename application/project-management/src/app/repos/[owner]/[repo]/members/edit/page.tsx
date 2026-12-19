@@ -62,7 +62,7 @@ export default function MembersEditPage({ params }: PageProps<"/repos/[owner]/[r
           <MsgText msg={msg("forms.members.heading")} />
         </h1>
         <PageHelp section="screen-members" page={msg("forms.members.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-members" />
         </span>
       </div>

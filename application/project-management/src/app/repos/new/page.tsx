@@ -29,7 +29,7 @@ export default async function NewRepoPage() {
       <div className="flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("shell.repos.newRepo")}</h1>
         <PageHelp section="screen-repo-new" page={t("shell.repos.newRepo")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-repo-new" />
         </span>
       </div>

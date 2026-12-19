@@ -22,7 +22,7 @@ async function NewReleaseContent({ params }: { params: Promise<{ owner: string; 
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.release.heading")}</h1>
         <PageHelp section="screen-release-new" page={t("forms.release.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-release" />
         </span>
       </div>

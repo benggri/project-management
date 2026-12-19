@@ -58,7 +58,7 @@ export function LifecycleForm({
         <span>{data.title}</span>
       </h1>
       <PageHelp section="screen-lifecycle" page={t("forms.lifecycle.page")} />
-      <span className="ml-4 inline-flex">
+      <span className="ml-6 inline-flex">
         <HelpTip tip="form-lifecycle" />
       </span>
     </div>

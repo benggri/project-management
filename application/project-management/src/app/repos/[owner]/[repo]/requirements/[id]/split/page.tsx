@@ -26,7 +26,7 @@ async function SplitContent({ params }: { params: Promise<{ owner: string; repo:
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.split.heading", { id: String(req.id) })}</h1>
         <PageHelp section="screen-split" page={t("forms.split.page")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-split" />
         </span>
       </div>

@@ -25,7 +25,7 @@ async function NewRequestContent({ params }: { params: Promise<{ owner: string; 
       <div className="mb-4 flex items-center gap-2">
         <h1 className="text-title font-semibold">{t("forms.request.heading")}</h1>
         <PageHelp section="screen-request-new" page={t("forms.request.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="form-request" />
         </span>
       </div>

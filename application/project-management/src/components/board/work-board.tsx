@@ -308,7 +308,7 @@ export function WorkBoard({
       <div className="flex items-center gap-2">
         <h1 className="text-title font-semibold">{t.t("board.title")}</h1>
         <PageHelp section="screen-board" page={t.t("board.title")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="board" />
         </span>
       </div>

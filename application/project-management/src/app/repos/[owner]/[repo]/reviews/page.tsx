@@ -27,7 +27,7 @@ export default function ReviewsPage({ params }: PageProps<"/repos/[owner]/[repo]
           <MsgText msg={msg("review.heading")} />
         </h1>
         <PageHelp section="screen-reviews" page={msg("review.heading")} />
-        <span className="ml-4 inline-flex">
+        <span className="ml-6 inline-flex">
           <HelpTip tip="review-list" />
         </span>
       </div>
